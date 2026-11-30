@@ -223,3 +223,10 @@ def test_apply_defaults():
     assert schema["c"].family == "IntegerCategorical"  # kept
     assert schema["k"].candidates == ("Categorical",)  # kept
     assert Schema.from_json(schema.to_json()) == schema
+
+
+def test_markov_chain_is_unsmoothed_unless_the_field_asks():
+    spec = FieldSpec("x", Role.SEQUENCE)
+    assert build_estimator(spec, pseudo_count=1.0).pseudo_count is None
+    ask = FieldSpec("x", Role.SEQUENCE, options={"pseudo_count": 0.5})
+    assert build_estimator(ask).pseudo_count == 0.5

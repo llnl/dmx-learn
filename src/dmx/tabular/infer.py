@@ -10,8 +10,9 @@ All heuristics live in this module and every threshold is a field of
 1. **All missing** -> ``ignored``.
 2. **Constant** (one distinct non-missing value) -> ``ignored``.
 3. **Bool dtype** -> ``binary``.
-4. **Datetime dtype**, or strings that parse as datetimes in at least
-   ``datetime_min_fraction`` of values -> ``datetime``.
+4. **Datetime dtype**, or year-first date strings (``YYYY-MM-DD``,
+   optionally with a time) that parse in at least ``datetime_min_fraction`` of
+   values -> ``datetime``.
 5. **Python lists or tuples** -> ``sequence``; **sets** -> ``set``.
 6. **Integer-valued numbers** (floats count when all are whole):
 
@@ -29,6 +30,9 @@ All heuristics live in this module and every threshold is a field of
 8. **Strings**:
 
    * two distinct values -> ``binary``;
+   * at least ``literal_min_fraction`` of values parse as list literals such
+     as ``"['a', 'b']"`` -> ``set`` or ``sequence`` as below (``ignored`` when
+     the items are themselves lists);
    * mean whitespace tokens per value at least ``text_min_tokens`` ->
      ``text_bag``;
    * one of ``delimiters`` splits at least ``delimiter_min_fraction`` of values
@@ -59,9 +63,10 @@ from typing import Any, Optional, Tuple, cast
 import numpy as np
 import pandas as pd
 
+from dmx.tabular.listparse import is_nested, parse_literal_list
 from dmx.tabular.schema import FieldSpec, Role, Schema
 
-_DATE_LIKE = re.compile(r"^\s*\d{1,4}[-/.:]\d{1,2}([-/.:T ]\d{1,4})?")
+_DATE_LIKE = re.compile(r"^\s*\d{4}[-/.]\d{1,2}[-/.]\d{1,2}")
 
 
 @dataclass(frozen=True)
@@ -82,6 +87,8 @@ class InferenceConfig:
         set_unique_fraction: Fraction of delimited rows without repeated items
             for the column to be a ``set`` rather than a ``sequence``.
         datetime_min_fraction: Fraction of strings that must parse as dates.
+        literal_min_fraction: Fraction of strings that must parse as list
+            literals such as ``"['a', 'b']"``.
     """
 
     id_unique_ratio: float = 0.9
@@ -93,6 +100,7 @@ class InferenceConfig:
     delimiter_min_fraction: float = 0.5
     set_unique_fraction: float = 0.95
     datetime_min_fraction: float = 0.9
+    literal_min_fraction: float = 0.9
 
 
 def _spec(
@@ -131,6 +139,34 @@ def _split_strings(
             unique = multi.map(lambda p: len({s.strip() for s in p}) == len(p)).mean()
             return delim, bool(unique >= cfg.set_unique_fraction)
     return None
+
+
+def _literal_lists(
+    name: str, values: pd.Series, rate: float, cfg: InferenceConfig
+) -> Optional[FieldSpec]:
+    """Detect cells holding list literals such as ``"['a', 'b']"``."""
+    parsed = [parse_literal_list(v) for v in values]
+    ok = [p for p in parsed if p is not None]
+    if len(ok) / len(parsed) < cfg.literal_min_fraction:
+        return None
+    if any(is_nested(p) for p in ok):
+        return _spec(
+            name,
+            Role.IGNORED,
+            "list literals whose items are themselves lists; modeling nested "
+            "items is not supported yet",
+            rate,
+        )
+    unique = np.mean([len(set(p)) == len(p) for p in ok])
+    kind = Role.SET if unique >= cfg.set_unique_fraction else Role.SEQUENCE
+    why = "without" if kind is Role.SET else "with"
+    return _spec(
+        name,
+        kind,
+        f"list literals, items {why} repeats inside a value",
+        rate,
+        format="literal",
+    )
 
 
 # pylint: disable-next=too-many-return-statements
@@ -194,6 +230,9 @@ def _infer_strings(
     n, n_unique = len(values), int(values.nunique())
     if n_unique == 2:
         return _spec(name, Role.BINARY, "two distinct string values", rate)
+    literal = _literal_lists(name, values, rate, cfg)
+    if literal is not None:
+        return literal
     tokens = float(values.str.split().str.len().mean())
     if tokens >= cfg.text_min_tokens:
         return _spec(

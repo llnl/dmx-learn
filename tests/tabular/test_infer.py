@@ -186,3 +186,27 @@ def test_integer_columns_record_bounds(rng):
     for name in df.columns:
         assert schema[name].options["min_val"] == int(df[name].min())
         assert schema[name].options["max_val"] == int(df[name].max())
+
+
+def test_list_literal_columns():
+    sets = pd.Series(["['a', 'b']", "['c']", "['a', 'd', 'e']", "['b']"] * 10)
+    seqs = pd.Series(["['a', 'a']", "['b', 'c', 'b']", "['a']", "['c', 'c']"] * 10)
+    schema = infer_schema(pd.DataFrame({"s": sets, "q": seqs}))
+    assert schema["s"].role is Role.SET and schema["s"].options["format"] == "literal"
+    assert schema["q"].role is Role.SEQUENCE
+    off = InferenceConfig(literal_min_fraction=1.1)
+    # Without literal detection the strings fall back to delimiter rules.
+    assert "format" not in infer_schema(pd.DataFrame({"s": sets}), off)["s"].options
+
+
+def test_nested_list_literals_are_ignored_with_reason():
+    nested = pd.Series(
+        [f'[[{i}.5, "p"], [2.5, "q"]]' for i in range(10)] + ['[[3.5, "r"]]'] * 10
+    )
+    spec = infer_schema(pd.DataFrame({"x": nested}))["x"]
+    assert spec.role is Role.IGNORED and "not supported" in spec.options["reason"]
+
+
+def test_time_of_day_strings_are_not_datetimes():
+    times = pd.Series([f"{h:02d}:00" for h in range(24)] * 3)
+    assert _role(times) is not Role.DATETIME

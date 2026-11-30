@@ -38,6 +38,11 @@ missing rows are ``None``.
 **Options read from** ``FieldSpec.options``: ``min_val`` and ``max_val``
 (integer bounds), ``num_vals``, ``num_words``, ``num_states`` (default 2), and
 ``pseudo_count`` (overrides the factory argument for that field).
+
+``MarkovChain`` ignores the factory's ``pseudo_count`` and is unsmoothed unless
+the field sets ``options["pseudo_count"]``: with smoothing the estimator builds
+a dense table over every pair of states, which took about 45 times longer on a
+1000-label vocabulary.
 """
 
 from __future__ import annotations
@@ -143,7 +148,9 @@ _STATS: Dict[str, Builder] = {
         pseudo_count=_pc(s, pc),
     ),
     "Sequence": lambda s, pc: SequenceEstimator(_cat(s, pc)),
-    "MarkovChain": lambda s, pc: MarkovChainEstimator(pseudo_count=_pc(s, pc)),
+    "MarkovChain": lambda s, pc: MarkovChainEstimator(
+        pseudo_count=s.options.get("pseudo_count")
+    ),
     "HiddenMarkovModel": _hmm,
     "IntegerHiddenMarkovModel": _int_hmm,
     "BernoulliSet": lambda s, pc: BernoulliSetEstimator(pseudo_count=_pc(s, pc)),
@@ -312,3 +319,36 @@ def apply_defaults(schema: Schema) -> Schema:
         if not spec.candidates:
             schema.set_candidates(spec.name, available_candidates(spec))
     return schema
+
+
+def effective_family(spec: FieldSpec) -> str:
+    """Return the family a field is modeled with.
+
+    Args:
+        spec: The field.
+
+    Returns:
+        ``spec.family``, or the role's default when it is unset.
+    """
+    return spec.family or default_family(spec.role)
+
+
+def modeled_fields(schema: Schema) -> Tuple[FieldSpec, ...]:
+    """Return the fields that appear in records and estimators, in order.
+
+    Fields with role ``ignored`` or whose effective family is ``Ignored`` (by
+    default ``id`` and ``group_key`` fields) are left out. Set an ``id`` field's
+    family to ``Categorical`` to model it. The order is the schema's order, so
+    ``Table.to_records`` and the estimator agree on field positions.
+
+    Args:
+        schema: The schema.
+
+    Returns:
+        The modeled fields in schema order.
+    """
+    return tuple(
+        f
+        for f in schema
+        if f.role is not Role.IGNORED and effective_family(f) != "Ignored"
+    )
