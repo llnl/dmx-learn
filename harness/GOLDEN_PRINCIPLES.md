@@ -24,7 +24,7 @@ only as strong as their checks, so a planned check is debt: the harness plan
 | GP-03 | 1.x is additive | Review (planned: signature snapshot) |
 | GP-04 | Seeds in, seeds reported | Partial |
 | GP-05 | No `print` in library code | Not met (TD-16); planned test |
-| GP-06 | Imports point down the layers | Planned: H8 |
+| GP-06 | Imports point down the layers | Enforced |
 | GP-07 | Optional dependencies stay optional | Partial |
 | GP-08 | Deterministic tools, the LLM steers | Review |
 | GP-09 | Privacy is enforced in the tool layer | Planned (with #221) |
@@ -111,17 +111,21 @@ added in the PR that fixes TD-16.
 
 ## GP-06: Imports point down the layers
 
-**Rule.** A layer imports only from layers below it
+**Rule.** A layer imports only from its own layer or one below it
 ([`ARCHITECTURE.md`](../ARCHITECTURE.md)). A `dmx.utils` module imported by
-`stats` or `bstats` must not import `dmx.stats` or `dmx.bstats` at module
-level.
+`stats` or `bstats` must not import `dmx.stats` or `dmx.bstats`, even inside a
+function. The model backends don't import each other.
 
 **Why.** Prevents cycles, and keeps every layer usable without the agent.
 
-**Check.** Planned: `import-linter` contracts in CI (H8).
+**Check.** Enforced in CI (`harness.yml`): `harness/check_imports.py` reads the
+source with `ast` and counts every import, including deferred and
+`TYPE_CHECKING` ones. A module no layer claims also fails, so new modules must
+pick a layer. The one cross-backend import is listed in `EXCEPTIONS` (TD-24),
+and a stale exception fails too.
 
-**Fix message.** "This imports upward from layer N to layer M. Move the shared
-code down, or pass it in as an argument."
+**Fix message.** "Imports point down the layers. Move the shared code into a
+primitive module, or pass it in as an argument."
 
 ## GP-07: Optional dependencies stay optional
 

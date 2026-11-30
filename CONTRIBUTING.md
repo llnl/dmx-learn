@@ -185,6 +185,8 @@ poetry run pydocstyle src/dmx
 # Plans, debt tracker, and links under harness/
 poetry run python harness/lint_plans.py
 poetry run python harness/check_links.py
+# Imports point down the layers (see ARCHITECTURE.md)
+poetry run python harness/check_imports.py
 ```
 
 ## Testing

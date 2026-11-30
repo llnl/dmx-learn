@@ -55,7 +55,7 @@ holds down. Evidence is dated 2026-11-30 unless noted.
 | TD-14 | Code size | 13 files exceed 1,000 lines. Largest: `stats/hidden_markov.py` 2,505, `stats/tree_hmm.py` 2,199, `stats/int_hidden_markov.py` 1,763, `torch_stats/hmm.py` 1,319, `stats/markovchain.py` 1,272 | Hard for agents to read whole. Raises edit risk | untracked | L | stats |
 | TD-22 | Protocol gaps | The capability matrix shows `dmx.bstats` accumulators missing methods: `CategoricalDistribution` lacks `key_merge` and `key_replace`, `DirichletDistribution` lacks `initialize` and `acc_to_encoder`, `GammaDistribution` lacks `acc_to_encoder`. `SelectDistribution` (stats) and `DiagonalGaussianDistribution` (bstats) take no `keys` | These fits can't share parameters across nodes or run through every driver. Tracked by `BSTATS_ACCUMULATOR_GAPS` in `tests/harness/` | untracked | S | bstats, stats |
 | TD-23 | Docs, tests | The Fisher support table in `docs/utils/fisher_embedding.rst` and its registry (`tests/stats/fisher_score_test.py`) have no `dmx.stats` case for `NullDistribution`, though `has_fisher_score` is True | The table understates stats support | untracked | S | stats |
-| TD-21 | Layering | `dmx.utils` mixes primitives (imported by `stats`/`bstats`) with drivers (import `stats`/`bstats`). It works only because primitives never import models | A careless import creates a cycle. See `ARCHITECTURE.md` | untracked | M | utils |
+| TD-24 | Layering | `dmx.torch_stats.hmm` imports `dmx.stats.markovchain`, the only import between model backends. It is allowlisted in `harness/check_imports.py` | The torch backend isn't independent of the NumPy backend, which `ARCHITECTURE.md` says it is | untracked | S | torch_stats |
 
 ## Resolved
 
@@ -63,6 +63,7 @@ holds down. Evidence is dated 2026-11-30 unless noted.
 |---|---|---|
 | TD-11 | Local "Issue N" dependency numbers in specs and issue bodies | H3 (2026-11-30): specs and 39 issue bodies use `#NNN`; map in `harness/generated/issue-map.md` |
 | TD-12 | Tracked clutter at the root | H7 (2026-11-30): removed `pyproject.toml.backup`, `requirements.txt.backup`, `requirements.txt` (stale: no `mcp` or `matplotlib` extras, unreferenced) and `setup_and_test.py` (installed a `test` extra that no longer exists). Kept `doc_v1.1.1.pdf` (published docs artifact, may be linked; see #259) and `test_runner.sh` (documented in the README) |
+| TD-21 | `dmx.utils` mixed primitives and drivers with nothing enforcing the split | H8 (2026-11-30): `harness/check_imports.py` declares each `dmx.utils` module's layer and fails on upward imports and unclassified modules |
 | TD-18 | `CONTRIBUTING.md` commands differ from CI | H7 (2026-11-30): mypy, pylint, pytest, and MPI test commands now match `quality.yml` and `test.yml`; added the `harness/` checks |
 
 ## Rules

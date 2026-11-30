@@ -41,9 +41,9 @@ unmeasured (TD-19). The weekly refresher (H10) will update this file.
 |---|---|---|---|---|---|---|---|
 | `dmx.stats` (49 families, 43.5k lines) | B | A | A | B | B | **B** | Fisher scores in 25 of 49 families (TD-03, TD-04: #314, #315). `seq_posterior` in 12 of 49 (TD-08: #240). No JSON spec (TD-09: #243). Stray prints in LDA (TD-16). 13 files over 1,000 lines (TD-14) |
 | `dmx.bstats` (25 families, 12.8k lines) | B | A | B | C | B | **B** | Docs cover all 25 families, but in 5 pages. No page in `_references/` mentions `dmx.bstats`. Fisher in 13 of 25 (TD-05, TD-06: #316, #317). Three accumulators incomplete (TD-22) |
-| `dmx.torch_stats` (20 families, 11.8k lines) | B | A | B | B | B | **B** | Covers a subset of `dmx.stats`, by design. No Fisher scores (none in `torch_stats`). Torch tests run on CPU only in CI |
+| `dmx.torch_stats` (20 families, 11.8k lines) | B | A | B | B | B | **B** | Covers a subset of `dmx.stats`, by design. No Fisher scores (none in `torch_stats`). Torch tests run on CPU only in CI. `hmm.py` imports `dmx.stats.markovchain` (TD-24) |
 | `dmx.torch_utils` | C | A | B | C | B | **C** | No dedicated test directory. Exercised through `torch_stats` tests |
-| `dmx.utils` (20 modules, 7.0k lines) | B | A | B | B | B | **B** | Default `humap` crashes on one-hot posteriors (TD-01: #312). No real-data benchmark (TD-07: #318, #319). Prints in `pvalues.py` (TD-16). Primitives/drivers boundary (TD-21) |
+| `dmx.utils` (20 modules, 7.0k lines) | B | A | B | B | B | **B** | Default `humap` crashes on one-hot posteriors (TD-01: #312). No real-data benchmark (TD-07: #318, #319). Prints in `pvalues.py` (TD-16) |
 | `dmx.mpi4py` (9 modules) | C | A | B | B | B | **C** | `tests/mpi4py` isn't run in CI (TD-17). MVN rows not bit-identical (TD-02: #313) |
 | `dmx.arithmetic` | B | A | B | C | A | **B** | Small and stable |
 

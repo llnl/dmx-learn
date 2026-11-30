@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   docs:
-    name: Plans, debt tracker, and links
+    name: Plans, links, and import layers
     runs-on: ubuntu-latest
 
     steps:
@@ -37,6 +37,9 @@ jobs:
 
       - name: Check links and repo paths
         run: python harness/check_links.py
+
+      - name: Check that imports point down the layers
+        run: python harness/check_imports.py
 
   issue-map:
     # Compares harness/generated/issue-map.md with live GitHub issue titles.

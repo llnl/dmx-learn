@@ -84,6 +84,7 @@ poetry run pylint src/dmx/<pkg> --fail-under=10      # lint (CI requires 10/10)
 poetry run pydocstyle src/dmx                        # Google-style docstrings
 poetry run sphinx-build -W -b html docs/ docs/_build/html
 python harness/lint_plans.py && python harness/check_links.py   # plans, debt, links
+python harness/check_imports.py                      # layer rule (GP-06)
 poetry run python harness/gen_capability_matrix.py   # after adding or changing a family
 ```
 

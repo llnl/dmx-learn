@@ -25,20 +25,24 @@ non-goals are in [`docs/scope.rst`](docs/scope.rst).
 ```
 
 **Import rule: a layer may import only from layers below it.** Layer 0 never
-imports layers 1–4, and every layer must keep working without the agent. H8 in
-[`harness/exec-plans/active/harness-engineering.md`](harness/exec-plans/active/harness-engineering.md) will enforce this
-with `import-linter`.
+imports layers 1–4, and every layer must keep working without the agent. CI
+enforces this with [`harness/check_imports.py`](harness/check_imports.py). Its
+`LAYERS` table is the source of truth for which module is in which layer, and a
+module that no layer claims fails the check. The model backends (`stats`,
+`bstats`, `torch_stats`) also may not import each other. The one exception
+today is `dmx.torch_stats.hmm` importing `dmx.stats.markovchain` (TD-24).
 
-### Known boundary debt
+### The `dmx.utils` boundary
 
 `dmx.utils` is one package that spans two sublayers. `stats` and `bstats`
 import the primitives (`vector`, `special`, `fisher`, `seeding`, and others).
 The drivers (`estimation`, `automatic`, `scores`, `metrics`) import `stats`
-and `bstats`. That works because primitives never import models. New code
-must preserve this:
+and `bstats`. That works because primitives never import models, and the
+layer check now keeps it that way. When you add a `dmx.utils` module, you
+declare its layer in `harness/check_imports.py`:
 
-- A `dmx.utils` module imported by `stats` or `bstats` must not import
-  `dmx.stats` or `dmx.bstats` at module level.
+- A `dmx.utils` module imported by `stats` or `bstats` is a primitive. It must
+  not import `dmx.stats` or `dmx.bstats`, even inside a function.
 - A new fitting or exploration helper is a driver (0c). Once
   `dmx.search` or `dmx.explore` exists, it goes there instead of `dmx.utils`.
 
