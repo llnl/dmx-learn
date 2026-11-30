@@ -4,6 +4,7 @@ The schema is the object a user and an agent edit in plain language. It never
 involves an encoding step, so nothing here one-hot encodes a field.
 """
 
+from dmx.tabular.infer import InferenceConfig, infer_schema
 from dmx.tabular.schema import (
     SCHEMA_VERSION,
     FieldSpec,
@@ -16,8 +17,10 @@ from dmx.tabular.schema import (
 __all__ = [
     "SCHEMA_VERSION",
     "FieldSpec",
+    "InferenceConfig",
     "Role",
     "Schema",
     "SchemaError",
     "allowed_families",
+    "infer_schema",
 ]
