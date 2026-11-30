@@ -124,6 +124,15 @@ they are, with links from `AGENTS.md`, works too.
   same tests gate the core protocol (GP-01), with `BSTATS_ACCUMULATOR_GAPS`
   recording TD-22. Touching a family's docs, examples, or tests can flip the
   `docs`, `examples`, or `tests` cells, so regenerate after such edits.
+- **H-7.** Not everything listed as clutter was dead. `doc_v1.1.1.pdf` stays
+  (a published docs artifact that may be linked from outside; release
+  packaging is #259) and `test_runner.sh` stays (the README documents it).
+  Removed: the two `.backup` files, `requirements.txt` (a pinned export that
+  predates the `agent` and `viz` extras and nothing references) and
+  `setup_and_test.py` (installed an extra that no longer exists; one
+  reference in `_references/compute-and-scaling.md` now points to
+  `test_runner.sh`). CI now tests Python 3.10 and 3.13 (Spark only on 3.13).
+  I could not run 3.10 locally, so that job is unproven until the first CI run.
 
 ### Conventions every plan and debt entry follows
 
@@ -352,7 +361,7 @@ opening small PRs:
 | H4 ✓ | `tech-debt-tracker.md`, `QUALITY_SCORE.md`, `GOLDEN_PRINCIPLES.md` seeded from §3 and from measurements | S | H2 | new. Done |
 | H5 ✓ | `harness.yml`: plan lint, link check, issue-map check, with tests in `tests/harness/` | M | H3, H4 | new. Done |
 | H6 ✓ | Capability matrix generator and CI drift check | M | H2 | new (§4.5). Done |
-| H7 | Repo hygiene: delete tracked backups and fix the Python matrix and docs | S | — | TD-12, TD-13 |
+| H7 ✓ | Repo hygiene: delete tracked backups and fix the Python matrix and docs | S | — | TD-12, TD-18 resolved; TD-13 open until CI runs 3.10. Done |
 | H8 | `import-linter` layer contracts (empty layers allowed for now) | S | H1 | new |
 | H9 | Modeling-rules schema and seed rules from `_references/` | M | H6 | new; dependency of #214 and #234 |
 | H10 | Scheduled gardener and refresher agents | S | H4, H5, H6 | new |

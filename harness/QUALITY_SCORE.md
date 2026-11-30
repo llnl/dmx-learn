@@ -65,7 +65,7 @@ unmeasured (TD-19). The weekly refresher (H10) will update this file.
 | References (`_references/`, 12 pages) | **B** | Distilled notebooks, keys, posterior reweighting, init and pseudo-counts, scaling | No index page. No reference covers `dmx.bstats` |
 | Benchmarks (`_benchmarks/`) | **B** | Canonical prompts, rubric, and the Fisher humap benchmark | Rubric has no schema, search, or export criteria (#228). Review issues #96, #97 open (TD-20) |
 | Harness (this directory) | **B** | `AGENTS.md`, `ARCHITECTURE.md`, plan index, issue map, debt tracker | Plan lint and link check run in CI (`harness.yml`). No issue-state check or capability matrix yet. Old filenames in 12 open issue bodies (TD-15) |
-| CI and contributor docs | **C** | Format, types, lint, docstring, docs build, and tests run in CI | Python 3.13 only (TD-13). `CONTRIBUTING.md` disagrees with CI (TD-18). No coverage gate (TD-19) |
+| CI and contributor docs | **C** | Format, types, lint, docstring, docs build, and tests run in CI | Python 3.10 job added in H7 but not yet run on GitHub (TD-13). No coverage gate (TD-19) |
 
 ## Evidence behind the grades
 

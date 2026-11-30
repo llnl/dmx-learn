@@ -139,7 +139,7 @@ That repo stance is already visible in:
 - [the `dmx-expert-orchestrator` skill](../.codex/skills/dmx-expert-orchestrator/SKILL.md)
 - [../tests/examples/__init__.py](../tests/examples/__init__.py)
 - [../tests/torch_stats/conftest.py](../tests/torch_stats/conftest.py)
-- [../setup_and_test.py](../setup_and_test.py)
+- [../test_runner.sh](../test_runner.sh)
 
 The default testing behavior is:
 

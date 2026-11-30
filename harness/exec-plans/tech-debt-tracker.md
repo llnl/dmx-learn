@@ -49,10 +49,8 @@ holds down. Evidence is dated 2026-11-30 unless noted.
 
 | ID | Area | Debt | Impact | Issue | Size | Grade |
 |---|---|---|---|---|---|---|
-| TD-12 | Repo hygiene | Tracked clutter at the root: `doc_v1.1.1.pdf`, `pyproject.toml.backup`, `requirements.txt.backup`, `setup_and_test.py`, `test_runner.sh` (and `requirements.txt`, to review) | Noise for agents and contributors. Backups can mislead | untracked | S | all |
-| TD-13 | CI | CI tests Python 3.13 only. `pyproject` and `CONTRIBUTING.md` claim 3.10–3.12 (classifiers, black targets, mypy `python_version`) | Supported versions are untested | untracked | S | all |
+| TD-13 | CI | `pyproject` allows Python >=3.10. CI used to test 3.13 only. H7 added a 3.10 job (3.10 and 3.13 now run), but it hasn't passed on GitHub yet. A 3.10 syntax scan (`ast.parse` with `feature_version=(3, 10)` over 348 files) found nothing newer | Keep open until the first CI run passes on 3.10. 3.11 and 3.12 stay untested | untracked | S | all |
 | TD-17 | CI | `test.yml` runs `tests/bstats`, `stats`, `torch_stats`, `utils` and skips `tests/mpi4py`. The `mpiexec -n 4` answer-key tests run only by hand | The MPI layer can regress unnoticed. Risk for #254 | untracked | M | mpi4py |
-| TD-18 | Docs | `CONTRIBUTING.md` commands differ from CI: it lists `mypy src/` and four pylint files, while CI runs mypy on seven source targets plus `examples` and `tests`, and pylint on eight targets | Contributors pass locally and fail in CI | untracked | S | all |
 | TD-19 | Quality | No coverage gate or trend. `pytest` writes `coverage.xml`, but nothing enforces a floor, and the copy in the working tree is from a partial run (25%) | `QUALITY_SCORE.md` can't cite coverage | untracked | S | all |
 | TD-14 | Code size | 13 files exceed 1,000 lines. Largest: `stats/hidden_markov.py` 2,505, `stats/tree_hmm.py` 2,199, `stats/int_hidden_markov.py` 1,763, `torch_stats/hmm.py` 1,319, `stats/markovchain.py` 1,272 | Hard for agents to read whole. Raises edit risk | untracked | L | stats |
 | TD-22 | Protocol gaps | The capability matrix shows `dmx.bstats` accumulators missing methods: `CategoricalDistribution` lacks `key_merge` and `key_replace`, `DirichletDistribution` lacks `initialize` and `acc_to_encoder`, `GammaDistribution` lacks `acc_to_encoder`. `SelectDistribution` (stats) and `DiagonalGaussianDistribution` (bstats) take no `keys` | These fits can't share parameters across nodes or run through every driver. Tracked by `BSTATS_ACCUMULATOR_GAPS` in `tests/harness/` | untracked | S | bstats, stats |
@@ -64,6 +62,8 @@ holds down. Evidence is dated 2026-11-30 unless noted.
 | ID | Debt | Resolved by |
 |---|---|---|
 | TD-11 | Local "Issue N" dependency numbers in specs and issue bodies | H3 (2026-11-30): specs and 39 issue bodies use `#NNN`; map in `harness/generated/issue-map.md` |
+| TD-12 | Tracked clutter at the root | H7 (2026-11-30): removed `pyproject.toml.backup`, `requirements.txt.backup`, `requirements.txt` (stale: no `mcp` or `matplotlib` extras, unreferenced) and `setup_and_test.py` (installed a `test` extra that no longer exists). Kept `doc_v1.1.1.pdf` (published docs artifact, may be linked; see #259) and `test_runner.sh` (documented in the README) |
+| TD-18 | `CONTRIBUTING.md` commands differ from CI | H7 (2026-11-30): mypy, pylint, pytest, and MPI test commands now match `quality.yml` and `test.yml`; added the `harness/` checks |
 
 ## Rules
 
