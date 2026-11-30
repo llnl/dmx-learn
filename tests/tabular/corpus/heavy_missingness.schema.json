@@ -1,0 +1,30 @@
+{
+  "group_key": null,
+  "fields": [
+    {
+      "name": "score",
+      "role": "continuous",
+      "optional": true
+    },
+    {
+      "name": "grade",
+      "role": "categorical",
+      "optional": true
+    },
+    {
+      "name": "city",
+      "role": "categorical",
+      "optional": true
+    },
+    {
+      "name": "empty",
+      "role": "ignored",
+      "optional": true
+    },
+    {
+      "name": "clean",
+      "role": "continuous",
+      "optional": false
+    }
+  ]
+}

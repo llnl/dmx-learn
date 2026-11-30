@@ -1,0 +1,25 @@
+{
+  "group_key": "user_id",
+  "fields": [
+    {
+      "name": "user_id",
+      "role": "categorical",
+      "optional": false
+    },
+    {
+      "name": "failed_logins",
+      "role": "count",
+      "optional": false
+    },
+    {
+      "name": "session_time",
+      "role": "count",
+      "optional": false
+    },
+    {
+      "name": "process_id",
+      "role": "categorical",
+      "optional": false
+    }
+  ]
+}
