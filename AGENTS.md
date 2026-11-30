@@ -104,8 +104,9 @@ edit a plan, the tracker, or a doc under `harness/`, also run the two
 ## Work tracking
 
 - Work is tracked in **GitHub issues**: `gh issue list --label agentic-dmx`.
-  Epics #211 (tabular), #218 (agent MVP), #229 (search), #239 (explore),
-  #249 (distributed), #255 (2.0), #260 (research).
+  Open epics: #218 (agent MVP), #229 (search), #239 (explore),
+  #249 (distributed), #255 (2.0), #260 (research). Done: #200, #205, #211
+  (tabular).
 - Refer to an issue as `#NNN` in plans, commits, and PRs. Name a branch with
   the issue's "Suggested branch slug".
 - When an epic finishes, update the roadmap's Progress table and move its

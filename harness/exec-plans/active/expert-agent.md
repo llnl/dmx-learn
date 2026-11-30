@@ -1,8 +1,8 @@
 ---
 status: active
 kind: roadmap
-epics: ["#211", "#218", "#229", "#239", "#249", "#255", "#260"]
-completed_epics: ["#200", "#205"]
+epics: ["#218", "#229", "#239", "#249", "#255", "#260"]
+completed_epics: ["#200", "#205", "#211"]
 issues_file: harness/exec-plans/active/expert-agent-issues.md
 updated: 2026-11-30
 ---
