@@ -70,8 +70,9 @@ def test_invalid_candidate():
         FieldSpec("a", Role.CONTINUOUS, candidates=("Gaussian", "Poisson"))
 
 
-def test_group_key_takes_no_family():
-    with pytest.raises(SchemaError, match="takes no family"):
+def test_group_key_is_carried_not_modeled():
+    assert allowed_families(Role.GROUP_KEY) == ("Ignored",)
+    with pytest.raises(SchemaError, match="not valid for role 'group_key'"):
         FieldSpec("g", Role.GROUP_KEY, family="Categorical")
 
 
@@ -114,8 +115,8 @@ def test_from_json_errors():
 def test_edit_helpers():
     schema = Schema(
         [
-            FieldSpec("zip", Role.CONTINUOUS, family="Gaussian",
-                      candidates=("Gaussian", "Gamma")),
+            FieldSpec("zip", Role.POSITIVE_CONTINUOUS, family="Gamma",
+                      candidates=("Gamma", "Exponential")),
             FieldSpec("n", Role.COUNT),
         ]
     )  # fmt: skip
@@ -137,9 +138,11 @@ def test_edit_helpers():
 
 
 def test_set_role_keeps_valid_family():
-    schema = Schema([FieldSpec("a", Role.CONTINUOUS, family="Gamma")])
+    schema = Schema([FieldSpec("a", Role.POSITIVE_CONTINUOUS, family="Gamma")])
     schema.set_role("a", Role.POSITIVE_CONTINUOUS)
     assert schema["a"].family == "Gamma"
+    schema.set_role("a", Role.CONTINUOUS)
+    assert schema["a"].family is None
 
 
 def test_failed_edit_leaves_schema_unchanged():

@@ -4,6 +4,14 @@ The schema is the object a user and an agent edit in plain language. It never
 involves an encoding step, so nothing here one-hot encodes a field.
 """
 
+from dmx.tabular.families import (
+    DEFAULT_PSEUDO_COUNT,
+    apply_defaults,
+    available_candidates,
+    build_estimator,
+    candidate_families,
+    default_family,
+)
 from dmx.tabular.infer import InferenceConfig, infer_schema
 from dmx.tabular.schema import (
     SCHEMA_VERSION,
@@ -15,6 +23,7 @@ from dmx.tabular.schema import (
 )
 
 __all__ = [
+    "DEFAULT_PSEUDO_COUNT",
     "SCHEMA_VERSION",
     "FieldSpec",
     "InferenceConfig",
@@ -22,5 +31,10 @@ __all__ = [
     "Schema",
     "SchemaError",
     "allowed_families",
+    "apply_defaults",
+    "available_candidates",
+    "build_estimator",
+    "candidate_families",
+    "default_family",
     "infer_schema",
 ]

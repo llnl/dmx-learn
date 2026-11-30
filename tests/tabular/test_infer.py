@@ -172,3 +172,17 @@ def test_duplicate_column_names_raise():
 def test_empty_frame():
     assert len(infer_schema(pd.DataFrame())) == 0
     assert _role(pd.Series([], dtype=float)) is Role.IGNORED
+
+
+def test_integer_columns_record_bounds(rng):
+    df = pd.DataFrame(
+        {
+            "cnt": rng.poisson(30, N),
+            "cat": rng.randint(0, 5, N),
+            "flag": rng.randint(0, 2, N),
+        }
+    )
+    schema = infer_schema(df)
+    for name in df.columns:
+        assert schema[name].options["min_val"] == int(df[name].min())
+        assert schema[name].options["max_val"] == int(df[name].max())

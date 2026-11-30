@@ -44,22 +44,29 @@ class Role(str, Enum):
     LABEL = "label"
 
 
-# Families that may model each role. ``None`` (family not chosen yet) is always
-# allowed. Roles with no entry (group_key) take no family.
+# Families that may model each role, default first. ``None`` (family not chosen
+# yet) is always allowed. Which options each family needs, and what record
+# value it consumes, is in ``dmx.tabular.families``. The table follows
+# ``harness/knowledge/role_families.json`` (RF-NN) where it has an entry.
 _ROLE_FAMILIES: Dict[Role, Tuple[str, ...]] = {
-    Role.CONTINUOUS: ("Gaussian", "LogGaussian", "Gamma"),
-    Role.POSITIVE_CONTINUOUS: ("LogGaussian", "Gamma", "Exponential", "Gaussian"),
+    Role.CONTINUOUS: ("Gaussian",),
+    Role.POSITIVE_CONTINUOUS: ("LogGaussian", "Gamma", "Exponential"),
     Role.COUNT: ("Poisson", "Geometric", "IntegerCategorical", "Binomial"),
-    Role.BINARY: ("Categorical", "IntegerCategorical", "Binomial"),
+    Role.BINARY: ("Categorical", "Binomial"),
     Role.CATEGORICAL: ("Categorical", "IntegerCategorical"),
-    Role.ID: ("Categorical", "Ignored"),
-    Role.TEXT_BAG: ("IntegerMultinomial", "BernoulliSet"),
-    Role.TEXT_SEQUENCE: ("Sequence", "MarkovChain", "HiddenMarkovModel"),
+    Role.ID: ("Ignored", "Categorical"),
+    Role.TEXT_BAG: ("Multinomial", "IntegerMultinomial"),
+    Role.TEXT_SEQUENCE: ("Sequence", "MarkovChain"),
     Role.SET: ("BernoulliSet", "IntegerBernoulliSet"),
-    Role.SEQUENCE: ("Sequence", "MarkovChain", "HiddenMarkovModel"),
-    Role.DATETIME: ("Gaussian", "Categorical", "IntegerCategorical"),
+    Role.SEQUENCE: (
+        "MarkovChain",
+        "Sequence",
+        "HiddenMarkovModel",
+        "IntegerHiddenMarkovModel",
+    ),
+    Role.DATETIME: ("Gaussian", "IntegerCategorical", "Categorical"),
     Role.IGNORED: ("Ignored",),
-    Role.GROUP_KEY: (),
+    Role.GROUP_KEY: ("Ignored",),
     Role.LABEL: ("Categorical", "IntegerCategorical"),
 }
 
@@ -80,7 +87,7 @@ def allowed_families(role: Any) -> Tuple[str, ...]:
         role: A :class:`Role` or its string value.
 
     Returns:
-        Tuple of family names; empty when the role takes no family.
+        Family names in order, the default first.
 
     Raises:
         SchemaError: If ``role`` is not a known role.
@@ -91,7 +98,7 @@ def allowed_families(role: Any) -> Tuple[str, ...]:
 def _check_family(name: str, role: Role, family: str, what: str) -> None:
     allowed = _ROLE_FAMILIES[role]
     if family not in allowed:
-        hint = ", ".join(allowed) if allowed else "none (this role takes no family)"
+        hint = ", ".join(allowed)
         raise SchemaError(
             f"Field {name!r}: {what} {family!r} is not valid for role "
             f"{role.value!r}. Allowed families: {hint}."

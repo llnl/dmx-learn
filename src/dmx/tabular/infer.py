@@ -42,8 +42,11 @@ All heuristics live in this module and every threshold is a field of
 
 The ``group_key`` and ``label`` roles are never inferred; assign them with
 ``Schema.set_role``. Each field gets ``options["reason"]`` (a short sentence
-for the agent to show), ``options["missing_rate"]``, and, for delimited
-strings, ``options["delimiter"]``. Fields with missing values are ``optional``.
+for the agent to show), ``options["missing_rate"]``, and, for delimited strings,
+``options["delimiter"]``. Binary, categorical and count integer columns also
+get ``options["min_val"]`` and ``options["max_val"]``, which
+``dmx.tabular.families`` uses to decide which candidate families apply.
+Fields with missing values are ``optional``.
 """
 
 from __future__ import annotations
@@ -142,8 +145,11 @@ def _infer_numeric(
         and bool(np.all(np.floor(finite) == finite))
         and len(finite) == len(arr)
     ):
+        bounds = {"min_val": int(arr.min()), "max_val": int(arr.max())}
         if n_unique == 2:
-            return _spec(name, Role.BINARY, "two distinct integer values", rate)
+            return _spec(
+                name, Role.BINARY, "two distinct integer values", rate, **bounds
+            )
         if n >= cfg.id_min_rows and n_unique / n >= cfg.id_unique_ratio:
             return _spec(
                 name,
@@ -160,12 +166,14 @@ def _infer_numeric(
                 Role.CATEGORICAL,
                 f"non-negative integers with only {n_unique} distinct values",
                 rate,
+                **bounds,
             )
         return _spec(
             name,
             Role.COUNT,
             f"non-negative integers with {n_unique} distinct values",
             rate,
+            **bounds,
         )
     if len(finite) > 2 and float(finite.min()) > 0.0:
         skew = float(cast(float, pd.Series(finite).skew()))
