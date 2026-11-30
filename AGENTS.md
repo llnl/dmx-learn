@@ -1,0 +1,103 @@
+# AGENTS.md
+
+dmx-learn fits exact, transparent latent-variable graphical models (mixtures,
+HMMs, trees, composites) to heterogeneous records **without one-hot
+encoding**. It's being turned into an expert agent for graphical modeling. This
+file is a **map**: read it first, then open only what your task needs.
+
+## Start here
+
+| If you need… | Read |
+|---|---|
+| Package layers, import rules, the distribution protocol | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
+| What's in and out of scope | [`docs/scope.rst`](docs/scope.rst) |
+| Product roadmap and decisions D1–D11 | [`DMX_EXPERT_AGENT_ROADMAP.md`](DMX_EXPERT_AGENT_ROADMAP.md) |
+| Detailed issue specs for the roadmap | [`DMX_EXPERT_AGENT_ISSUES.md`](DMX_EXPERT_AGENT_ISSUES.md) (local "Issue N" numbers; see GitHub for `#NNN`) |
+| How plans, debt, and quality are tracked | [`HARNESS_ENGINEERING_PLAN.md`](HARNESS_ENGINEERING_PLAN.md) |
+| Fisher humap (completed epic #276) | [`HUMAP_FISHER_ROADMAP.md`](HUMAP_FISHER_ROADMAP.md) |
+| Code style, CI gates, PR process | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
+| Seeds and reproducibility | [`docs/seeds.rst`](docs/seeds.rst) |
+
+## Modeling knowledge (for answering "how should I model this?")
+
+- **Workflow skills:** `.codex/skills/` (Codex today; a single source for
+  Claude and Codex is #226). They're plain markdown, and any agent can read
+  them.
+  - `dmx-expert-orchestrator`: intake, data shape, routing. Start here for
+    any modeling request.
+  - `dmx-local-modeling`: building, fitting, and diagnosing models in code.
+  - `dmx-python-implementation`: editing `src/dmx`.
+  - `dmx-test-and-quality`: tests and CI gates.
+- **Evidence base:** [`_references/`](_references/) has distilled notebooks
+  and concepts. Cite these instead of guessing:
+  - [`keys-and-parameter-sharing.md`](_references/keys-and-parameter-sharing.md)
+  - [`posterior-reweighting.md`](_references/posterior-reweighting.md)
+  - [`init-suffstats-pseudocounts.md`](_references/init-suffstats-pseudocounts.md)
+  - [`conditional-vs-composite-mixture.md`](_references/conditional-vs-composite-mixture.md)
+  - [`compute-and-scaling.md`](_references/compute-and-scaling.md)
+  - [`repo-canonical-examples.md`](_references/repo-canonical-examples.md)
+- **Benchmarks and rubric:** [`_benchmarks/`](_benchmarks/) holds the canonical
+  prompts, [`evaluation-rubric.md`](_benchmarks/evaluation-rubric.md), and
+  [`fisher-humap.md`](_benchmarks/fisher-humap.md).
+- **Runnable examples:** `examples/` (`stats_examples`, `bstats_examples`,
+  `utils_examples`, `mpi4py_examples`, `spark_examples`, `torch_examples`) and
+  `notebooks/`. Datasets are in `data/`.
+
+## Golden rules
+
+1. **Scope:** a new model must be a closed-form or variational
+   sufficient-statistics model that runs through `seq_update`. No neural
+   densities, PPL syntax, MCMC, or copulas (`docs/scope.rst`).
+2. **No one-hot inside dmx.** Model categorical, count, set, and sequence
+   fields with their own families.
+3. **1.x is additive (D3).** Don't change existing signatures or defaults.
+   Breaking changes wait for 2.0 (#256).
+4. **Every stochastic entry point takes a seed and reports it** (`dmx.utils.seeding`).
+5. **No `print` in library code.** Use `verbose=` and `progress_callback`
+   (`dmx.utils.progress`).
+6. **Imports go down the layers only** (`ARCHITECTURE.md`). `dmx.stats` never
+   imports an optional extra at module level.
+7. **Deterministic tools, LLM steers (D2).** Model selection logic lives in
+   code, and agents call it and explain it.
+8. **Privacy is enforced in the tool layer (D8)**, not in prompts.
+9. **Knowledge goes in the repo.** If a decision matters, write it into a plan,
+   a reference, or a decision log. Leaving it only in a chat or a GitHub
+   comment isn't enough.
+
+## Commands
+
+```bash
+poetry install --with dev --extras "ci optional"     # dev env (torch, umap, mpi4py)
+poetry run pytest tests/stats/gaussian_test.py       # one file
+poetry run pytest tests/bstats tests/stats tests/torch_stats tests/utils  # CI set
+TEST_TORCH_DEVICE=cpu poetry run pytest -m torch     # torch tests on CPU
+NUMBA_DISABLE_JIT=1 mpiexec -n 4 python -m pytest tests/mpi4py/test_estimation.py
+poetry run black . && poetry run isort .             # format (line length 88)
+poetry run mypy --explicit-package-bases src/dmx     # types (strict defs)
+poetry run pylint src/dmx/<pkg> --fail-under=10      # lint (CI requires 10/10)
+poetry run pydocstyle src/dmx                        # Google-style docstrings
+poetry run sphinx-build -W -b html docs/ docs/_build/html
+```
+
+Run `pytest`, `black --check`, `isort --check`, `mypy`, `pylint`, and
+`pydocstyle` on the files you touched before you call a change done.
+
+## Work tracking
+
+- Work is tracked in **GitHub issues**: `gh issue list --label agentic-dmx`.
+  Epics #211 (tabular), #218 (agent MVP), #229 (search), #239 (explore),
+  #249 (distributed), #255 (2.0), #260 (research).
+- Refer to an issue as `#NNN` in plans, commits, and PRs. Name a branch with
+  the issue's "Suggested branch slug".
+- When an epic finishes, update the Progress table in the roadmap.
+
+## Layout cheat sheet
+
+```
+src/dmx/stats        ~55 distribution families (estimator/accumulator/encoder/sampler)
+src/dmx/bstats       Bayesian / variational families, DPM, bestimation
+src/dmx/torch_stats  torch subset          src/dmx/mpi4py   MPI drivers
+src/dmx/utils        drivers (estimation, automatic, scores, humap, htsne) + primitives
+tests/               mirrors src/dmx; answer keys in tests/answerkeys
+docs/                Sphinx user docs (not the place for plans)
+```

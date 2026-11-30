@@ -1,0 +1,333 @@
+# Harness engineering plan for `dmx-agent`
+
+**Status:** draft proposal, 2026-11-30. Branch: `dmx-agent`.
+
+**Goal:** make this repository the agent's main interface, following OpenAI's
+[harness engineering](https://openai.com/index/harness-engineering/) write-up.
+Plans, quality grades, technical debt, and modeling knowledge should live in
+versioned, cross-linked, mechanically checked files, and each one should point
+to the GitHub issue that owns the work.
+
+This plan covers the **harness**: how agents find, track, and check work. The
+**product** roadmap (the expert agent itself) stays in
+`DMX_EXPERT_AGENT_ROADMAP.md`. The harness should make that roadmap easier to
+carry out, not replace it.
+
+---
+
+## 1. What the article prescribes, and what this repo already has
+
+| Harness practice | Where this repo stands | Gap |
+|---|---|---|
+| Short `AGENTS.md` (~100 lines) used as a map, not a manual | None. Agent guidance sits in `.codex/skills/*` (Codex only, 567 lines) and `CONTRIBUTING.md` | No entry point. No `CLAUDE.md`. Claude and other MCP clients can't see the skills (#226) |
+| `ARCHITECTURE.md` with layers and dependency direction | The layer diagram is in roadmap §3 | Not a standalone document. Layer rules aren't enforced |
+| `docs/exec-plans/{active,completed}/` | Four root-level plan files: `DMX_EXPERT_AGENT_{ROADMAP,ISSUES}.md`, `HUMAP_FISHER_{ROADMAP,ISSUES}.md` | Active and completed plans are mixed. Fisher epic #276 is closed but its plan is still at the root |
+| `tech-debt-tracker.md` | None. Debt is spread across follow-up issues (#312–#319) and roadmap notes | No single register, so debt isn't visible in one place |
+| `QUALITY_SCORE.md` graded per domain and layer | None | Nothing shows which packages are weakest |
+| `docs/references/*-llms.txt` | `_references/` (notebook distillations) and `_benchmarks/` | Good material. It needs an index and a link from `AGENTS.md` |
+| `docs/generated/` (artifacts produced from code) | None | A generated **capability matrix** would be very useful here (see §4) |
+| Doc linters and CI freshness checks | `quality.yml` runs black, isort, mypy, and pylint on code only | Docs, links, and issue references aren't checked |
+| Doc-gardening and garbage-collection agents | None | Can be added once the files above exist |
+| Golden principles enforced as lint rules with remediation text | Partly: D3 (frozen 1.x signatures), seed discipline (#210), `verbose=` (#209) | Written as prose, not checked |
+
+### Tracking problems found while surveying
+
+1. `DMX_EXPERT_AGENT_ISSUES.md` and issue bodies use **local numbers**
+   ("Depends on: Issue 7, Issue 12") instead of GitHub numbers. An agent can't
+   follow those links. Fix: a generated `local ↔ #NNN` map, and rewrite the
+   dependency lines.
+2. The roadmap **Progress** table stops at Epic 2. Epics 3–9 have no status
+   row, and the closed Fisher epic (#276) isn't recorded there.
+3. Master plan #71 is still open, with only #96 and #97 left. Either finish
+   them or close them in favor of #228 (MVP eval).
+4. Tracked clutter at the root: `doc_v1.1.1.pdf`, `pyproject.toml.backup`,
+   `requirements.txt.backup`, `setup_and_test.py`, `test_runner.sh`.
+5. Python versions disagree: `CONTRIBUTING.md` says 3.10–3.12, CI tests only
+   3.13, and `pyproject` declares `>=3.10`.
+
+---
+
+## 2. Target layout
+
+```
+AGENTS.md                      # ~100-line map; the only file agents must read
+CLAUDE.md                      # one line: "@AGENTS.md" (+ Claude-only notes)
+ARCHITECTURE.md                # layers 0–4, allowed import directions, owners
+docs/                          # Sphinx user docs (unchanged)
+harness/                       # agent system of record (not built by Sphinx)
+  PLANS.md                     # how plans work; links to active/completed
+  QUALITY_SCORE.md             # grades per package and layer; links to issues
+  GOLDEN_PRINCIPLES.md         # numbered rules; each names its check
+  core-beliefs.md              # D1–D11 restated as agent operating principles
+  exec-plans/
+    active/
+      expert-agent.md          # ← DMX_EXPERT_AGENT_ROADMAP.md (epics 3–9)
+      harness-engineering.md   # ← this file
+    completed/
+      epic-1-positioning.md
+      epic-2-engine-hardening.md
+      humap-fisher.md          # ← HUMAP_FISHER_ROADMAP.md + _ISSUES.md
+    tech-debt-tracker.md
+  references/                  # ← _references/ (+ index.md)
+  benchmarks/                  # ← _benchmarks/
+  generated/                   # never hand-edited; CI regenerates and diffs
+    capability-matrix.md       # + .json — see §4
+    issue-map.md               # local Issue N ↔ GitHub #NNN, epic tree, state
+  knowledge/                   # modeling rules as data — see §4
+skills/                        # single source for skills (#226)
+  → generated .claude/skills/, .codex/skills/
+```
+
+Why use `harness/` instead of `docs/`: `docs/` is the Sphinx source tree, and
+mixing the two would mean either Sphinx warnings or publishing internal plans.
+The `_references/` and `_benchmarks/` moves are optional. Leaving them where
+they are, with links from `AGENTS.md`, works too.
+
+### Conventions every plan and debt entry follows
+
+- Each work item names its owner as `#NNN`, or `untracked` if there's no issue.
+  The linter (§5) rejects anything else.
+- Each plan has a front-matter block:
+  `status: active|completed`, `epic: #NNN`, `issues: [#…]`, `updated: YYYY-MM-DD`.
+- When the epic issue closes, its plan moves to `completed/` in the closing PR.
+- Decisions go in the plan's decision log (D-numbers). Nothing that matters
+  stays only in a GitHub comment.
+
+---
+
+## 3. Contents of the seed files, linked to open issues
+
+### 3.1 Active plan: `exec-plans/active/expert-agent.md`
+
+Carries over the roadmap, with a status table generated from GitHub:
+
+| Epic | Release | Issue | Sub-issues (open) | Next unblocked |
+|---|---|---|---|---|
+| 3. Tabular and Schema | 1.2 | #211 | #212 #213 #214 #215 #216 #217 | **#212** `Schema`/`FieldSpec` (blocks the rest of 3 and 4) |
+| 4. Agent MVP (`dmx-mcp`) | 1.2 | #218 | #219 #220 #221 #222 #223 #224 #225 #226 #227 #228 | **#219** scaffold (only needs `[agent]`, done in #204) |
+| 5. Diagnostics and search | 1.3 | #229 | #230–#238 | #237 synthetic suite (no deps) |
+| 6. Queries and explore | 1.4 | #239 | #240–#248 | #240 posterior parity, #243 `to_spec`, #246 anomalies |
+| 7. Distributed | 1.5 | #249 | #250–#254 | #250 engine abstraction |
+| 8. 2.0 release | 2.0 | #255 | #256 #257 #258 #259 | after 1.5 |
+| 9. Research | v2 | #260 | #261 | after #237 shows gaps |
+| Legacy master plan | — | #71 | #96 #97 | close, or fold into #228 |
+
+Critical path to the 1.2 MVP: **#212 → #213/#214 → #215 → #216 → #222 → #223
+→ #224/#225 → #226 → #228**. #219 → #220 → #221 can run in parallel.
+
+### 3.2 `tech-debt-tracker.md`
+
+One row per item: id, area, description, impact on the agent, issue, size, and
+the grade it affects.
+
+| ID | Area | Debt | Issue |
+|---|---|---|---|
+| TD-01 | humap | NaN in UMAP spectral init when posteriors are one-hot | #312 (bug, fix first) |
+| TD-02 | stats/mvn | MVN log density depends on batch, so distributed Fisher rows aren't bit-identical | #313 |
+| TD-03 | Fisher coverage | Observed `dmx.stats` families have no Fisher score | #314 |
+| TD-04 | Fisher coverage | Latent `dmx.stats` families (LDA, HMM variants, trees) | #315 |
+| TD-05 | Fisher coverage | Remaining `dmx.bstats` observation families | #316 |
+| TD-06 | Fisher/Bayes | Fisher scores taken at plug-in values, not posterior expectations (F6) | #317 |
+| TD-07 | humap | Default representation for 2.0 not decided; no real-data benchmark | #318, #319 |
+| TD-08 | API parity | `seq_posterior` differs across mixture types | #240 |
+| TD-09 | Serialization | Models round-trip only through `eval(str)` or pickle | #243 |
+| TD-10 | Agent skills | Skills are Codex only and exclude distributed work | #226, #253 |
+| TD-11 | Tracking | Issue bodies use local "Issue N" numbers | untracked → new issue |
+| TD-12 | Repo hygiene | Tracked backups and old scripts at the root (§1, item 4) | untracked → new issue |
+| TD-13 | CI | Python matrix is 3.13 only; docs say 3.10–3.12 | untracked → new issue |
+| TD-14 | Code size | `hidden_markov.py` (2.5k lines), `tree_hmm.py` (2.2k), `int_hidden_markov.py` (1.8k) | untracked (gardening) |
+
+### 3.3 `QUALITY_SCORE.md`
+
+Grade each package from A to D on five axes: tests, docs, type coverage, agent
+legibility (has a reference or playbook), and capability completeness (rows
+filled in the capability matrix). Start with these rows:
+
+| Unit | Layer | Notes / gaps | Linked issues |
+|---|---|---|---|
+| `dmx.stats` | 0 | `num_params` complete; Fisher and posterior parity partial | #240 #314 #315 |
+| `dmx.bstats` | 0 | DPM is good; Fisher partial; F6 open | #316 #317 |
+| `dmx.utils` (estimation, automatic, scores, progress, seeding) | 0 | Hardened in Epic 2 | — |
+| `dmx.utils.humap` / `htsne` | 0/3 | NaN bug, scaling guidance missing | #312 #318 #319 |
+| `dmx.mpi4py` | 0 | Not bit-identical for MVN | #313 #250 |
+| `dmx.torch_stats` | 0 | Coverage unknown; should come from the capability matrix | — |
+| `dmx.tabular` | 1 | Doesn't exist yet | #211 |
+| `dmx.search` | 2 | Doesn't exist yet | #229 |
+| `dmx.explore` | 3 | Doesn't exist yet | #239 |
+| `dmx.agent` | 4 | Doesn't exist yet | #218 |
+| Skills and references | — | Codex only | #226 |
+
+As much of the grading as possible should come from scripts (coverage report,
+mypy, capability matrix). The gardening agent (§6) refreshes the grades.
+
+### 3.4 `GOLDEN_PRINCIPLES.md`
+
+Each principle names its check. Start with:
+
+1. **Everything goes through `seq_update`.** New models must be closed-form or
+   variational sufficient statistics (scope.rst). *Check:* the capability
+   matrix fails if a distribution lacks an estimator, accumulator, or encoder.
+2. **1.x is additive** (D3). *Check:* an API-signature snapshot test against
+   the last tag.
+3. **Every stochastic entry point takes and reports a seed** (#210).
+   *Check:* AST lint for `np.random.*` calls without an RNG argument.
+4. **No `print` in library code; use `verbose=` and `progress_callback`**
+   (#209). *Check:* a pylint plugin or a grep in CI.
+5. **No one-hot inside dmx** (roadmap §5). *Check:* review rule. Not easy to
+   automate.
+6. **Privacy filtering happens in the tool layer** (D8). *Check:* each
+   `dmx.agent` tool must be registered with a privacy filter. A test walks the
+   registry.
+7. **Layer imports point down only** (0 ← 1 ← 2 ← 3 ← 4). *Check:*
+   `import-linter` contracts in `quality.yml`.
+
+Lint messages must say how to fix the problem, because agents act on them.
+
+---
+
+## 4. Should the repo use a formal knowledge graph?
+
+**Short answer:** a formal KG (RDF/OWL, a graph database, SPARQL) doesn't pay
+for itself here. Three small typed graphs kept as data do, and two of them are
+already planned in open issues under other names.
+
+### 4.1 For helping agents navigate and reason about the repo: not a formal KG
+
+Agents already navigate well with grep, file reads, and cross-linked markdown.
+The article reaches the same conclusion: progressive disclosure through
+`AGENTS.md` → docs → code, kept honest by linters. A graph database for code
+navigation would go stale and need its own upkeep.
+
+What works better is **one generated capability matrix**
+(`harness/generated/capability-matrix.{json,md}`). It's built by introspecting
+`dmx.stats`, `dmx.bstats`, and `dmx.torch_stats`, with one row per
+distribution:
+
+```
+family | module | support/role | latent? | estimator | num_params | keys |
+seq_posterior | fisher_score | conjugate prior (bstats twin) | torch twin |
+mpi-safe | to_spec | reference doc | example notebook
+```
+
+This is a knowledge graph in all but storage format: nodes are families, edges
+are "bstats twin of", "torch twin of", and "documented in". It's derived from
+code, so CI can regenerate it and fail when it drifts. It directly drives these
+issues:
+
+- #314, #315, #316: the Fisher coverage gaps become an empty-cell count.
+- #240: the posterior-parity checklist.
+- #243: `to_spec` coverage.
+- #214: the candidate families for each role come from this list.
+- `QUALITY_SCORE.md` "capability completeness" is computed from it.
+
+### 4.2 For guiding model-fitting and exploration decisions: yes, as executable rule data
+
+This is where structured knowledge helps the product. Decision D2 already says
+deterministic code runs the search and the LLM steers it. So the modeling
+expertise should be **data the search code runs**, not a graph the LLM queries
+in free form. Three small curated graphs, stored as YAML under
+`harness/knowledge/` (or `src/dmx/search/rules/` once it ships):
+
+| Graph | Nodes → edges | Used by | Issue |
+|---|---|---|---|
+| **Role → family** | field role → candidate families (with priors and conditions such as "skew > 2 → LogGaussian") | `infer_schema`, `propose_schema` | #213 #214 |
+| **Diagnostic → move** | diagnostic signal (residual MI gap, near-duplicate component, per-field LL deficit) → search move (add edge, merge K, family swap) | beam search, `propose_moves` | #230 #231 #232 #234 |
+| **Data shape → structure** | data pattern (group key, variable-length sequence, sets) → structure grammar node (keyed mixture, HMM, set dist) + reference | orchestrator skill, structure grammar | #233 #226; `_references/*` |
+
+Each edge cites its evidence (a `_references/` page or a `_benchmarks/`
+result). That gives:
+
+- **Explanations.** `SearchReport` lineage (#235) can say *"moved to
+  JointMixture because residual MI(A,B)=0.21 (rule DM-04, see
+  conditional-vs-composite-mixture.md)"*.
+- **Testability.** Each rule gets a planted synthetic case in #237.
+- **Model independence.** Local open-weight models (D1, #228) get the same
+  expertise because it lives in the tools, not in a frontier model's prompt.
+
+### 4.3 The third graph: provenance, per session
+
+The session registry (#220) already stores parent-model lineage, and the
+SearchReport (#235) stores a move tree. Use one schema for both, shaped like a
+lightweight PROV-O: `dataset → schema → model → (diagnostic → move) → model`,
+written as JSON-lines in `.dmx/`. That's what makes `export_code` (#225) and
+reproducible reports possible. Rendering it with `to_graph()` (#244) is cheap.
+
+### 4.4 When to revisit a formal KG
+
+Reconsider once there are **many sessions across datasets** and the question
+becomes cross-dataset meta-learning: "which structures won for tables shaped
+like this?" At that point an experiment-memory store with data-profile
+embeddings and outcome edges is a reasonable v2 research item, next to #260.
+Building it before #237 and #228 produce real data would be premature.
+
+### 4.5 Proposed new issues
+
+- **Capability matrix generator, CI drift check, and `harness/generated/`**
+  (feeds #214 #240 #243 #314–#316).
+- **Modeling rules as data: role → family, diagnostic → move, shape →
+  structure, with evidence links.** Make it a dependency of #214 and #234.
+- **Unified provenance schema for the registry and SearchReport.** Fold into
+  #220 and #235 as acceptance criteria instead of opening a new issue.
+
+---
+
+## 5. Mechanical checks (CI: new `harness.yml` job)
+
+| Check | Fails when |
+|---|---|
+| `harness/lint_plans.py` | A plan or debt row has no `#NNN` or `untracked`; front matter missing; `updated:` older than 60 days on an active plan |
+| `harness/check_issue_refs.py` (uses `gh`, runs on a schedule rather than every PR) | A referenced issue is closed but its plan is still `active`, or the issue is open but marked done |
+| `harness/gen_capability_matrix.py --check` | The generated matrix differs from the committed one |
+| `harness/gen_issue_map.py --check` | The local "Issue N" ↔ #NNN map is stale |
+| Link checker over `AGENTS.md` and `harness/**` | A relative link is broken |
+| `import-linter` | A layer imports upward |
+| Skills generator `--check` (#226) | `.claude/skills` or `.codex/skills` drifts from `skills/` |
+
+---
+
+## 6. Recurring agents (after the files exist)
+
+Use Claude Code scheduled tasks or a GitHub Actions cron with an agent, each
+opening small PRs:
+
+- **Doc gardener (weekly):** compare `AGENTS.md`, references, and skills
+  against code changes since the last run, and open fix-up PRs.
+- **Debt and quality refresher (weekly):** regenerate the matrix, recompute
+  grades, update `QUALITY_SCORE.md`, and point out debt rows whose issue
+  closed.
+- **Plan sync (on issue close, via webhook or cron):** update the progress
+  table, and move a plan to `completed/` when its epic closes.
+
+---
+
+## 7. Execution order (each step is one small PR)
+
+| # | PR | Size | Depends on | Issue |
+|---|---|---|---|---|
+| H1 | `AGENTS.md` (map), `CLAUDE.md` → `@AGENTS.md`, `ARCHITECTURE.md` | S | — | new; partially covers #226 |
+| H2 | Create `harness/`; move the roadmaps into `exec-plans/active` and `completed`; add front matter; add the progress rows for epics 3–9 and Fisher | S | H1 | new |
+| H3 | `gen_issue_map.py` and rewrite "Issue N" references to #NNN in the plans (and, via `gh issue edit`, in issue bodies, after you confirm) | M | H2 | TD-11 |
+| H4 | `tech-debt-tracker.md`, `QUALITY_SCORE.md`, `GOLDEN_PRINCIPLES.md` seeded from §3 | S | H2 | new |
+| H5 | `harness.yml`: plan lint, link check, issue-map check | M | H3, H4 | new |
+| H6 | Capability matrix generator and CI drift check | M | H2 | new (§4.5) |
+| H7 | Repo hygiene: delete tracked backups and fix the Python matrix and docs | S | — | TD-12, TD-13 |
+| H8 | `import-linter` layer contracts (empty layers allowed for now) | S | H1 | new |
+| H9 | Modeling-rules schema and seed rules from `_references/` | M | H6 | new; dependency of #214 and #234 |
+| H10 | Scheduled gardener and refresher agents | S | H4, H5, H6 | new |
+
+H1–H5 are the minimum useful harness, roughly one or two days of agent work.
+H6 and H9 are where the harness starts producing the product's knowledge.
+After H5, return to the product critical path at **#212** and **#219**.
+
+---
+
+## 8. Open questions for you
+
+1. Should the harness directory be `harness/`, or would you rather move
+   `_references/` and `_benchmarks/` into it too (more churn, one place)?
+2. When H3 runs, may I edit GitHub issue bodies, or should the work stay
+   in-repo only?
+3. Should the gardening agents run as Claude Code scheduled tasks on your
+   machine, or as GitHub Actions (which needs an API key in repo secrets)?
+4. Should #71 and its leftovers #96 and #97 be closed, or kept as the
+   skill-review track?
