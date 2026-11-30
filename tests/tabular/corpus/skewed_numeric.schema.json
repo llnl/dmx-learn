@@ -1,0 +1,25 @@
+{
+  "group_key": null,
+  "fields": [
+    {
+      "name": "latency",
+      "role": "positive_continuous",
+      "optional": false
+    },
+    {
+      "name": "height",
+      "role": "continuous",
+      "optional": false
+    },
+    {
+      "name": "balance",
+      "role": "continuous",
+      "optional": false
+    },
+    {
+      "name": "ratio",
+      "role": "continuous",
+      "optional": false
+    }
+  ]
+}

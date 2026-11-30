@@ -1,0 +1,30 @@
+{
+  "group_key": null,
+  "fields": [
+    {
+      "name": "comment",
+      "role": "text_bag",
+      "optional": false
+    },
+    {
+      "name": "day",
+      "role": "datetime",
+      "optional": false
+    },
+    {
+      "name": "stamp",
+      "role": "datetime",
+      "optional": false
+    },
+    {
+      "name": "color",
+      "role": "categorical",
+      "optional": false
+    },
+    {
+      "name": "verdict",
+      "role": "binary",
+      "optional": false
+    }
+  ]
+}

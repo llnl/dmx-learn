@@ -1,0 +1,15 @@
+{
+  "group_key": "user_id",
+  "fields": [
+    {
+      "name": "user_id",
+      "role": "categorical",
+      "optional": false
+    },
+    {
+      "name": "process_sequence",
+      "role": "ignored",
+      "optional": false
+    }
+  ]
+}

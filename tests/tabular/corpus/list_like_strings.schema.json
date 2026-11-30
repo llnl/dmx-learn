@@ -1,0 +1,26 @@
+{
+  "group_key": null,
+  "fields": [
+    {
+      "name": "tags",
+      "role": "set",
+      "optional": false,
+      "options": {
+        "delimiter": "|"
+      }
+    },
+    {
+      "name": "path",
+      "role": "sequence",
+      "optional": false,
+      "options": {
+        "delimiter": ","
+      }
+    },
+    {
+      "name": "labels",
+      "role": "set",
+      "optional": false
+    }
+  ]
+}
