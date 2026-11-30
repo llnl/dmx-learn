@@ -57,3 +57,10 @@ pip-delete-this-directory.txt
 
 docs/_build
 docs/_static
+
+### Extra
+scripts
+generate_prompt.sh
+_notes_on_epics.md
+fisher_humap_comparison.html
+run_tests.sh
