@@ -3,8 +3,8 @@
 
 Checks (see ``harness/PLANS.md`` for the rules they enforce):
 
-* every plan, the debt tracker, ``QUALITY_SCORE.md`` and ``GOLDEN_PRINCIPLES.md``
-  has YAML front matter with a valid ``status``, ``kind``, owner, and
+* every plan, the debt tracker, ``QUALITY_SCORE.md``, ``GOLDEN_PRINCIPLES.md``
+  and each agent spec under ``harness/agents/`` has YAML front matter with a valid ``status``, ``kind``, owner, and
   ``updated`` date;
 * ``status`` matches the directory (``active/`` or ``completed/``);
 * an active document has been updated within ``MAX_AGE_DAYS`` days;
@@ -31,7 +31,15 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_AGE_DAYS = 60
-KINDS = {"roadmap", "exec-plan", "issue-spec", "tracker", "quality", "principles"}
+KINDS = {
+    "roadmap",
+    "exec-plan",
+    "issue-spec",
+    "tracker",
+    "quality",
+    "principles",
+    "agent-spec",
+}
 STATUSES = {"active", "completed"}
 OWNER_RE = re.compile(r"^#\d+$")
 OWNER_CELL_RE = re.compile(r"^(untracked|#\d+( \([^)]+\))?)$")
@@ -78,6 +86,8 @@ def discover(root: Path) -> list[Path]:
         path = root / "harness" / name
         if path.exists():
             found.append(path)
+    agents = root / "harness" / "agents"
+    found += [p for p in sorted(agents.glob("*.md")) if p.name != "README.md"]
     return found
 
 

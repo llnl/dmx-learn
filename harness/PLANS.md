@@ -26,6 +26,10 @@ Also in `harness/`: [`exec-plans/tech-debt-tracker.md`](exec-plans/tech-debt-tra
 (grades per package and layer), and
 [`GOLDEN_PRINCIPLES.md`](GOLDEN_PRINCIPLES.md) (rules with checks).
 
+[`agents/`](agents/README.md) holds the task specs for the recurring agents that
+keep these files current (doc gardener, debt and quality refresher, plan sync).
+Each spec has front matter with `kind: agent-spec`.
+
 `generated/issue-map.md` maps each spec's local `Issue N` headings to GitHub
 issue numbers. Regenerate it with `python harness/gen_issue_map.py` (needs
 `gh`); `--check` fails if it is stale.
@@ -50,7 +54,7 @@ Epics 1 (#200) and 2 (#205) were planned and delivered inside
    ```yaml
    ---
    status: active | completed
-   kind: roadmap | exec-plan | issue-spec | tracker | quality | principles
+   kind: roadmap | exec-plan | issue-spec | tracker | quality | principles | agent-spec
    epic: "#NNN" | untracked      # or epics: [...] for a roadmap
    updated: YYYY-MM-DD
    ---

@@ -14,7 +14,7 @@ them. Debt rows are in
 **These grades are hand-assigned** from the evidence below. Capability and
 docs evidence now comes from the generated
 [capability matrix](generated/capability-matrix.md) (H6). Coverage is still
-unmeasured (TD-19). The weekly refresher (H10) will update this file.
+unmeasured (TD-19). The refresher agent ([spec](agents/debt-quality-refresher.md)) will update this file once agents are scheduled (TD-25).
 
 ## Scale
 

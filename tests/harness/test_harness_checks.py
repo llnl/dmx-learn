@@ -292,3 +292,23 @@ def test_known_accumulator_gaps_are_still_gaps(matrix: dict[str, Any]) -> None:
         if row["accumulator"] is False
     }
     assert gaps == BSTATS_ACCUMULATOR_GAPS
+
+
+def test_agent_specs_are_linted_but_their_readme_is_not(tmp_path: Path) -> None:
+    make_repo(tmp_path)
+    write(tmp_path, "harness/agents/README.md", "# no front matter needed\n")
+    write(
+        tmp_path, "harness/agents/gardener.md", PLAN.replace("exec-plan", "agent-spec")
+    )
+    assert not lint_plans.lint(tmp_path, TODAY)
+    write(tmp_path, "harness/agents/gardener.md", "# missing front matter\n")
+    assert "agents/gardener.md: missing front matter" in messages(tmp_path)
+
+
+def test_real_agent_specs_exist_and_are_valid() -> None:
+    specs = [p for p in lint_plans.discover(REPO) if p.parent.name == "agents"]
+    assert {p.name for p in specs} == {
+        "doc-gardener.md",
+        "debt-quality-refresher.md",
+        "plan-sync.md",
+    }

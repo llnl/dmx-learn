@@ -157,6 +157,24 @@ they are, with links from `AGENTS.md`, works too.
   and `sensitive-flag` have no family, `binary` has only proposals, and
   neither `positive-continuous` nor `count` has a documented default. I did
   not post any of this to those GitHub issues.
+- **H-10.** Open question 3 (where the agents run) is unanswered, so I built
+  what any runtime needs and did not schedule anything. `check_issue_refs.py`
+  compares issue state with plan status, the Progress table, and debt rows, and
+  prints a fix with each finding (`--json` for agents). It runs weekly in
+  `harness.yml`. Three runtime-neutral task specs in `harness/agents/` give each
+  agent its steps, the paths it may change, what it must never touch, and a
+  pull request template. Safety rules shared by all three: one small pull
+  request per run, a human merges, GitHub is read-only (no issue edits), and no
+  agent may weaken a check. The specs are linted like plans (`kind:
+  agent-spec`). Wiring them is outward-facing and persistent, so it needs your
+  go-ahead, and the harness branch has to reach the default branch first.
+  Answered 2026-11-30: local scheduled tasks. Created `harness-doc-gardener`
+  (enabled), `harness-debt-quality-refresher` and `harness-plan-sync` (both
+  paused, to roll out one at a time). Each prompt guards on the spec existing on
+  `origin/main`, works in a throwaway git worktree so it never touches the
+  maintainer's checkout, and repeats the README's rules. The task definitions
+  live in `~/.claude/scheduled-tasks/`, outside the repo, so
+  `harness/agents/README.md` records their ids, schedules, and state.
 
 ### Conventions every plan and debt entry follows
 
@@ -388,7 +406,7 @@ opening small PRs:
 | H7 ✓ | Repo hygiene: delete tracked backups and fix the Python matrix and docs | S | — | TD-12, TD-18 resolved; TD-13 open until CI runs 3.10. Done |
 | H8 ✓ | Layer import checks (`harness/check_imports.py`; planned as `import-linter`) | S | H1 | new. Done |
 | H9 ✓ | Modeling-rules schema and seed rules from `_references/` | M | H6 | new; feeds #214 and #234. Done |
-| H10 | Scheduled gardener and refresher agents | S | H4, H5, H6 | new |
+| H10 ◐ | Scheduled gardener and refresher agents | S | H4, H5, H6 | new. Specs, checks, and three local scheduled tasks done; blocked on merging the harness to `origin/main` (TD-25) |
 
 H1–H5 are the minimum useful harness, roughly one or two days of agent work.
 H6 and H9 are where the harness starts producing the product's knowledge.

@@ -45,10 +45,12 @@ jobs:
         run: python harness/check_knowledge.py
 
   issue-map:
-    # Compares harness/generated/issue-map.md with live GitHub issue titles.
-    # It needs the network and changes when issues are renamed, so it runs
-    # after merges and weekly, not on every pull request.
-    name: Issue map is current
+    # Compares harness/generated/issue-map.md with live GitHub issue titles, and
+    # plans, the debt tracker, and the Progress table with live issue state.
+    # These need the network and change whenever an issue is renamed or closed,
+    # so they run after merges and weekly, not on every pull request. A red run
+    # is the signal for the plan-sync and refresher agents (harness/agents/).
+    name: Issue map and issue references
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
 
@@ -63,5 +65,10 @@ jobs:
 
       - name: Check the generated issue map
         run: python harness/gen_issue_map.py --check
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Check plans, debt rows, and the Progress table against issue state
+        run: python harness/check_issue_refs.py
         env:
           GH_TOKEN: ${{ github.token }}

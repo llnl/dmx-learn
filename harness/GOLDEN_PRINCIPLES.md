@@ -28,7 +28,7 @@ only as strong as their checks, so a planned check is debt: the harness plan
 | GP-07 | Optional dependencies stay optional | Partial |
 | GP-08 | Deterministic tools, the LLM steers | Partial |
 | GP-09 | Privacy is enforced in the tool layer | Planned (with #221) |
-| GP-10 | Knowledge lives in the repo, owned by an issue | Enforced for plans, debt, links; issue state planned |
+| GP-10 | Knowledge lives in the repo, owned by an issue | Enforced; issue state checked weekly |
 | GP-11 | New modules stay small | Planned |
 
 ---
@@ -183,8 +183,9 @@ the debt tracker, a reference, or a decision log, and names a `#NNN` owner or
 
 **Check.** Enforced in CI (`harness.yml`): `harness/lint_plans.py` checks front
 matter, owners, dates, and debt rows, and `harness/check_links.py` checks links
-and repo paths. Planned: a check of issue open/closed state against plan
-status.
+and repo paths. `harness/check_issue_refs.py` compares issue open/closed state
+with plan status, the Progress table, and debt rows. It needs the network, so it
+runs weekly rather than on pull requests.
 
 **Fix message.** "Add the owner (`#NNN` or `untracked`) and `updated:` date, or
 fix the broken link."

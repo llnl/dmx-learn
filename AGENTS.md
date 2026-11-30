@@ -16,6 +16,7 @@ file is a **map**: read it first, then open only what your task needs.
 | Plan index and plan rules | [`harness/PLANS.md`](harness/PLANS.md) |
 | Which distributions support what (Fisher, posterior, keys, docs) | [`capability-matrix.md`](harness/generated/capability-matrix.md) (generated) |
 | Tech debt, quality grades, golden principles | [`tech-debt-tracker.md`](harness/exec-plans/tech-debt-tracker.md), [`QUALITY_SCORE.md`](harness/QUALITY_SCORE.md), [`GOLDEN_PRINCIPLES.md`](harness/GOLDEN_PRINCIPLES.md) |
+| Recurring agents that keep the harness current | [`agents/README.md`](harness/agents/README.md) |
 | How plans, debt, and quality are tracked | [`harness/exec-plans/active/harness-engineering.md`](harness/exec-plans/active/harness-engineering.md) |
 | Fisher humap (completed epic #276) | [`harness/exec-plans/completed/humap-fisher.md`](harness/exec-plans/completed/humap-fisher.md) |
 | Code style, CI gates, PR process | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
@@ -91,6 +92,7 @@ poetry run sphinx-build -W -b html docs/ docs/_build/html
 python harness/lint_plans.py && python harness/check_links.py   # plans, debt, links
 python harness/check_imports.py                      # layer rule (GP-06)
 python harness/check_knowledge.py                    # modeling rules and their evidence
+python harness/check_issue_refs.py                   # plans and debt vs GitHub issue state
 poetry run python harness/gen_capability_matrix.py   # after adding or changing a family
 ```
 
