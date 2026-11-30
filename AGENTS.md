@@ -14,6 +14,7 @@ file is a **map**: read it first, then open only what your task needs.
 | Product roadmap and decisions D1–D11 | [`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) |
 | Detailed issue specs for the roadmap | [`harness/exec-plans/active/expert-agent-issues.md`](harness/exec-plans/active/expert-agent-issues.md) (headings use local numbers; dependencies use `#NNN`; map: [`issue-map.md`](harness/generated/issue-map.md)) |
 | Plan index and plan rules | [`harness/PLANS.md`](harness/PLANS.md) |
+| Which distributions support what (Fisher, posterior, keys, docs) | [`capability-matrix.md`](harness/generated/capability-matrix.md) (generated) |
 | Tech debt, quality grades, golden principles | [`tech-debt-tracker.md`](harness/exec-plans/tech-debt-tracker.md), [`QUALITY_SCORE.md`](harness/QUALITY_SCORE.md), [`GOLDEN_PRINCIPLES.md`](harness/GOLDEN_PRINCIPLES.md) |
 | How plans, debt, and quality are tracked | [`harness/exec-plans/active/harness-engineering.md`](harness/exec-plans/active/harness-engineering.md) |
 | Fisher humap (completed epic #276) | [`harness/exec-plans/completed/humap-fisher.md`](harness/exec-plans/completed/humap-fisher.md) |
@@ -83,6 +84,7 @@ poetry run pylint src/dmx/<pkg> --fail-under=10      # lint (CI requires 10/10)
 poetry run pydocstyle src/dmx                        # Google-style docstrings
 poetry run sphinx-build -W -b html docs/ docs/_build/html
 python harness/lint_plans.py && python harness/check_links.py   # plans, debt, links
+poetry run python harness/gen_capability_matrix.py   # after adding or changing a family
 ```
 
 Run `pytest`, `black --check`, `isort --check`, `mypy`, `pylint`, and

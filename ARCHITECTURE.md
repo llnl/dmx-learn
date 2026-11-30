@@ -127,7 +127,7 @@ run two ways:
 
 | You are adding… | Put it in | Also update |
 |---|---|---|
-| A distribution family | `dmx/stats/<name>.py` (+ `bstats` twin if conjugate) | `__init__` exports, tests via the shared harness, `docs/stats/` |
+| A distribution family | `dmx/stats/<name>.py` (+ `bstats` twin if conjugate) | `__init__` exports, tests via the shared harness, `docs/stats/`, then regenerate `harness/generated/capability-matrix.md` |
 | A fitting or scoring helper | `dmx/utils/` now, `dmx/search/` once #229 lands | `docs/utils/` |
 | CSV/DataFrame handling | `dmx/tabular/` (#211) | — |
 | A query or explore function | `dmx/explore/` (#239) | — |

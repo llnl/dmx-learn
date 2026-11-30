@@ -79,7 +79,7 @@ harness/                       # agent system of record (not built by Sphinx)
   references/                  # ← _references/ (+ index.md)
   benchmarks/                  # ← _benchmarks/
   generated/                   # never hand-edited; CI regenerates and diffs
-    capability-matrix.md       # + .json — see §4
+    capability-matrix.md       # + .json — see §4  (H6 ✓)
     issue-map.md               # local Issue N ↔ GitHub #NNN, epic tree, state
   knowledge/                   # modeling rules as data — see §4
 skills/                        # single source for skills (#226)
@@ -114,6 +114,16 @@ they are, with links from `AGENTS.md`, works too.
   now point to the orchestrator skill, which holds the routing rules they
   cited. The staleness limit (60 days) will fail the weekly run if an active
   plan isn't touched, which is the intent.
+- **H-6.** The capability matrix (`gen_capability_matrix.py`) is introspected,
+  with no hand-curated columns. It covers 49 `stats`, 25 `bstats` and 20
+  `torch_stats` families, and writes Markdown and JSON. The drift check is a
+  pytest test in `tests/harness/`, run by `test.yml`, because it needs torch.
+  Roles such as "continuous" or "count" are not in it: they need curated data
+  and belong to H9. The MPI column of the plan became `accumulator`, a
+  protocol-completeness check, because nothing in code says "MPI-safe". The
+  same tests gate the core protocol (GP-01), with `BSTATS_ACCUMULATOR_GAPS`
+  recording TD-22. Touching a family's docs, examples, or tests can flip the
+  `docs`, `examples`, or `tests` cells, so regenerate after such edits.
 
 ### Conventions every plan and debt entry follows
 
@@ -341,7 +351,7 @@ opening small PRs:
 | H3 ✓ | `gen_issue_map.py` and rewrite "Issue N" references to #NNN in the plans. Edited the 39 GitHub issue bodies with local references, with your confirmation | M | H2 | TD-11. Done |
 | H4 ✓ | `tech-debt-tracker.md`, `QUALITY_SCORE.md`, `GOLDEN_PRINCIPLES.md` seeded from §3 and from measurements | S | H2 | new. Done |
 | H5 ✓ | `harness.yml`: plan lint, link check, issue-map check, with tests in `tests/harness/` | M | H3, H4 | new. Done |
-| H6 | Capability matrix generator and CI drift check | M | H2 | new (§4.5) |
+| H6 ✓ | Capability matrix generator and CI drift check | M | H2 | new (§4.5). Done |
 | H7 | Repo hygiene: delete tracked backups and fix the Python matrix and docs | S | — | TD-12, TD-13 |
 | H8 | `import-linter` layer contracts (empty layers allowed for now) | S | H1 | new |
 | H9 | Modeling-rules schema and seed rules from `_references/` | M | H6 | new; dependency of #214 and #234 |

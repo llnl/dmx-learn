@@ -1,11 +1,13 @@
 """Tests for the harness checkers (`lint_plans.py` and `check_links.py`)."""
 
 import datetime
+import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from harness import check_links, lint_plans
+from harness import check_links, gen_capability_matrix, lint_plans
 
 REPO = Path(__file__).resolve().parents[2]
 TODAY = datetime.date(2026, 11, 30)
@@ -181,3 +183,112 @@ def test_real_repo_links_are_clean() -> None:
     for path in check_links.documents(REPO):
         errors += check_links.check_document(path, REPO)
     assert not errors
+
+
+FISHER_DOC = REPO / "docs" / "utils" / "fisher_embedding.rst"
+FISHER_ROW = re.compile(r"\* - .+\n\s+- ``(\w+)``\n\s+- (yes|-)\n\s+- (yes|-)")
+
+
+class _Base:
+    def shared(self) -> None:
+        """Defined on the root."""
+
+
+class _Mixin:
+    def extra(self) -> None:
+        """Defined on a non-root base."""
+
+
+class _Family(_Mixin, _Base):
+    def own(self) -> None:
+        """Defined on the class."""
+
+
+def test_implements_ignores_the_root_module() -> None:
+    root = _Base.__module__
+    # _Base lives in this module too, so treat another module as the root.
+    assert gen_capability_matrix.implements(_Family, "own", "elsewhere")
+    assert gen_capability_matrix.implements(_Family, "extra", "elsewhere")
+    assert not gen_capability_matrix.implements(_Family, "missing", "elsewhere")
+    assert not gen_capability_matrix.implements(_Family, "own", root)
+
+
+@pytest.fixture(name="matrix", scope="module")
+def fixture_matrix() -> dict[str, Any]:
+    pytest.importorskip("torch")
+    return gen_capability_matrix.build()
+
+
+def test_capability_matrix_is_current(matrix: dict[str, Any]) -> None:
+    stale = [
+        path.relative_to(REPO).as_posix()
+        for path, render in gen_capability_matrix.outputs().items()
+        if not path.exists() or path.read_text(encoding="utf-8") != render(matrix)
+    ]
+    assert not stale, (
+        f"{stale} out of date; run "
+        "`poetry run python harness/gen_capability_matrix.py`"
+    )
+
+
+def test_capability_matrix_rows_are_complete(matrix: dict[str, Any]) -> None:
+    needed = {"family", "module", "estimator", *gen_capability_matrix.CAPABILITIES}
+    for backend, rows in matrix["families"].items():
+        assert rows, backend
+        names = [row["family"] for row in rows]
+        assert len(names) == len(set(names)), f"duplicate family in {backend}"
+        for row in rows:
+            assert needed <= set(row), row["family"]
+
+
+def test_fisher_docs_table_is_covered_by_the_matrix(matrix: dict[str, Any]) -> None:
+    """Every family the docs list as supported defines ``seq_fisher_score``."""
+    defined = {
+        backend: {r["family"] for r in matrix["families"][backend] if r["fisher"]}
+        for backend in ("stats", "bstats")
+    }
+    rows = FISHER_ROW.findall(FISHER_DOC.read_text(encoding="utf-8"))
+    assert rows
+    for name, in_stats, in_bstats in rows:
+        assert in_stats == "-" or name in defined["stats"], name
+        assert in_bstats == "-" or name in defined["bstats"], name
+
+
+# Known protocol gaps (TD-22). Remove an entry when the gap is fixed; a new
+# family may not be added here.
+BSTATS_ACCUMULATOR_GAPS = {
+    "CategoricalDistribution",
+    "DirichletDistribution",
+    "GammaDistribution",
+}
+
+
+def test_every_family_has_the_core_protocol(matrix: dict[str, Any]) -> None:
+    """GP-01: sampler, estimator, and a complete accumulator (plus num_params)."""
+    problems: list[str] = []
+    for backend, rows in matrix["families"].items():
+        for row in rows:
+            name = f"{backend}.{row['family']}"
+            if row["estimator"] is None:
+                continue  # prior-only family
+            if not row["sampler"]:
+                problems.append(f"{name}: no sampler")
+            if row["num_params"] is False:
+                problems.append(f"{name}: no num_params")
+            gap_allowed = (
+                backend == "bstats" and row["family"] in BSTATS_ACCUMULATOR_GAPS
+            )
+            if not row["accumulator"] and not gap_allowed:
+                missing = row["accumulator_missing"]
+                problems.append(f"{name}: accumulator lacks {missing}")
+    assert not problems, "\n".join(problems)
+
+
+def test_known_accumulator_gaps_are_still_gaps(matrix: dict[str, Any]) -> None:
+    """Fail when a listed gap is fixed, so the list shrinks."""
+    gaps = {
+        row["family"]
+        for row in matrix["families"]["bstats"]
+        if row["accumulator"] is False
+    }
+    assert gaps == BSTATS_ACCUMULATOR_GAPS

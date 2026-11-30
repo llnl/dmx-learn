@@ -29,12 +29,12 @@ holds down. Evidence is dated 2026-11-30 unless noted.
 
 | ID | Area | Debt | Impact | Issue | Size | Grade |
 |---|---|---|---|---|---|---|
-| TD-03 | Fisher, `dmx.stats` observed | No Fisher score for VMF, integer sets, edit sets, rankings, wrappers | `humap(representation="fisher")` raises `NotImplementedError` for these | #314 | M | stats |
+| TD-03 | Fisher, `dmx.stats` observed | 25 of 49 families define `seq_fisher_score`. None for VMF, integer sets, edit sets, rankings, wrappers | `humap(representation="fisher")` raises `NotImplementedError` for these | #314 | M | stats |
 | TD-04 | Fisher, `dmx.stats` latent | No Fisher score for topic models, HMM variants, trees, specialized mixtures | Same, for latent-structure models | #315 | L | stats |
 | TD-05 | Fisher, `dmx.bstats` | Remaining observation families lack Fisher scores | A bstats model built from them can't use Fisher humap | #316 | M | bstats |
 | TD-06 | Fisher, bstats | Scores use plug-in parameters (posterior means) instead of expectations under the parameter posterior (decision F6) | The default DPM path ignores parameter uncertainty | #317 | M | bstats |
 | TD-07 | `utils/humap` | No real-data benchmark, so the 2.0 default representation is undecided. No scaling comparison against `htsne` | Agents can't say when to use which embedding | #318, #319 | M | utils |
-| TD-08 | `seq_posterior` | Return shape and availability differ across mixture-type models | Agent tools can't treat models uniformly | #240 | M | stats |
+| TD-08 | `seq_posterior` | Only 12 of 49 `dmx.stats` families define it (1 of 25 in `bstats`, 2 of 20 in `torch_stats`), and return shapes differ. `JointMixtureDistribution` has none | Agent tools can't treat models uniformly | #240 | M | stats |
 | TD-09 | Serialization | Models round-trip only through `eval(str(model))` or pickle. No stable JSON spec | No reviewable, diffable model exchange. Blocks `export_code` and registry specs | #243 | L | stats, bstats |
 
 ### Agent harness and knowledge
@@ -55,6 +55,8 @@ holds down. Evidence is dated 2026-11-30 unless noted.
 | TD-18 | Docs | `CONTRIBUTING.md` commands differ from CI: it lists `mypy src/` and four pylint files, while CI runs mypy on seven source targets plus `examples` and `tests`, and pylint on eight targets | Contributors pass locally and fail in CI | untracked | S | all |
 | TD-19 | Quality | No coverage gate or trend. `pytest` writes `coverage.xml`, but nothing enforces a floor, and the copy in the working tree is from a partial run (25%) | `QUALITY_SCORE.md` can't cite coverage | untracked | S | all |
 | TD-14 | Code size | 13 files exceed 1,000 lines. Largest: `stats/hidden_markov.py` 2,505, `stats/tree_hmm.py` 2,199, `stats/int_hidden_markov.py` 1,763, `torch_stats/hmm.py` 1,319, `stats/markovchain.py` 1,272 | Hard for agents to read whole. Raises edit risk | untracked | L | stats |
+| TD-22 | Protocol gaps | The capability matrix shows `dmx.bstats` accumulators missing methods: `CategoricalDistribution` lacks `key_merge` and `key_replace`, `DirichletDistribution` lacks `initialize` and `acc_to_encoder`, `GammaDistribution` lacks `acc_to_encoder`. `SelectDistribution` (stats) and `DiagonalGaussianDistribution` (bstats) take no `keys` | These fits can't share parameters across nodes or run through every driver. Tracked by `BSTATS_ACCUMULATOR_GAPS` in `tests/harness/` | untracked | S | bstats, stats |
+| TD-23 | Docs, tests | The Fisher support table in `docs/utils/fisher_embedding.rst` and its registry (`tests/stats/fisher_score_test.py`) have no `dmx.stats` case for `NullDistribution`, though `has_fisher_score` is True | The table understates stats support | untracked | S | stats |
 | TD-21 | Layering | `dmx.utils` mixes primitives (imported by `stats`/`bstats`) with drivers (import `stats`/`bstats`). It works only because primitives never import models | A careless import creates a cycle. See `ARCHITECTURE.md` | untracked | M | utils |
 
 ## Resolved

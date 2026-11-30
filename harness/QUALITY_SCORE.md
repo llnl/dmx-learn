@@ -11,10 +11,10 @@ Grades for each package and layer, with the gaps and the issues that close
 them. Debt rows are in
 [`exec-plans/tech-debt-tracker.md`](exec-plans/tech-debt-tracker.md).
 
-**These are the first grades and are hand-assigned** from the evidence below.
-As the capability matrix (H6) and coverage measurement (TD-19) arrive, inputs
-will be computed instead of judged, and the weekly refresher (H10) will update
-this file.
+**These grades are hand-assigned** from the evidence below. Capability and
+docs evidence now comes from the generated
+[capability matrix](generated/capability-matrix.md) (H6). Coverage is still
+unmeasured (TD-19). The weekly refresher (H10) will update this file.
 
 ## Scale
 
@@ -39,8 +39,8 @@ this file.
 
 | Unit | Tests | Static | Docs | Legibility | Capability | Overall | Gaps (debt, issues) |
 |---|---|---|---|---|---|---|---|
-| `dmx.stats` (50 families, 43.5k lines) | B | A | A | B | B | **B** | Fisher scores missing for several families (TD-03, TD-04: #314, #315). `seq_posterior` is inconsistent (TD-08: #240). No JSON spec (TD-09: #243). Stray prints in LDA (TD-16). 13 files over 1,000 lines (TD-14) |
-| `dmx.bstats` (26 families, 12.8k lines) | B | A | C | C | B | **B** | 5 doc pages for 26 families. No page in `_references/` mentions `dmx.bstats`. Fisher gaps (TD-05, TD-06: #316, #317) |
+| `dmx.stats` (49 families, 43.5k lines) | B | A | A | B | B | **B** | Fisher scores in 25 of 49 families (TD-03, TD-04: #314, #315). `seq_posterior` in 12 of 49 (TD-08: #240). No JSON spec (TD-09: #243). Stray prints in LDA (TD-16). 13 files over 1,000 lines (TD-14) |
+| `dmx.bstats` (25 families, 12.8k lines) | B | A | B | C | B | **B** | Docs cover all 25 families, but in 5 pages. No page in `_references/` mentions `dmx.bstats`. Fisher in 13 of 25 (TD-05, TD-06: #316, #317). Three accumulators incomplete (TD-22) |
 | `dmx.torch_stats` (20 families, 11.8k lines) | B | A | B | B | B | **B** | Covers a subset of `dmx.stats`, by design. No Fisher scores (none in `torch_stats`). Torch tests run on CPU only in CI |
 | `dmx.torch_utils` | C | A | B | C | B | **C** | No dedicated test directory. Exercised through `torch_stats` tests |
 | `dmx.utils` (20 modules, 7.0k lines) | B | A | B | B | B | **B** | Default `humap` crashes on one-hot posteriors (TD-01: #312). No real-data benchmark (TD-07: #318, #319). Prints in `pvalues.py` (TD-16). Primitives/drivers boundary (TD-21) |
@@ -79,10 +79,15 @@ Measured 2026-11-30:
 - **Tests:** test files per package are `stats` 50, `bstats` 16,
   `torch_stats` 21, `utils` 13, `mpi4py` 7. `test.yml` runs `bstats`, `stats`,
   `torch_stats` and `utils`.
-- **Docs:** `docs/` has 51 `stats` pages, 5 each for `bstats` and
-  `torch_stats`, and a `mpi4py` section.
-- **Fisher support:** the docs table lists 26 families: 24 have a
-  `dmx.stats` score and 12 have a `dmx.bstats` score.
+- **Docs:** the capability matrix finds an `autoclass` or `automodule` docs
+  entry for every family: 49 of 49 (`stats`), 25 of 25 (`bstats`), 20 of 20
+  (`torch_stats`). `bstats` and `torch_stats` use 5 pages each. An earlier
+  draft of this file graded `bstats` docs C from the page count alone, which
+  was wrong.
+- **Capability matrix** (`harness/generated/capability-matrix.md`): Fisher
+  scores 25/49 (`stats`) and 13/25 (`bstats`); `seq_posterior` 12/49, 1/25,
+  2/20; `num_params` and `sampler` on every family; `to_spec` on none (#243).
+  The Fisher docs table lists 24 `stats` and 12 `bstats` families (TD-23).
 - **Coverage:** not measured. See TD-19.
 - **Library prints:** 5 lines in `stats/lda.py` and `utils/pvalues.py`.
   No legacy `np.random.*` calls in `src/dmx`.

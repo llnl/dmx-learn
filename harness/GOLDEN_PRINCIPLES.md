@@ -19,7 +19,7 @@ only as strong as their checks, so a planned check is debt: the harness plan
 
 | ID | Principle | Check today |
 |---|---|---|
-| GP-01 | New models run through `seq_update` | Review (planned: H6 matrix) |
+| GP-01 | New models run through `seq_update` | Partial |
 | GP-02 | No one-hot encoding inside dmx | Review |
 | GP-03 | 1.x is additive | Review (planned: signature snapshot) |
 | GP-04 | Seeds in, seeds reported | Partial |
@@ -43,9 +43,11 @@ MCMC, or copulas ([`docs/scope.rst`](../docs/scope.rst)).
 **Why.** The accumulator protocol is what lets one model run locally, under
 MPI, and on Spark with no extra code, and what lets every fit be reproduced.
 
-**Check.** Review today. The shared harness in `tests/stats/` exercises each
-family's protocol. Planned: the capability matrix (H6) fails when a family
-lacks any of the pieces.
+**Check.** Partial. `tests/harness/` fails when any family lacks a sampler, an
+estimator, `num_params`, or a complete accumulator (the capability matrix
+records each piece; known `bstats` gaps are listed in TD-22 and may not
+grow). The shared harness in `tests/stats/` exercises each family's protocol.
+Review still judges whether the model is closed-form or variational.
 
 **Fix message.** "This family has no accumulator `combine`/`seq_update`.
 Implement them (see `ARCHITECTURE.md`, 'Layer 0 in detail') or move the idea
