@@ -58,6 +58,9 @@ jobs:
         env:
           # Torch tests default to CPU, but explicitly set to ensure no MPS/CUDA
           TEST_TORCH_DEVICE: cpu
+          # Print a Python traceback if a native library crashes the interpreter
+          # (the 3.13 job without spark once segfaulted before pytest's header).
+          PYTHONFAULTHANDLER: "1"
 
       - name: Upload test results and coverage
         if: always()

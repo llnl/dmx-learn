@@ -45,8 +45,9 @@ Epics 1 (#200) and 2 (#205) were planned and delivered inside
   steps, progress, and decisions as they happen.
 - **Roadmap:** multi-epic product direction with a decision log. It also
   lives in `exec-plans/active/`.
-- **Issue spec:** an input file for `scripts/create_github_issue_plan.py`.
-  It sits next to its plan, with the same name plus `-issues`.
+- **Issue spec:** an input file for the issue-creation script
+  (`create_github_issue_plan.py`, which is not tracked in this repo). It sits
+  next to its plan, with the same name plus `-issues`.
 
 ## Rules
 
