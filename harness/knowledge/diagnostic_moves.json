@@ -1,0 +1,424 @@
+{
+  "schema_version": 1,
+  "description": "Diagnostic signal -> search move. Seeds propose_moves in #234. Diagnostics with no issue are signals the search will need to compute that the roadmap doesn't list yet.",
+  "diagnostics": [
+    {
+      "id": "per_field_ll_deficit",
+      "description": "A field's held-out log-likelihood is much worse than a single-field fit of another family.",
+      "issue": "#230"
+    },
+    {
+      "id": "residual_mi_gap",
+      "description": "Empirical mutual information between fields exceeds what the fitted model implies.",
+      "issue": "#231"
+    },
+    {
+      "id": "component_empty_or_duplicate",
+      "description": "Near-empty or near-duplicate mixture components.",
+      "issue": "#232"
+    },
+    {
+      "id": "posterior_entropy_high",
+      "description": "Posterior entropy is high for most records, so clusters are weak.",
+      "issue": "#232"
+    },
+    {
+      "id": "group_weight_divergence",
+      "description": "Component weights differ strongly by a group column.",
+      "issue": "#232"
+    },
+    {
+      "id": "field_irrelevant",
+      "description": "A field has low between-component divergence, so no component uses it.",
+      "issue": "#232"
+    },
+    {
+      "id": "restart_variance",
+      "description": "Fit quality varies noticeably across random seeds.",
+      "issue": null
+    },
+    {
+      "id": "sparse_zero_probabilities",
+      "description": "A sparse discrete model assigns zero probability to unseen values.",
+      "issue": null
+    },
+    {
+      "id": "groups_look_alike_after_sharing",
+      "description": "After a shared-parameter fit all groups look alike and fit or discrimination got worse.",
+      "issue": null
+    },
+    {
+      "id": "length_differs_by_group",
+      "description": "Sequence length is one of the main ways groups differ.",
+      "issue": null
+    },
+    {
+      "id": "matches_specialized_shape",
+      "description": "The data match the shape a specialized estimator was built for, and fit or inference cost matters.",
+      "issue": null
+    }
+  ],
+  "moves": [
+    {
+      "id": "swap_family",
+      "description": "Replace a field's distribution family.",
+      "issue": "#234"
+    },
+    {
+      "id": "add_tree_edge",
+      "description": "Add a dependency edge between fields.",
+      "issue": "#234"
+    },
+    {
+      "id": "move_fields_to_block",
+      "description": "Move fields into a shared latent block.",
+      "issue": "#234"
+    },
+    {
+      "id": "change_k",
+      "description": "Change the number of mixture components.",
+      "issue": "#234"
+    },
+    {
+      "id": "switch_to_dpm",
+      "description": "Use a Dirichlet-process mixture so the number of components is inferred.",
+      "issue": "#234"
+    },
+    {
+      "id": "report_no_structure",
+      "description": "Report that the data show no strong cluster structure.",
+      "issue": "#234"
+    },
+    {
+      "id": "keyed_sharing",
+      "description": "Share components across groups with a key, leaving the weights unshared.",
+      "issue": "#234"
+    },
+    {
+      "id": "move_field_outside_mixture",
+      "description": "Model the field as conditionally independent of the latent class.",
+      "issue": "#234"
+    },
+    {
+      "id": "more_restarts",
+      "description": "Fit more random restarts and keep the best.",
+      "issue": null
+    },
+    {
+      "id": "raise_pseudo_count",
+      "description": "Raise pseudo-counts on the parameters that collapse first.",
+      "issue": null
+    },
+    {
+      "id": "narrow_or_remove_key",
+      "description": "Share a smaller part of the model, or drop the key.",
+      "issue": null
+    },
+    {
+      "id": "unshare_length",
+      "description": "Stop sharing the sequence-length estimator across groups.",
+      "issue": null
+    },
+    {
+      "id": "switch_to_specialized",
+      "description": "Replace a generic composite construction with the specialized estimator.",
+      "issue": null
+    }
+  ],
+  "rules": [
+    {
+      "id": "DM-01",
+      "diagnostic": "per_field_ll_deficit",
+      "move": "swap_family",
+      "statement": "When a field fits much worse inside the model than on its own, try another family for that field.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": "harness/exec-plans/active/expert-agent.md",
+          "quote": "Per-field held-out LL much worse than a single-field model | Swap that field's family"
+        }
+      ],
+      "issues": [
+        "#234"
+      ],
+      "validate_in": [
+        "#230",
+        "#237"
+      ]
+    },
+    {
+      "id": "DM-02",
+      "diagnostic": "residual_mi_gap",
+      "move": "add_tree_edge",
+      "statement": "Unexplained dependence between two fields suggests a missing edge between them.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": "harness/exec-plans/active/expert-agent.md",
+          "quote": "High residual mutual information between fields given Z | Add a tree edge or move the fields into a shared block"
+        }
+      ],
+      "issues": [
+        "#234"
+      ],
+      "validate_in": [
+        "#231",
+        "#237"
+      ]
+    },
+    {
+      "id": "DM-03",
+      "diagnostic": "residual_mi_gap",
+      "move": "move_fields_to_block",
+      "statement": "Unexplained dependence between fields can also mean they belong to one latent block.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": "harness/exec-plans/active/expert-agent.md",
+          "quote": "High residual mutual information between fields given Z | Add a tree edge or move the fields into a shared block"
+        }
+      ],
+      "issues": [
+        "#234"
+      ],
+      "validate_in": [
+        "#231",
+        "#237"
+      ]
+    },
+    {
+      "id": "DM-04",
+      "diagnostic": "component_empty_or_duplicate",
+      "move": "change_k",
+      "statement": "Empty or duplicate components mean K is too large; decrease it.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": "harness/exec-plans/active/expert-agent.md",
+          "quote": "Near-empty or duplicate components | Decrease K, or switch to a DPM"
+        }
+      ],
+      "issues": [
+        "#234"
+      ],
+      "validate_in": [
+        "#232",
+        "#237"
+      ]
+    },
+    {
+      "id": "DM-05",
+      "diagnostic": "component_empty_or_duplicate",
+      "move": "switch_to_dpm",
+      "statement": "If K is hard to choose, let a Dirichlet-process mixture infer the number of active components.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": "harness/exec-plans/active/expert-agent.md",
+          "quote": "Near-empty or duplicate components | Decrease K, or switch to a DPM"
+        }
+      ],
+      "issues": [
+        "#234"
+      ],
+      "validate_in": [
+        "#232",
+        "#237"
+      ]
+    },
+    {
+      "id": "DM-06",
+      "diagnostic": "posterior_entropy_high",
+      "move": "move_fields_to_block",
+      "statement": "Weak clusters across all fields may be separate structure in separate field blocks.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": "harness/exec-plans/active/expert-agent.md",
+          "quote": "Posterior entropy high everywhere | Clusters are weak: try blocks or report \"no structure\""
+        }
+      ],
+      "issues": [
+        "#234"
+      ],
+      "validate_in": [
+        "#232",
+        "#237"
+      ]
+    },
+    {
+      "id": "DM-07",
+      "diagnostic": "posterior_entropy_high",
+      "move": "report_no_structure",
+      "statement": "If blocks don't help either, report that the data show no strong cluster structure.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": "harness/exec-plans/active/expert-agent.md",
+          "quote": "Posterior entropy high everywhere | Clusters are weak: try blocks or report \"no structure\""
+        }
+      ],
+      "issues": [
+        "#234"
+      ],
+      "validate_in": [
+        "#232",
+        "#237"
+      ]
+    },
+    {
+      "id": "DM-08",
+      "diagnostic": "group_weight_divergence",
+      "move": "keyed_sharing",
+      "statement": "When groups use the same components at different rates, share the components by key and keep each group's weights.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/keys-and-parameter-sharing.md",
+          "quote": "The repo examples consistently favor shared components with"
+        },
+        {
+          "path": "harness/exec-plans/active/expert-agent.md",
+          "quote": "Component weights differ strongly by a group column | Keyed sharing by group"
+        }
+      ],
+      "issues": [
+        "#234"
+      ],
+      "validate_in": [
+        "#232"
+      ]
+    },
+    {
+      "id": "DM-09",
+      "diagnostic": "field_irrelevant",
+      "move": "move_field_outside_mixture",
+      "statement": "A field no component uses doesn't need to sit inside the mixture.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": "harness/exec-plans/active/expert-agent.md",
+          "quote": "Field irrelevant to all components (low KL across comps) | Mark it as conditionally independent (move it outside the mixture)"
+        }
+      ],
+      "issues": [
+        "#234"
+      ],
+      "validate_in": [
+        "#232",
+        "#237"
+      ]
+    },
+    {
+      "id": "DM-10",
+      "diagnostic": "restart_variance",
+      "move": "more_restarts",
+      "statement": "Mixtures and HMMs have local optima. When seeds disagree, run more restarts with best_of and keep the best.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/init-suffstats-pseudocounts.md",
+          "quote": "the fit quality varies noticeably across random seeds"
+        },
+        {
+          "path": "_references/init-suffstats-pseudocounts.md",
+          "quote": "The repo notebooks commonly use `trials=5` as a practical default."
+        }
+      ],
+      "issues": [
+        "#234"
+      ]
+    },
+    {
+      "id": "DM-11",
+      "diagnostic": "component_empty_or_duplicate",
+      "move": "raise_pseudo_count",
+      "statement": "Pseudo-counts on mixture weights and shared parameters keep components from collapsing early. Use larger ones for the initializer than for the final fit.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/init-suffstats-pseudocounts.md",
+          "quote": "prevent early component collapse in mixtures"
+        }
+      ],
+      "issues": [
+        "#234"
+      ]
+    },
+    {
+      "id": "DM-12",
+      "diagnostic": "sparse_zero_probabilities",
+      "move": "raise_pseudo_count",
+      "statement": "Keep at least a tiny final pseudo-count on sparse discrete parameters instead of forcing exact zeros.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/init-suffstats-pseudocounts.md",
+          "quote": "avoid zero probabilities in sparse discrete models"
+        }
+      ],
+      "issues": [
+        "#234"
+      ]
+    },
+    {
+      "id": "DM-13",
+      "diagnostic": "groups_look_alike_after_sharing",
+      "move": "narrow_or_remove_key",
+      "statement": "Over-sharing washes out real group differences. Key a smaller subtree or remove the key.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/keys-and-parameter-sharing.md",
+          "quote": "all groups look similar after fitting, but the fit quality or downstream discrimination gets worse"
+        },
+        {
+          "path": "_references/keys-and-parameter-sharing.md",
+          "quote": "keying a larger subtree than the data support"
+        }
+      ],
+      "issues": [
+        "#234"
+      ],
+      "validate_in": [
+        "#237"
+      ]
+    },
+    {
+      "id": "DM-14",
+      "diagnostic": "length_differs_by_group",
+      "move": "unshare_length",
+      "statement": "Keep a per-group length estimator when length itself separates the groups.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/keys-and-parameter-sharing.md",
+          "quote": "If sequence length is one of the main ways groups differ, sharing it throws away that information."
+        }
+      ],
+      "issues": [
+        "#234"
+      ]
+    },
+    {
+      "id": "DM-15",
+      "diagnostic": "matches_specialized_shape",
+      "move": "switch_to_specialized",
+      "statement": "The specialized estimators are the same model fit faster. Switch when the data match their shape and cost matters.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/plsi.md",
+          "quote": "switch to `IntegerPLSIEstimator` when the observation really is the PLSI shape and repeated fitting or inference cost matters"
+        },
+        {
+          "path": "_references/mixture-models.md",
+          "quote": "Prefer the specialized hierarchical estimator when the model really is a mixture over shared inner topic mixtures"
+        }
+      ],
+      "issues": [
+        "#234"
+      ]
+    }
+  ]
+}

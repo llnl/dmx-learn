@@ -187,6 +187,8 @@ poetry run python harness/lint_plans.py
 poetry run python harness/check_links.py
 # Imports point down the layers (see ARCHITECTURE.md)
 poetry run python harness/check_imports.py
+# Modeling rules still match the references they quote
+poetry run python harness/check_knowledge.py
 ```
 
 ## Testing

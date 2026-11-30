@@ -136,4 +136,4 @@ run two ways:
 | CSV/DataFrame handling | `dmx/tabular/` (#211) | — |
 | A query or explore function | `dmx/explore/` (#239) | — |
 | An agent tool | `dmx/agent/` (#218), with a privacy filter (D8) | skills |
-| Modeling knowledge for agents | `_references/` (evidence), `.codex/skills/` (workflow) | `AGENTS.md` if it's a new entry point |
+| Modeling knowledge for agents | `_references/` (evidence), `.codex/skills/` (workflow), `harness/knowledge/` (rules as data, each citing evidence) | `AGENTS.md` if it's a new entry point |

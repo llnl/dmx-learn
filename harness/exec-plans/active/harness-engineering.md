@@ -143,6 +143,20 @@ they are, with links from `AGENTS.md`, works too.
   `layers` contract. Layers 1 to 4 are listed but empty. Findings: the real
   graph already obeys the rule, and the only cross-backend import is
   `torch_stats.hmm` -> `stats.markovchain` (TD-24).
+- **H-9.** The rules are JSON, not the YAML §4.2 sketched. JSON needs no
+  parser dependency, so the harness job stays standard-library only, and
+  `dmx.search` can load the same files at runtime without PyYAML (core
+  dependencies stay numpy, scipy, numba, mpmath, pandas). 60 seed rules: 29
+  role to family, 15 diagnostic to move, 16 shape to structure. Each cites an
+  exact quote, and `harness/check_knowledge.py` fails if the quote is gone
+  from its file or a family isn't in the capability matrix. Statuses:
+  `documented` (a repo reference says it: 47 rules), `proposed` (roadmap only,
+  with an issue to test it: 13), `validated` (needs a benchmark: none yet).
+  Findings for #212 to #214: `continuous-vector` and `ranking` are covered by
+  the routing reference but not in #212's role list; `datetime`, `group-key`
+  and `sensitive-flag` have no family, `binary` has only proposals, and
+  neither `positive-continuous` nor `count` has a documented default. I did
+  not post any of this to those GitHub issues.
 
 ### Conventions every plan and debt entry follows
 
@@ -373,7 +387,7 @@ opening small PRs:
 | H6 ✓ | Capability matrix generator and CI drift check | M | H2 | new (§4.5). Done |
 | H7 ✓ | Repo hygiene: delete tracked backups and fix the Python matrix and docs | S | — | TD-12, TD-18 resolved; TD-13 open until CI runs 3.10. Done |
 | H8 ✓ | Layer import checks (`harness/check_imports.py`; planned as `import-linter`) | S | H1 | new. Done |
-| H9 | Modeling-rules schema and seed rules from `_references/` | M | H6 | new; dependency of #214 and #234 |
+| H9 ✓ | Modeling-rules schema and seed rules from `_references/` | M | H6 | new; feeds #214 and #234. Done |
 | H10 | Scheduled gardener and refresher agents | S | H4, H5, H6 | new |
 
 H1–H5 are the minimum useful harness, roughly one or two days of agent work.

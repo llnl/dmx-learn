@@ -26,7 +26,7 @@ only as strong as their checks, so a planned check is debt: the harness plan
 | GP-05 | No `print` in library code | Not met (TD-16); planned test |
 | GP-06 | Imports point down the layers | Enforced |
 | GP-07 | Optional dependencies stay optional | Partial |
-| GP-08 | Deterministic tools, the LLM steers | Review |
+| GP-08 | Deterministic tools, the LLM steers | Partial |
 | GP-09 | Privacy is enforced in the tool layer | Planned (with #221) |
 | GP-10 | Knowledge lives in the repo, owned by an issue | Enforced for plans, debt, links; issue state planned |
 | GP-11 | New modules stay small | Planned |
@@ -150,10 +150,14 @@ them.
 
 **Why.** Results are reproducible and work with small local models (D1).
 
-**Check.** Review. Applies from #229 on.
+**Check.** Partial. The modeling rules live in `harness/knowledge/` as data, and
+`harness/check_knowledge.py` fails when a rule lacks evidence, quotes a source
+that changed, or names a family that doesn't exist. That the search code uses
+those rules, and logs them in the SearchReport lineage, is reviewed from #229 on.
 
-**Fix message.** "Move this decision into a tool with explicit arguments and
-log it in the SearchReport lineage."
+**Fix message.** "Move this decision into a tool with explicit arguments, put
+the rule in `harness/knowledge/` with a quoted source, and log it in the
+SearchReport lineage."
 
 ## GP-09: Privacy is enforced in the tool layer
 

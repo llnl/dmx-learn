@@ -1,0 +1,650 @@
+{
+  "schema_version": 1,
+  "description": "Field role -> candidate dmx.stats families. Seeds the candidate table of #214 and the family-swap moves of #234.",
+  "roles": [
+    {
+      "id": "continuous",
+      "description": "Real-valued scalar.",
+      "in_issue_212": true,
+      "treatment": "family"
+    },
+    {
+      "id": "positive-continuous",
+      "description": "Positive real scalar, usually right-skewed.",
+      "in_issue_212": true,
+      "treatment": "family",
+      "gap": "No documented default among the candidates; choose by held-out log-likelihood (per-field diagnostic, #230)."
+    },
+    {
+      "id": "count",
+      "description": "Non-negative integer scalar.",
+      "in_issue_212": true,
+      "treatment": "family",
+      "gap": "No documented default among the candidates; choose by held-out log-likelihood (#230)."
+    },
+    {
+      "id": "binary",
+      "description": "Two-valued scalar.",
+      "in_issue_212": true,
+      "treatment": "family",
+      "gap": "The references have no binary-specific family. Both candidates here are proposals for #214 to confirm."
+    },
+    {
+      "id": "categorical",
+      "description": "Unordered labels.",
+      "in_issue_212": true,
+      "treatment": "family"
+    },
+    {
+      "id": "high-cardinality-id",
+      "description": "Identifier with cardinality close to the number of rows.",
+      "in_issue_212": true,
+      "treatment": "excluded"
+    },
+    {
+      "id": "text-bag",
+      "description": "Unordered tokens or a count vector.",
+      "in_issue_212": true,
+      "treatment": "family"
+    },
+    {
+      "id": "text-sequence",
+      "description": "Ordered tokens treated as iid items.",
+      "in_issue_212": true,
+      "treatment": "family"
+    },
+    {
+      "id": "set",
+      "description": "Unordered set membership or edits.",
+      "in_issue_212": true,
+      "treatment": "family"
+    },
+    {
+      "id": "ordered-sequence",
+      "description": "Ordered observations with possible dependence.",
+      "in_issue_212": true,
+      "treatment": "family"
+    },
+    {
+      "id": "datetime",
+      "description": "Timestamp.",
+      "in_issue_212": true,
+      "treatment": "excluded",
+      "gap": "No family models a raw timestamp. #213 must decide how datetimes become modeled fields (for example a derived count or category)."
+    },
+    {
+      "id": "ignored",
+      "description": "Field kept in the table but left out of the model.",
+      "in_issue_212": true,
+      "treatment": "family"
+    },
+    {
+      "id": "group-key",
+      "description": "Column that groups rows (user, label, entity).",
+      "in_issue_212": true,
+      "treatment": "structure",
+      "gap": "Structural, not a field family. See shape_structures.json (keyed sharing)."
+    },
+    {
+      "id": "label",
+      "description": "Known class label.",
+      "in_issue_212": true,
+      "treatment": "family"
+    },
+    {
+      "id": "sensitive-flag",
+      "description": "Field flagged as sensitive.",
+      "in_issue_212": true,
+      "treatment": "excluded",
+      "gap": "A privacy marking, not a modeling role. Handled by the tool layer (D8, #221)."
+    },
+    {
+      "id": "continuous-vector",
+      "description": "Dense real-valued vector. Not in #212's role list.",
+      "in_issue_212": false,
+      "treatment": "family"
+    },
+    {
+      "id": "ranking",
+      "description": "Ranked permutation. Not in #212's role list.",
+      "in_issue_212": false,
+      "treatment": "family"
+    }
+  ],
+  "rules": [
+    {
+      "id": "RF-01",
+      "role": "continuous",
+      "family": "GaussianDistribution",
+      "rank": "default",
+      "when": "roughly symmetric real-valued data",
+      "statement": "Model a continuous field with GaussianDistribution: roughly symmetric real-valued data.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "default first pass for roughly symmetric real-valued data"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-02",
+      "role": "positive-continuous",
+      "family": "LogGaussianDistribution",
+      "rank": "candidate",
+      "when": "positive data that look log-normal",
+      "statement": "Model a positive-continuous field with LogGaussianDistribution: positive data that look log-normal.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "positive data that look log-normal"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-03",
+      "role": "positive-continuous",
+      "family": "GammaDistribution",
+      "rank": "candidate",
+      "when": "positive skewed data when the exponential is too rigid",
+      "statement": "Model a positive-continuous field with GammaDistribution: positive skewed data when the exponential is too rigid.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "positive skewed data when"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-04",
+      "role": "positive-continuous",
+      "family": "ExponentialDistribution",
+      "rank": "candidate",
+      "when": "positive values with a strong right tail and memoryless behavior",
+      "statement": "Model a positive-continuous field with ExponentialDistribution: positive values with a strong right tail and memoryless behavior.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "positive values with strong right tail and memoryless assumptions"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-05",
+      "role": "count",
+      "family": "PoissonDistribution",
+      "rank": "candidate",
+      "when": "event counts with rate-like behavior",
+      "statement": "Model a count field with PoissonDistribution: event counts with rate-like behavior.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "event counts with rate-like behavior"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-06",
+      "role": "count",
+      "family": "GeometricDistribution",
+      "rank": "candidate",
+      "when": "counts until the first success",
+      "statement": "Model a count field with GeometricDistribution: counts until the first success.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "counts until first success"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-07",
+      "role": "count",
+      "family": "BinomialDistribution",
+      "rank": "candidate",
+      "when": "bounded integer successes out of a fixed number of trials",
+      "statement": "Model a count field with BinomialDistribution: bounded integer successes out of a fixed number of trials.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "bounded integer successes out of fixed trials"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-08",
+      "role": "count",
+      "family": "IntegerCategoricalDistribution",
+      "rank": "candidate",
+      "when": "small-range integers treated as categories",
+      "statement": "A small-range count can be modeled as integer-coded categories. #214's spec lists IntegerCategorical as a count candidate, but no reference compares it with the parametric count families.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "integer-coded categories"
+        }
+      ],
+      "issues": [
+        "#214"
+      ],
+      "validate_in": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-09",
+      "role": "binary",
+      "family": "BinomialDistribution",
+      "rank": "candidate",
+      "when": "a 0/1 field read as one trial",
+      "statement": "A binary field is one Bernoulli trial. The routing reference lists Binomial under 'Counts and binary outcomes' but gives no binary-specific advice.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "bounded integer successes out of fixed trials"
+        }
+      ],
+      "issues": [
+        "#214"
+      ],
+      "validate_in": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-10",
+      "role": "binary",
+      "family": "CategoricalDistribution",
+      "rank": "candidate",
+      "when": "a 0/1 field read as two labels",
+      "statement": "A binary field can be modeled as two labels. Proposed; no reference states it.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "string-like or hashable labels"
+        }
+      ],
+      "issues": [
+        "#214"
+      ],
+      "validate_in": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-11",
+      "role": "categorical",
+      "family": "CategoricalDistribution",
+      "rank": "candidate",
+      "when": "string-like or hashable labels",
+      "statement": "Model a categorical field with CategoricalDistribution: string-like or hashable labels.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "string-like or hashable labels"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-12",
+      "role": "categorical",
+      "family": "IntegerCategoricalDistribution",
+      "rank": "candidate",
+      "when": "integer-coded categories",
+      "statement": "Model a categorical field with IntegerCategoricalDistribution: integer-coded categories.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "integer-coded categories"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-13",
+      "role": "text-bag",
+      "family": "MultinomialDistribution",
+      "rank": "candidate",
+      "when": "bag or count-vector observations",
+      "statement": "Model a text-bag field with MultinomialDistribution: bag or count-vector observations.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "bag or count-vector observations"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-14",
+      "role": "text-bag",
+      "family": "IntegerMultinomialDistribution",
+      "rank": "candidate",
+      "when": "integer-indexed bags or count vectors",
+      "statement": "Model a text-bag field with IntegerMultinomialDistribution: integer-indexed bags or count vectors.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "integer-indexed bag or count-vector observations"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-15",
+      "role": "text-sequence",
+      "family": "SequenceDistribution",
+      "rank": "candidate",
+      "when": "a sequence of iid-like items, with a base estimator for each item",
+      "statement": "Model a text-sequence field with SequenceDistribution: a sequence of iid-like items, with a base estimator for each item.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "wrap a base estimator when the observation is a sequence of iid-like items"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-16",
+      "role": "ordered-sequence",
+      "family": "MarkovChainDistribution",
+      "rank": "candidate",
+      "when": "discrete first-order transitions with explicit length modeling",
+      "statement": "Model a ordered-sequence field with MarkovChainDistribution: discrete first-order transitions with explicit length modeling.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "discrete first-order transitions with explicit length modeling"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-17",
+      "role": "ordered-sequence",
+      "family": "HiddenMarkovModelDistribution",
+      "rank": "candidate",
+      "when": "latent state sequences over emissions",
+      "statement": "Model a ordered-sequence field with HiddenMarkovModelDistribution: latent state sequences over emissions.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "latent state sequences over emissions"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-18",
+      "role": "ordered-sequence",
+      "family": "IntegerHiddenMarkovModelDistribution",
+      "rank": "candidate",
+      "when": "integer-coded HMM data",
+      "statement": "Model a ordered-sequence field with IntegerHiddenMarkovModelDistribution: integer-coded HMM data.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "integer-coded HMM data"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-19",
+      "role": "ordered-sequence",
+      "family": "LookbackHiddenMarkovDistribution",
+      "rank": "candidate",
+      "when": "sequence dependence that needs more history",
+      "statement": "Model a ordered-sequence field with LookbackHiddenMarkovDistribution: sequence dependence that needs more history.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "sequence dependence that needs more history"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-20",
+      "role": "set",
+      "family": "BernoulliSetDistribution",
+      "rank": "candidate",
+      "when": "unordered set membership",
+      "statement": "Model a set field with BernoulliSetDistribution: unordered set membership.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "unordered set membership"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-21",
+      "role": "set",
+      "family": "IntegerBernoulliSetDistribution",
+      "rank": "candidate",
+      "when": "integer-coded set membership",
+      "statement": "Model a set field with IntegerBernoulliSetDistribution: integer-coded set membership.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "integer-coded set membership"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-22",
+      "role": "set",
+      "family": "IntegerBernoulliEditDistribution",
+      "rank": "candidate",
+      "when": "edit-style set differences",
+      "statement": "Model a set field with IntegerBernoulliEditDistribution: edit-style set differences.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "edit-style set differences"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-23",
+      "role": "set",
+      "family": "IntegerStepBernoulliEditDistribution",
+      "rank": "candidate",
+      "when": "edit behavior that depends on the step",
+      "statement": "Model a set field with IntegerStepBernoulliEditDistribution: edit behavior that depends on the step.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "step-aware edit behavior"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-24",
+      "role": "continuous-vector",
+      "family": "MultivariateGaussianDistribution",
+      "rank": "candidate",
+      "when": "dense continuous vectors with full covariance",
+      "statement": "Model a continuous-vector field with MultivariateGaussianDistribution: dense continuous vectors with full covariance.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "dense continuous vectors with full covariance"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-25",
+      "role": "continuous-vector",
+      "family": "DiagonalGaussianDistribution",
+      "rank": "candidate",
+      "when": "continuous vectors with approximately independent dimensions",
+      "statement": "Model a continuous-vector field with DiagonalGaussianDistribution: continuous vectors with approximately independent dimensions.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "continuous vectors with approximately independent dimensions"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-26",
+      "role": "ranking",
+      "family": "SpearmanRankingDistribution",
+      "rank": "candidate",
+      "when": "ranked permutations and order data",
+      "statement": "Model a ranking field with SpearmanRankingDistribution: ranked permutations and order data.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "ranked permutations and order data"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-27",
+      "role": "ignored",
+      "family": "IgnoredDistribution",
+      "rank": "candidate",
+      "when": "a field to keep in place but leave out of the model",
+      "statement": "Model a ignored field with IgnoredDistribution: a field to keep in place but leave out of the model.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "leave a field in place but exclude it from modeling"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-28",
+      "role": "label",
+      "family": "ConditionalDistribution",
+      "rank": "candidate",
+      "when": "label-conditioned observations",
+      "statement": "Model a label field with ConditionalDistribution: label-conditioned observations.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "model label-conditioned observations"
+        }
+      ],
+      "issues": [
+        "#214"
+      ]
+    },
+    {
+      "id": "RF-29",
+      "role": "high-cardinality-id",
+      "family": "IgnoredDistribution",
+      "rank": "candidate",
+      "when": "an ID that is not a group key",
+      "statement": "An ID column carries no reusable structure, so leave it out of the model unless it defines a group key. The mechanism is documented; the decision is a proposal for #213's ID detection.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "leave a field in place but exclude it from modeling"
+        }
+      ],
+      "issues": [
+        "#214"
+      ],
+      "validate_in": [
+        "#214"
+      ]
+    }
+  ]
+}

@@ -23,6 +23,11 @@ file is a **map**: read it first, then open only what your task needs.
 
 ## Modeling knowledge (for answering "how should I model this?")
 
+- **Rules as data:** [`harness/knowledge/`](harness/knowledge/README.md) holds
+  rules in three graphs: field role to family, diagnostic to search move,
+  data shape to model structure. Each cites a quote from the references below,
+  and CI checks the quote still exists. Start here when choosing a model.
+
 - **Workflow skills:** `.codex/skills/` (Codex today; a single source for
   Claude and Codex is #226). They're plain markdown, and any agent can read
   them.
@@ -85,6 +90,7 @@ poetry run pydocstyle src/dmx                        # Google-style docstrings
 poetry run sphinx-build -W -b html docs/ docs/_build/html
 python harness/lint_plans.py && python harness/check_links.py   # plans, debt, links
 python harness/check_imports.py                      # layer rule (GP-06)
+python harness/check_knowledge.py                    # modeling rules and their evidence
 poetry run python harness/gen_capability_matrix.py   # after adding or changing a family
 ```
 
