@@ -201,6 +201,46 @@ def default_family(role: Any) -> str:
     return allowed_families(role)[0]
 
 
+DPM_UNSUPPORTED = ("Gamma", "BernoulliSet")
+"""``dmx.bstats`` families that cannot be a component of a Dirichlet-process
+mixture today: ``Gamma`` exposes no prior and ``BernoulliSet`` fails on set
+data inside a DPM (TD-28)."""
+
+
+def bstats_families(role: Any, *, dpm: bool = False) -> Tuple[str, ...]:
+    """Return the role's candidate families that exist in ``dmx.bstats``.
+
+    Args:
+        role: A :class:`Role` or its string value.
+        dpm: Keep only families that work inside a Dirichlet-process mixture
+            (see ``DPM_UNSUPPORTED``).
+
+    Returns:
+        Family names, default-first order; empty if none qualify.
+
+    Raises:
+        SchemaError: If the role is unknown.
+    """
+    return tuple(
+        f
+        for f in allowed_families(role)
+        if f in _BSTATS and not (dpm and f in DPM_UNSUPPORTED)
+    )
+
+
+def _default_for(spec: FieldSpec, use_bstats: bool, dpm: bool = False) -> str:
+    if not use_bstats:
+        return default_family(spec.role)
+    options = bstats_families(spec.role, dpm=dpm)
+    if not options:
+        raise SchemaError(
+            f"Field {spec.name!r}: no family for role {spec.role.value!r} exists "
+            f"in dmx.bstats{' that works in a DPM' if dpm else ''}. Ignore the "
+            "field or use the dmx.stats backend."
+        )
+    return options[0]
+
+
 def candidate_families(role: Any) -> Tuple[str, ...]:
     """Return every candidate family for a role, default first.
 
@@ -252,18 +292,23 @@ def build_estimator(
     *,
     use_bstats: bool = False,
     pseudo_count: Optional[float] = DEFAULT_PSEUDO_COUNT,
+    dpm: bool = False,
 ) -> Any:
     """Build an estimator for one field.
 
     Args:
         spec: The field. Its ``options`` supply sizes and bounds.
         family: Family to build. Defaults to ``spec.family``, then to the
-            role's default family.
+            role's default family (for ``dmx.bstats``, the first candidate that
+            exists there).
         use_bstats: Build ``dmx.bstats`` estimators (default priors) instead
             of ``dmx.stats``. Only some families exist there.
         pseudo_count: Smoothing mass for discrete ``dmx.stats`` families;
             ``options["pseudo_count"]`` overrides it per field. ``None``
             gives unsmoothed estimates.
+        dpm: The estimator will be a component of a Dirichlet-process
+            mixture (needs ``use_bstats``): pick defaults that work there, and
+            reject ``DPM_UNSUPPORTED`` families.
 
     Returns:
         The estimator, wrapped in ``OptionalEstimator`` (missing value
@@ -274,7 +319,7 @@ def build_estimator(
         SchemaError: If the family is not valid for the role, is not in the
             chosen backend, or the field lacks an option the family needs.
     """
-    fam = family or spec.family or default_family(spec.role)
+    fam = family or spec.family or _default_for(spec, use_bstats, dpm)
     if fam not in allowed_families(spec.role):
         raise SchemaError(
             f"Field {spec.name!r}: family {fam!r} is not valid for role "
@@ -287,11 +332,18 @@ def build_estimator(
             f"Field {spec.name!r}: family {fam!r} needs options {missing}. "
             f"Set them in the field's options."
         )
+    if dpm and fam in DPM_UNSUPPORTED:
+        raise SchemaError(
+            f"Field {spec.name!r}: family {fam!r} cannot be a Dirichlet-process "
+            f"mixture component. For role {spec.role.value!r} a DPM can use: "
+            f"{', '.join(bstats_families(spec.role, dpm=True)) or 'none'}."
+        )
     table = _BSTATS if use_bstats else _STATS
     if fam not in table:
         raise SchemaError(
             f"Field {spec.name!r}: family {fam!r} is not available in "
-            f"dmx.bstats. Available: {', '.join(sorted(table))}."
+            f"dmx.bstats. For role {spec.role.value!r} dmx.bstats has: "
+            f"{', '.join(bstats_families(spec.role)) or 'none'}."
         )
     est = table[fam](spec, pseudo_count)
     if spec.optional and fam != "Ignored":
@@ -300,7 +352,7 @@ def build_estimator(
     return est
 
 
-def apply_defaults(schema: Schema) -> Schema:
+def apply_defaults(schema: Schema, *, backend: str = "stats") -> Schema:
     """Fill each field's missing ``family`` and ``candidates``.
 
     A field without a family gets its role's default. A field without
@@ -309,15 +361,27 @@ def apply_defaults(schema: Schema) -> Schema:
 
     Args:
         schema: The schema, edited in place.
+        backend: ``"stats"`` (default), ``"bstats"`` (keep families that exist
+            in ``dmx.bstats``) or ``"dpm"`` (also drop ``DPM_UNSUPPORTED``). A
+            field left with no family is left unset.
 
     Returns:
         ``schema``.
+
+    Raises:
+        SchemaError: If ``backend`` is not one of those.
     """
+    if backend not in ("stats", "bstats", "dpm"):
+        raise SchemaError(f"Unknown backend {backend!r}. Valid: stats, bstats, dpm.")
     for spec in schema.fields:
-        if spec.family is None:
-            schema.set_family(spec.name, default_family(spec.role))
+        cands = available_candidates(spec)
+        if backend != "stats":
+            keep = bstats_families(spec.role, dpm=backend == "dpm")
+            cands = tuple(c for c in cands if c in keep)
+        if spec.family is None and cands:
+            schema.set_family(spec.name, cands[0])
         if not spec.candidates:
-            schema.set_candidates(spec.name, available_candidates(spec))
+            schema.set_candidates(spec.name, cands)
     return schema
 
 

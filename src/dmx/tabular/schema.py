@@ -350,6 +350,28 @@ class Schema:
         self._fields.remove(self[name])
         return self
 
+    def to_estimator(
+        self, structure: str = "composite", k: Optional[int] = None, **kwargs: Any
+    ) -> Any:
+        """Build an estimator for this schema's records.
+
+        See :func:`dmx.tabular.build.to_estimator` for the structures
+        (``"composite"``, ``"mixture"``, ``"dpm"``) and options.
+
+        Args:
+            structure: Model structure.
+            k: Number of components for the mixture structures.
+            **kwargs: ``use_bstats`` and ``pseudo_count``.
+
+        Returns:
+            The estimator.
+        """
+        # Deferred: build imports this module, so a top-level import is circular.
+        # pylint: disable-next=import-outside-toplevel,cyclic-import
+        from dmx.tabular.build import to_estimator
+
+        return to_estimator(self, structure, k, **kwargs)
+
     def to_dict(self) -> Dict[str, Any]:
         """Return a JSON-ready dict with a ``version`` field."""
         return {
