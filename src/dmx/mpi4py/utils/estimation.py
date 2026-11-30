@@ -2,6 +2,7 @@
 
 # pylint: disable=duplicate-code
 
+import logging
 import sys
 from typing import IO, List, Optional, Sequence, Tuple, TypeVar
 
@@ -14,14 +15,17 @@ from dmx.mpi4py.stats import (
     seq_initialize_mpi,
     seq_log_density_sum_mpi,
 )
-from dmx.mpi4py.utils import get_runtime_attr
+from dmx.mpi4py.utils import get_runtime_attr, resolve_rng_mpi
 from dmx.stats.pdist import (
     EncodedDataSequence,
     ParameterEstimator,
     SequenceEncodableProbabilityDistribution,
 )
+from dmx.utils.progress import ProgressCallback, ProgressReporter
 
 T = TypeVar("T")
+
+logger = logging.getLogger(__name__)
 
 
 # Keep `init_p` handling consistent with `dmx.utils.estimation`.
@@ -43,7 +47,7 @@ def optimize_mpi(
     delta: Optional[float] = 1.0e-9,
     init_estimator: Optional[ParameterEstimator] = None,
     init_p: float = 0.1,
-    rng: RandomState = RandomState(),
+    rng: Optional[RandomState] = None,
     prev_estimate: Optional[SequenceEncodableProbabilityDistribution] = None,
     vdata: Optional[Sequence[T]] = None,
     enc_data: Optional[List[Tuple[int, EncodedDataSequence]]] = None,
@@ -51,6 +55,9 @@ def optimize_mpi(
     out: IO = sys.stdout,
     print_iter: int = 1,
     num_chunks: int = 1,
+    verbose: bool = True,
+    progress_callback: Optional[ProgressCallback] = None,
+    seed: Optional[int] = None,
 ) -> Optional[SequenceEncodableProbabilityDistribution]:
     """Run EM estimation with MPI until convergence or `max_its`.
 
@@ -74,9 +81,9 @@ def optimize_mpi(
         init_estimator (Optional[ParameterEstimator]): Estimator used for
             initialization. If `None`, use `estimator`.
         init_p (float): Initialization proportion in `(0, 1]`.
-        rng (RandomState): RandomState used to set seeds for EM
-            initialization. The default object is process-local and is advanced
-            across calls.
+        rng (Optional[RandomState]): Caller-owned random state used to set
+            seeds for EM initialization and advanced in place, or ``None`` (the
+            default) to build one from ``seed``.
         vdata (Optional[Sequence[T]]): Optional validation set.
         prev_estimate (Optional[SequenceEncodableProbabilityDistribution]):
             Optional previous model estimate, meaningful on rank 0 and
@@ -88,6 +95,17 @@ def optimize_mpi(
         out (IO): Rank 0 stream for EM progress.
         print_iter (int): Print progress every `print_iter` iterations.
         num_chunks (int): Number of chunks for encoded data.
+        verbose (bool): Write progress messages to ``out``. With ``False``
+            nothing is written; messages are still logged at DEBUG.
+        progress_callback (Optional[ProgressCallback]): Optional function
+            receiving a :class:`~dmx.utils.progress.ProgressEvent` for every
+            iteration. Messages and events are produced on rank 0 only.
+        seed (Optional[int]): Seed for a private random state, used on every
+            rank. With neither ``seed`` nor ``rng``, rank 0 draws a fresh seed
+            from OS entropy and broadcasts it, so all ranks agree. The seed
+            used is sent to ``progress_callback`` as a ``"start"`` event and
+            logged at DEBUG on rank 0. Pass at most one of ``seed`` and
+            ``rng``.
 
     Returns:
         Optional[SequenceEncodableProbabilityDistribution]: Estimated model on
@@ -95,12 +113,17 @@ def optimize_mpi(
 
     Raises:
         ValueError: If rank 0 has no raw data and encoded data are not present
-            on every rank, or if `init_p` is outside `(0, 1]`.
+            on every rank, if `init_p` is outside `(0, 1]`, or if both
+            ``seed`` and ``rng`` are given.
         RuntimeError: If encoded data expected on a rank are missing.
     """
     mpi = get_runtime_attr("mpi4py", "MPI")
     comm = mpi.COMM_WORLD
     world_rank = comm.Get_rank()
+    reporter = ProgressReporter("optimize_mpi", logger, out, verbose, progress_callback)
+    rng, used_seed = resolve_rng_mpi(comm, seed, rng)
+    if world_rank == 0:
+        reporter.start(used_seed)
 
     # check if encoded data is already on each worker
     enc_data_exists = enc_data is not None
@@ -192,6 +215,14 @@ def optimize_mpi(
             vll = ll
 
         dll = ll - old_ll
+        if world_rank == 0:
+            reporter.event(
+                "iteration",
+                iteration=i + 1,
+                log_likelihood=ll,
+                delta=dll,
+                metrics={"validation_log_likelihood": vll},
+            )
 
         if (dll >= 0) or (delta is None):
             mm = mm_next
@@ -200,13 +231,13 @@ def optimize_mpi(
         if (delta is not None) and (dll < delta):
             if world_rank == 0:
                 if enc_vdata_exists_all:
-                    out.write(
+                    reporter.message(
                         f"Iteration {i + 1}: ln[p_mat(Data|Model)]={ll:e}, "
                         f"ln[p_mat(Data|Model)]-ln[p_mat(Data|PrevModel)]={dll:e}, "
                         f"ln[p_mat(Valid Data|Model)]={vll:e}\n"
                     )
                 else:
-                    out.write(
+                    reporter.message(
                         f"Iteration {i + 1}: ln[p_mat(Data|Model)]={ll:e}, "
                         f"ln[p_mat(Data|Model)]-ln[p_mat(Data|PrevModel)]={dll:e}\n"
                     )
@@ -216,13 +247,13 @@ def optimize_mpi(
         if world_rank == 0:
             if (i + 1) % print_iter == 0:
                 if enc_vdata_exists_all:
-                    out.write(
+                    reporter.message(
                         f"Iteration {i + 1}: ln[p_mat(Data|Model)]={ll:e}, "
                         f"ln[p_mat(Data|Model)]-ln[p_mat(Data|PrevModel)]={dll:e}, "
                         f"ln[p_mat(Valid Data|Model)]={vll:e}\n"
                     )
                 else:
-                    out.write(
+                    reporter.message(
                         f"Iteration {i + 1}: ln[p_mat(Data|Model)]={ll:e}, "
                         f"ln[p_mat(Data|Model)]-ln[p_mat(Data|PrevModel)]={dll:e}\n"
                     )
@@ -247,12 +278,15 @@ def best_of_mpi(
     max_its_cnt: int,
     init_p: float,
     delta: float,
-    rng: RandomState,
+    rng: Optional[RandomState],
     init_estimator: Optional[ParameterEstimator] = None,
     enc_data: Optional[List[Tuple[int, EncodedDataSequence]]] = None,
     enc_vdata: Optional[Sequence[Tuple[int, EncodedDataSequence]]] = None,
     out: IO = sys.stdout,
     print_iter: int = 1,
+    verbose: bool = True,
+    progress_callback: Optional[ProgressCallback] = None,
+    seed: Optional[int] = None,
 ) -> Optional[SequenceEncodableProbabilityDistribution]:
     """Run multiple MPI EM initializations and keep the best model.
 
@@ -278,8 +312,9 @@ def best_of_mpi(
         init_p (float): Initialization proportion in `(0, 1]`.
         delta (float): Stop when signed likelihood improvement is less than
             `delta`.
-        rng (RandomState): RandomState used to set trial seeds. It is advanced
-            across calls.
+        rng (Optional[RandomState]): Caller-owned random state used to set
+            trial seeds and advanced in place, or ``None`` to build one from
+            ``seed``.
         init_estimator (Optional[ParameterEstimator]): Optional estimator used
             for fitting.
         enc_data (Optional[List[Tuple[int, EncodedDataSequence]]]): Optional
@@ -288,6 +323,18 @@ def best_of_mpi(
             Optional rank-local encoded validation chunks.
         out (IO): Rank 0 text output stream.
         print_iter (int): Print progress every `print_iter` iterations.
+        verbose (bool): Write progress messages to ``out``. With ``False``
+            nothing is written; messages are still logged at DEBUG.
+        progress_callback (Optional[ProgressCallback]): Optional function
+            receiving a :class:`~dmx.utils.progress.ProgressEvent` for every
+            iteration and trial, including the final ``optimize_mpi``
+            refinement. Messages and events are produced on rank 0 only.
+        seed (Optional[int]): Seed for a private random state, used on every
+            rank. With neither ``seed`` nor ``rng``, rank 0 draws a fresh seed
+            from OS entropy and broadcasts it, so all ranks agree. The seed
+            used is sent to ``progress_callback`` as a ``"start"`` event and
+            logged at DEBUG on rank 0. Pass at most one of ``seed`` and
+            ``rng``.
 
     Returns:
         Optional[SequenceEncodableProbabilityDistribution]: Best fitting model
@@ -295,12 +342,17 @@ def best_of_mpi(
 
     Raises:
         ValueError: If rank 0 has no raw data and encoded data are not present
-            on every rank, or if `init_p` is outside `(0, 1]`.
+            on every rank, if `init_p` is outside `(0, 1]`, or if both
+            ``seed`` and ``rng`` are given.
         RuntimeError: If encoded data expected on a rank are missing.
     """
     mpi = get_runtime_attr("mpi4py", "MPI")
     comm = mpi.COMM_WORLD
     world_rank = comm.Get_rank()
+    reporter = ProgressReporter("best_of_mpi", logger, out, verbose, progress_callback)
+    rng, used_seed = resolve_rng_mpi(comm, seed, rng)
+    if world_rank == 0:
+        reporter.start(used_seed)
 
     # check if encoded data is already on each worker
     enc_data_exists = enc_data is not None
@@ -379,7 +431,16 @@ def best_of_mpi(
 
             if world_rank == 0:
                 if (i + 1) % print_iter == 0:
-                    out.write(f"Iteration {i + 1}. LL={ll:f}, delta LL={dll:e}\n")
+                    reporter.message(
+                        f"Iteration {i + 1}. LL={ll:f}, delta LL={dll:e}\n"
+                    )
+                reporter.event(
+                    "iteration",
+                    iteration=i + 1,
+                    log_likelihood=ll,
+                    delta=dll,
+                    trial=kk + 1,
+                )
 
             if (dll >= 0) or (delta is None):
                 mm = mm_next
@@ -392,7 +453,10 @@ def best_of_mpi(
         score_data = validation_data if validation_data is not None else encoded_data
         _, vll = seq_log_density_sum_mpi(score_data, mm)
         if world_rank == 0:
-            out.write(f"Trial {kk + 1}. VLL={vll:f}\n")
+            reporter.message(f"Trial {kk + 1}. VLL={vll:f}\n")
+            reporter.event(
+                "trial", trial=kk + 1, metrics={"validation_log_likelihood": vll}
+            )
 
         if vll > rv_ll:
             rv_mm = mm
@@ -409,6 +473,8 @@ def best_of_mpi(
         print_iter=print_iter,
         prev_estimate=rv_mm,
         max_its=max_its_cnt,
+        verbose=verbose,
+        progress_callback=progress_callback,
     )
 
     return rv_mm

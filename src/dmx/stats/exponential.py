@@ -5,7 +5,7 @@ Scalar methods accept one real observation, while sequence methods consume the
 one-dimensional array produced by ``ExponentialDataEncoder``.
 """
 
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 import numpy as np
 
@@ -19,6 +19,8 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import exponential_score
+from dmx.utils.fisher import FisherScoreOptions
 
 
 class ExponentialDistribution(SequenceEncodableProbabilityDistribution):
@@ -100,6 +102,37 @@ class ExponentialDistribution(SequenceEncodableProbabilityDistribution):
         rv -= self.log_beta
         return np.asarray(rv)
 
+    def seq_fisher_score(
+        self,
+        x: "ExponentialEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score ``x / beta - 1`` of each observation.
+
+        The sufficient statistic ``x`` has mean ``beta`` and standard deviation
+        ``beta``. ``options`` has no effect on scalar leaves.
+
+        Args:
+            x: Encoded sequence containing ``N`` observations.
+            options: Score options, accepted for the shared interface.
+
+        Returns:
+            Array of shape ``(N, 1)``.
+
+        Raises:
+            TypeError: If ``x`` is not a ExponentialEncodedDataSequence.
+        """
+        if not isinstance(x, ExponentialEncodedDataSequence):
+            raise TypeError(
+                "ExponentialDistribution.seq_fisher_score() requires "
+                "ExponentialEncodedDataSequence."
+            )
+        return exponential_score(x.data, self.beta)
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return 1: the exponential has one parameter."""
+        return 1
+
     def sampler(self, seed: Optional[int] = None) -> "ExponentialSampler":
         """Return an ExponentialSampler for this distribution.
 
@@ -131,6 +164,22 @@ class ExponentialDistribution(SequenceEncodableProbabilityDistribution):
             name=self.name,
             keys=self.keys,
         )
+
+    def _num_params(self, seen_keys: Set[str]) -> int:
+        """Count free parameters for ``num_params()``.
+
+        The rate parameter ``beta`` is the only free parameter.
+
+        Args:
+            seen_keys (Set[str]): Keys whose parameters were already counted.
+
+        Returns:
+            int: Number of free parameters, or 0 if ``keys`` was already counted.
+
+        """
+        if not self._key_is_new(self.keys, seen_keys):
+            return 0
+        return 1
 
     def dist_to_encoder(self) -> "ExponentialDataEncoder":
         """Return an ExponentialDataEncoder for this distribution.

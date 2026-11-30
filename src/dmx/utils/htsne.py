@@ -1,11 +1,16 @@
 """Embed heterogeneous observations with mixture-derived t-SNE affinities."""
 
+import logging
 from typing import Any, Optional, Sequence, Tuple, TypeVar
 
 import numpy as np
 from numpy.random import RandomState
 
 from dmx.utils.automatic import MixtureModel, prepare_mixture_model
+from dmx.utils.progress import ProgressCallback, ProgressReporter
+from dmx.utils.seeding import resolve_seed
+
+logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
@@ -409,6 +414,8 @@ def htsne(
     comp_estimator: Optional[Any] = None,
     mix_model: Optional[MixtureModel] = None,
     variable_length: bool = False,
+    verbose: bool = True,
+    progress_callback: Optional[ProgressCallback] = None,
 ) -> np.ndarray:
     """Embed heterogeneous observations using mixture-derived affinities.
 
@@ -417,7 +424,8 @@ def htsne(
     affinity matrix. When ``Y`` is absent, ``seed`` controls both mixture
     fitting and a small Gaussian coordinate initialization, followed by 100
     early-exaggeration updates and then ``max_its`` regular updates. A supplied
-    NumPy ``Y`` may be updated in place. Progress is printed to standard output.
+    NumPy ``Y`` may be updated in place. Progress is printed to standard output
+    unless ``verbose`` is false.
 
     Args:
         data: Nonempty heterogeneous observations.
@@ -431,6 +439,13 @@ def htsne(
             construction.
         max_its: Number of regular embedding updates.
         print_iter: Positive interval for standard-output progress messages.
+        verbose: Write progress messages to standard output. With
+            ``False`` nothing is written; messages are still logged at DEBUG.
+        progress_callback: Optional function receiving a
+            :class:`~dmx.utils.progress.ProgressEvent` for every main
+            optimization iteration (the early-exaggeration steps are not
+            reported), with ``alpha`` and ``kl_divergence`` metrics. ``htsne``
+            also forwards it to mixture fitting.
         eta: Gradient learning rate.
         momentum: Momentum for regular updates.
         min_gain: Lower bound for adaptive gradient gains.
@@ -438,8 +453,10 @@ def htsne(
         optimize_alpha: Optimize ``alpha`` after each embedding update.
         min_alpha: Lower bound used during alpha optimization.
         max_alpha_its: Maximum alpha updates per embedding iteration.
-        seed: Seed for a local legacy NumPy random state. ``None`` uses OS
-            entropy.
+        seed: Seed for the random state used for mixture fitting and the
+            initial coordinates. ``None`` draws a fresh seed from OS entropy;
+            the seed used is sent to ``progress_callback`` as a ``"start"``
+            event and logged at DEBUG.
         comp_estimator: Optional estimator for one mixture component.
         mix_model: Optional pre-fitted mixture distribution.
         variable_length: Use variable-length affinity normalization.
@@ -451,7 +468,12 @@ def htsne(
         ValueError: If ``max_components`` is not an integer greater than one.
         RuntimeError: If mixture fitting produces no components.
     """
-    rng = RandomState(seed) if seed is not None else RandomState()
+    reporter = ProgressReporter(
+        "htsne", logger, verbose=verbose, callback=progress_callback
+    )
+    seed = resolve_seed(seed)
+    reporter.start(seed)
+    rng = RandomState(seed)
     mix_model, enc_data, z_ij = prepare_mixture_model(
         data=data,
         rng=rng,
@@ -461,6 +483,8 @@ def htsne(
         print_iter=print_iter,
         comp_estimator=comp_estimator,
         mix_model=mix_model,
+        verbose=verbose,
+        progress_callback=progress_callback,
     )
     # Log component density for each point [x | z]
     l_ij = mix_model.seq_component_log_density(enc_data)
@@ -529,10 +553,17 @@ def htsne(
                 min_value=min_value,
                 max_its=max_alpha_its,
             )
-        if (i % print_iter) == 0:
+        show = (i % print_iter) == 0
+        if show or reporter.callback is not None:
             KL = np.bitwise_and(P > 0, Q > 0)
             KL = np.dot(P[KL], (np.log(P[KL]) - np.log(Q[KL])))
-            print(f"Iteration {i}: alpha = {alpha:f}, KL(P||Q)={KL}")
+            if show:
+                reporter.message(f"Iteration {i}: alpha = {alpha:f}, KL(P||Q)={KL}\n")
+            reporter.event(
+                "iteration",
+                iteration=i,
+                metrics={"alpha": alpha, "kl_divergence": float(KL)},
+            )
 
     return Y
 
@@ -554,6 +585,8 @@ def dpmsne(
     min_alpha: float = 1.0e-6,
     max_alpha_its: int = 3,
     seed: Optional[int] = None,
+    verbose: bool = True,
+    progress_callback: Optional[ProgressCallback] = None,
 ) -> np.ndarray:
     """Embed a precomputed affinity matrix with the t-SNE optimizer.
 
@@ -571,6 +604,12 @@ def dpmsne(
         Y: Optional initial coordinates of shape ``(n_samples, emb_dim)``.
         max_its: Number of regular embedding updates.
         print_iter: Positive interval for standard-output progress messages.
+        verbose: Write progress messages to standard output. With
+            ``False`` nothing is written; messages are still logged at DEBUG.
+        progress_callback: Optional function receiving a
+            :class:`~dmx.utils.progress.ProgressEvent` for every main
+            optimization iteration (the early-exaggeration steps are not
+            reported), with ``alpha`` and ``kl_divergence`` metrics.
         eta: Gradient learning rate.
         momentum: Momentum for regular updates.
         min_gain: Lower bound for adaptive gradient gains.
@@ -579,10 +618,18 @@ def dpmsne(
         min_alpha: Lower bound used during alpha optimization.
         max_alpha_its: Maximum alpha updates per embedding iteration.
         seed: Seed for Gaussian initialization. Ignored when ``Y`` is supplied.
+            ``None`` draws a fresh seed from OS entropy; the seed used is sent
+            to ``progress_callback`` as a ``"start"`` event and logged at
+            DEBUG.
 
     Returns:
         Centered embedding coordinates with shape ``(n_samples, emb_dim)``.
     """
+    reporter = ProgressReporter(
+        "dpmsne", logger, verbose=verbose, callback=progress_callback
+    )
+    seed = resolve_seed(seed)
+    reporter.start(seed)
     P = np.asarray(P)
     P /= np.sum(P)
 
@@ -615,9 +662,16 @@ def dpmsne(
         )
         if optimize_alpha:
             alpha = update_alpha(P, Y, alpha, min_alpha, min_value, max_alpha_its)
-        if (i % print_iter) == 0:
+        show = (i % print_iter) == 0
+        if show or reporter.callback is not None:
             KL = np.bitwise_and(P > 0, Q > 0)
             KL = np.dot(P[KL], (np.log(P[KL]) - np.log(Q[KL])))
-            print(f"Iteration {i}: alpha = {alpha:f}, KL(P||Q)={KL}")
+            if show:
+                reporter.message(f"Iteration {i}: alpha = {alpha:f}, KL(P||Q)={KL}\n")
+            reporter.event(
+                "iteration",
+                iteration=i,
+                metrics={"alpha": alpha, "kl_divergence": float(KL)},
+            )
 
     return Y

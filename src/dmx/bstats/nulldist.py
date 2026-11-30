@@ -22,6 +22,7 @@ from dmx.bstats.pdist import (
     StatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils.fisher import FisherScoreOptions
 
 NullSequence = Sequence[Any]
 Model = ProbabilityDistribution[Any, Any, Any]
@@ -96,6 +97,21 @@ class NullDistribution(ProbabilityDistribution[Any, None, NullSequence]):
         """Return one zero expected log-density per encoded observation."""
         return self.seq_log_density(x)
 
+    def seq_fisher_score(
+        self,
+        x: NullSequence | "NullEncodedData",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray[Any, np.dtype[np.float64]]:
+        """Return one empty plug-in score row per observation."""
+        del options
+        observations = x.data if isinstance(x, NullEncodedData) else x
+        return np.zeros((len(observations), 0))
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return 0 because the null distribution has no parameters."""
+        del options
+        return 0
+
     def sampler(self, seed: Optional[int] = None) -> "NullSampler":
         """Create a sampler that emits ``None`` placeholders."""
         return NullSampler(self, seed)
@@ -107,6 +123,11 @@ class NullDistribution(ProbabilityDistribution[Any, None, NullSequence]):
     def dist_to_encoder(self) -> "NullDataEncoder":
         """Create the length-preserving null encoder."""
         return NullDataEncoder()
+
+    def _num_params(self, seen_keys: set[str]) -> int:
+        """Return 0; the placeholder has no parameters."""
+        del seen_keys
+        return 0
 
 
 null_dist = NullDistribution()

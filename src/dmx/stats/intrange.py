@@ -5,7 +5,7 @@
 are integers, while encoded sequences are one-dimensional integer arrays.
 """
 
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 import numpy as np
 from numpy.random import RandomState
@@ -20,6 +20,12 @@ from dmx.stats.pdist import (
     SequenceEncodableProbabilityDistribution,
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
+)
+from dmx.utils._fisher_kernels import categorical_score
+from dmx.utils.fisher import (
+    FisherScoreArray,
+    FisherScoreOptions,
+    resolve_fisher_options,
 )
 
 
@@ -131,6 +137,46 @@ class IntegerCategoricalDistribution(SequenceEncodableProbabilityDistribution):
 
         return rv
 
+    def seq_fisher_score(
+        self,
+        x: "IntegerCategoricalEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> FisherScoreArray:
+        """Return the whitened one-hot score ``e_x / sqrt(p_x) - sqrt(p)``.
+
+        Column ``j`` is the value ``min_val + j``. ``p`` is ``p_vec`` floored at
+        ``options.prob_floor`` and normalized. Values outside
+        ``[min_val, max_val]`` have zero probability; their row is
+        ``-sqrt(p)``. Above ``options.dense_category_limit`` values the
+        offset-free form ``e_x / sqrt(p_x)`` is returned as a CSR matrix.
+
+        Args:
+            x: Encoded sequence containing ``N`` observations.
+            options: Score options; ``prob_floor`` and
+                ``dense_category_limit`` are used.
+
+        Returns:
+            Float64 array or CSR matrix of shape ``(N, fisher_dim())``.
+
+        Raises:
+            TypeError: If ``x`` is not an IntegerCategoricalEncodedDataSequence.
+        """
+        if not isinstance(x, IntegerCategoricalEncodedDataSequence):
+            raise TypeError(
+                "IntegerCategoricalDistribution.seq_fisher_score() requires "
+                "IntegerCategoricalEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+        index = np.asarray(x.data, dtype=np.intp) - self.min_val
+        index[(index < 0) | (index >= self.num_vals)] = -1
+        return categorical_score(
+            index, self.p_vec, opts.prob_floor, opts.dense_category_limit
+        )
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the number of values in ``[min_val, max_val]``."""
+        return int(self.num_vals)
+
     def sampler(self, seed: Optional[int] = None) -> "IntegerCategoricalSampler":
         """Create a sampler for this distribution."""
         return IntegerCategoricalSampler(self, seed)
@@ -148,6 +194,23 @@ class IntegerCategoricalDistribution(SequenceEncodableProbabilityDistribution):
             name=self.name,
             keys=self.keys,
         )
+
+    def _num_params(self, seen_keys: Set[str]) -> int:
+        """Count free parameters for ``num_params()``.
+
+        Returns ``num_vals - 1`` for the probability vector. ``min_val`` and
+        ``num_vals`` follow the observed support and are not counted.
+
+        Args:
+            seen_keys (Set[str]): Keys whose parameters were already counted.
+
+        Returns:
+            int: Number of free parameters, or 0 if ``keys`` was already counted.
+
+        """
+        if not self._key_is_new(self.keys, seen_keys):
+            return 0
+        return int(self.num_vals) - 1
 
     def dist_to_encoder(self) -> "IntegerCategoricalDataEncoder":
         """Create the compatible integer encoder."""

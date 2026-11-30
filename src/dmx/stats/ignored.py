@@ -9,7 +9,7 @@ as fixed.
 
 """
 
-from typing import Any, Dict, Optional, Sequence, TypeVar
+from typing import Any, Dict, Optional, Sequence, Set, TypeVar
 
 import numpy as np
 from numpy.random import RandomState
@@ -24,6 +24,7 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils.fisher import FisherScoreOptions
 
 T = TypeVar("T")
 E = TypeVar("E")
@@ -118,6 +119,28 @@ class IgnoredDistribution(SequenceEncodableProbabilityDistribution):
 
         return rv
 
+    def seq_fisher_score(
+        self, x: EncodedDataSequence, options: Optional[FisherScoreOptions] = None
+    ) -> np.ndarray:
+        """Return an empty ``(N, 0)`` score.
+
+        The wrapped distribution's parameters are fixed, so they contribute no
+        score directions, although the wrapped log-density still counts in
+        ``seq_log_density``.
+
+        Args:
+            x: An ignored-wrapper encoding or the child's encoding directly.
+            options: Score options, accepted for the shared interface.
+
+        Returns:
+            Array of shape ``(N, 0)``.
+        """
+        return np.zeros((len(np.atleast_1d(self.seq_log_density(x))), 0))
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return 0: ignored parameters have no score."""
+        return 0
+
     def sampler(self, seed: Optional[int] = None) -> "IgnoredSampler":
         """Create a sampler that delegates to the child sampler."""
         return IgnoredSampler(self, seed)
@@ -125,6 +148,10 @@ class IgnoredDistribution(SequenceEncodableProbabilityDistribution):
     def estimator(self, pseudo_count: Optional[float] = None) -> "IgnoredEstimator":
         """Create an estimator that preserves, rather than fits, the child."""
         return IgnoredEstimator(dist=self.dist, name=self.name, keys=self.keys)
+
+    def _num_params(self, seen_keys: Set[str]) -> int:
+        """Return 0; the wrapped distribution is held fixed during estimation."""
+        return 0
 
     def dist_to_encoder(self) -> "IgnoredDataEncoder":
         """Wrap the child's sequence encoder."""
@@ -150,7 +177,7 @@ class IgnoredSampler(DistributionSampler):
 
         """
         super().__init__(dist, seed)
-        self.dist_sampler = dist.dist.sampler(seed)
+        self.dist_sampler = dist.dist.sampler(self.seed)
         self.null_sampler = isinstance(self.dist_sampler, NullSampler)
 
     def sample(self, size: Optional[int] = None) -> Any:

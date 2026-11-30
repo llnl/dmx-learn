@@ -35,7 +35,7 @@ By participating in this project, you agree to maintain a respectful and inclusi
 
 ### Prerequisites
 
-- Python 3.10, 3.11, or 3.12
+- Python 3.10 or later (CI tests 3.10 and 3.13)
 - Poetry (for dependency management)
 
 ### Installation
@@ -145,18 +145,20 @@ poetry run isort .
 ### Type Checking
 
 ```bash
-# Run mypy type checker
-poetry run mypy src/
+# Run mypy on the same targets as CI
+poetry run mypy --explicit-package-bases \
+  src/dmx/arithmetic.py src/dmx/utils src/dmx/stats src/dmx/bstats \
+  src/dmx/torch_utils src/dmx/torch_stats src/dmx/mpi4py examples tests
 ```
 
 ### Linting
 
 ```bash
-# Run enforced pylint checks on CI-scoped files
-poetry run pylint src/dmx/stats/pdist.py --jobs=1 --fail-under=10
-poetry run pylint src/dmx/torch_stats/pdist.py --jobs=1 --fail-under=10
-poetry run pylint src/dmx/utils/optsutil.py --jobs=1 --fail-under=10
-poetry run pylint src/dmx/utils/vector.py --jobs=1 --fail-under=10 --ignored-modules=numpy,scipy,scipy.linalg,scipy.special
+# CI requires a 10/10 score on each of these targets
+for target in src/dmx/stats src/dmx/bstats src/dmx/torch_stats src/dmx/mpi4py \
+    src/dmx/utils src/dmx/torch_utils examples tests; do
+  poetry run pylint "$target" --jobs=1 --fail-under=10
+done
 ```
 
 ### Docstring Checking
@@ -169,15 +171,24 @@ poetry run pydocstyle src/dmx
 ### Run All Checks
 
 ```bash
-# Run all quality checks
+# Run all quality checks (the commands above, as CI runs them)
 poetry run black --check .
 poetry run isort --check .
-poetry run mypy src/
-poetry run pylint src/dmx/stats/pdist.py --jobs=1 --fail-under=10
-poetry run pylint src/dmx/torch_stats/pdist.py --jobs=1 --fail-under=10
-poetry run pylint src/dmx/utils/optsutil.py --jobs=1 --fail-under=10
-poetry run pylint src/dmx/utils/vector.py --jobs=1 --fail-under=10 --ignored-modules=numpy,scipy,scipy.linalg,scipy.special
+poetry run mypy --explicit-package-bases \
+  src/dmx/arithmetic.py src/dmx/utils src/dmx/stats src/dmx/bstats \
+  src/dmx/torch_utils src/dmx/torch_stats src/dmx/mpi4py examples tests
+for target in src/dmx/stats src/dmx/bstats src/dmx/torch_stats src/dmx/mpi4py \
+    src/dmx/utils src/dmx/torch_utils examples tests; do
+  poetry run pylint "$target" --jobs=1 --fail-under=10
+done
 poetry run pydocstyle src/dmx
+# Plans, debt tracker, and links under harness/
+poetry run python harness/lint_plans.py
+poetry run python harness/check_links.py
+# Imports point down the layers (see ARCHITECTURE.md)
+poetry run python harness/check_imports.py
+# Modeling rules still match the references they quote
+poetry run python harness/check_knowledge.py
 ```
 
 ## Testing
@@ -187,7 +198,9 @@ We use pytest for testing.
 ### Run All Tests
 
 ```bash
-poetry run pytest tests/
+# The set CI runs (needs the `ci` extra: torch and umap-learn)
+TEST_TORCH_DEVICE=cpu poetry run pytest \
+  tests/bstats tests/stats tests/torch_stats tests/utils tests/harness
 ```
 
 ### Run Tests with Coverage
@@ -218,8 +231,12 @@ poetry run pytest -m torch
 # Install optional extras first
 poetry install --extras optional
 
-# Run MPI tests
+# Tests that use size-1 stand-ins run under plain pytest
 poetry run pytest tests/mpi4py/
+
+# Answer-key tests need real ranks. CI does not run them (see TD-17 in
+# harness/exec-plans/tech-debt-tracker.md), so run them before changing MPI code
+NUMBA_DISABLE_JIT=1 mpiexec -n 4 poetry run python -m pytest tests/mpi4py/test_estimation.py
 ```
 
 ## Pre-commit Hooks
@@ -269,12 +286,9 @@ poetry run pre-commit autoupdate
    ```bash
     poetry run black .
     poetry run isort .
-    poetry run pylint src/dmx/stats/pdist.py --jobs=1 --fail-under=10
-    poetry run pylint src/dmx/torch_stats/pdist.py --jobs=1 --fail-under=10
-    poetry run pylint src/dmx/utils/optsutil.py --jobs=1 --fail-under=10
-    poetry run pylint src/dmx/utils/vector.py --jobs=1 --fail-under=10 --ignored-modules=numpy,scipy,scipy.linalg,scipy.special
+    # then the mypy, pylint, and pydocstyle commands in "Run All Checks"
     poetry run pydocstyle src/dmx
-    poetry run pytest tests/
+    TEST_TORCH_DEVICE=cpu poetry run pytest tests/bstats tests/stats tests/torch_stats tests/utils tests/harness
    ```
 
 4. **Commit your changes:**

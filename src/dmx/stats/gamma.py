@@ -5,7 +5,7 @@ one positive real observation, while sequence methods consume values and their
 logarithms as produced by ``GammaDataEncoder``.
 """
 
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 import numpy as np
 from numpy.random import RandomState
@@ -20,6 +20,8 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import gamma_score
+from dmx.utils.fisher import FisherScoreOptions
 from dmx.utils.special import digamma, gammaln, trigamma
 
 
@@ -108,6 +110,43 @@ class GammaDistribution(SequenceEncodableProbabilityDistribution):
         rv += self.log_const
         return np.asarray(rv)
 
+    def seq_fisher_score(
+        self,
+        x: "GammaEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of ``[x, log x]`` for each observation.
+
+        The columns are ``L^{-1} (T - E[T])`` for the lower Cholesky factor ``L``
+        of the covariance of ``T = [x, log x]``:
+
+        - ``s1 = (x - k theta) / (sqrt(k) theta)``
+        - ``s2 = (log x - digamma(k) - log theta - s1 / sqrt(k))
+          / sqrt(trigamma(k) - 1/k)``
+
+        ``options`` has no effect on scalar leaves.
+
+        Args:
+            x: Encoded sequence containing ``N`` observations.
+            options: Score options, accepted for the shared interface.
+
+        Returns:
+            Array of shape ``(N, 2)``.
+
+        Raises:
+            TypeError: If ``x`` is not a GammaEncodedDataSequence.
+        """
+        if not isinstance(x, GammaEncodedDataSequence):
+            raise TypeError(
+                "GammaDistribution.seq_fisher_score() requires "
+                "GammaEncodedDataSequence."
+            )
+        return gamma_score(x.data[0], x.data[1], self.k, self.theta)
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return 2: the shape and scale score columns."""
+        return 2
+
     def sampler(self, seed: Optional[int] = None) -> "GammaSampler":
         """Return a GammaSampler for this distribution.
 
@@ -141,6 +180,22 @@ class GammaDistribution(SequenceEncodableProbabilityDistribution):
             keys=self.keys,
         )
 
+    def _num_params(self, seen_keys: Set[str]) -> int:
+        """Count free parameters for ``num_params()``.
+
+        Returns 2 for the shape ``k`` and scale ``theta``.
+
+        Args:
+            seen_keys (Set[str]): Keys whose parameters were already counted.
+
+        Returns:
+            int: Number of free parameters, or 0 if ``keys`` was already counted.
+
+        """
+        if not self._key_is_new(self.keys, seen_keys):
+            return 0
+        return 2
+
     def dist_to_encoder(self) -> "GammaDataEncoder":
         """Return a GammaDataEncoder for this distribution.
 
@@ -167,7 +222,6 @@ class GammaSampler(DistributionSampler):
             seed (Optional[int], optional): Seed for random number generator.
         """
         super().__init__(dist, seed)
-        self.seed = seed
 
     def sample(self, size: Optional[int] = None) -> Union[float, List[float]]:
         """Draw iid samples from the gamma distribution.

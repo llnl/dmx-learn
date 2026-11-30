@@ -1,0 +1,81 @@
+---
+status: active
+kind: tracker
+epic: untracked
+updated: 2026-11-30
+---
+
+# Technical debt tracker
+
+One row per known debt item. Each names its owner: a GitHub issue (`#NNN`) or
+`untracked`. Untracked rows should become issues. The ID stays stable for the
+life of the item, so other files can cite it (`TD-16`).
+
+**Size:** S is under a day, M is a few days, L is a week or more of agent work.
+**Grade** is the row of [`QUALITY_SCORE.md`](../QUALITY_SCORE.md) the item
+holds down. Evidence is dated 2026-11-30 unless noted.
+
+## Open
+
+### Correctness and behavior
+
+| ID | Area | Debt | Impact on agents and users | Issue | Size | Grade |
+|---|---|---|---|---|---|---|
+| TD-01 | `utils/humap` | Posterior humap fails with NaN in the UMAP spectral init when many posteriors are one-hot | The default `humap` path crashes on well-separated data | #312 (bug) | S | utils |
+| TD-02 | `stats/mvn` | `seq_log_density` solves for all rows at once, so Fisher rows differ in the last bit between batch sizes | Distributed and local Fisher embeddings aren't bit-identical for MVN | #313 | M | stats, mpi4py |
+| TD-16 | `stats/lda`, `utils/pvalues` | Stray `print` calls in library code. `LDAAccumulator.initialize` (`lda.py:415-422`) prints `theta` and `idx_list` on every call. `pvalues.py:133,142` prints inside a function | Violates GP-05. LDA fits write debug output, which breaks quiet tool use | untracked | S | stats, utils |
+
+### Coverage gaps (features the agent will want)
+
+| ID | Area | Debt | Impact | Issue | Size | Grade |
+|---|---|---|---|---|---|---|
+| TD-03 | Fisher, `dmx.stats` observed | 25 of 49 families define `seq_fisher_score`. None for VMF, integer sets, edit sets, rankings, wrappers | `humap(representation="fisher")` raises `NotImplementedError` for these | #314 | M | stats |
+| TD-04 | Fisher, `dmx.stats` latent | No Fisher score for topic models, HMM variants, trees, specialized mixtures | Same, for latent-structure models | #315 | L | stats |
+| TD-05 | Fisher, `dmx.bstats` | Remaining observation families lack Fisher scores | A bstats model built from them can't use Fisher humap | #316 | M | bstats |
+| TD-06 | Fisher, bstats | Scores use plug-in parameters (posterior means) instead of expectations under the parameter posterior (decision F6) | The default DPM path ignores parameter uncertainty | #317 | M | bstats |
+| TD-07 | `utils/humap` | No real-data benchmark, so the 2.0 default representation is undecided. No scaling comparison against `htsne` | Agents can't say when to use which embedding | #318, #319 | M | utils |
+| TD-08 | `seq_posterior` | Only 12 of 49 `dmx.stats` families define it (1 of 25 in `bstats`, 2 of 20 in `torch_stats`), and return shapes differ. `JointMixtureDistribution` has none | Agent tools can't treat models uniformly | #240 | M | stats |
+| TD-09 | Serialization | Models round-trip only through `eval(str(model))` or pickle. No stable JSON spec | No reviewable, diffable model exchange. Blocks `export_code` and registry specs | #243 | L | stats, bstats |
+
+### Agent harness and knowledge
+
+| ID | Area | Debt | Impact | Issue | Size | Grade |
+|---|---|---|---|---|---|---|
+| TD-10 | Skills | Skills exist only under `.codex/skills/` and exclude distributed work | Claude and other MCP clients can't load them. No scale-out guidance | #226, #253 | M | skills |
+| TD-20 | Tracking | Legacy master plan #71 and its review issues #96, #97 are open while #228 covers the MVP evaluation | Two overlapping tracks. Unclear which is current | #71, #96, #97 | S | skills |
+| TD-15 | Tracking | 16 GitHub issue bodies still cite the old root plan filenames (`DMX_EXPERT_AGENT_ROADMAP.md`, `HUMAP_FISHER_ROADMAP.md`, and the `_ISSUES` files). Open: #211 #218 #229 #239 #249 #255 #313 #314 #315 #317 #318 #319 (closed: #200 #205 #276 #292) | Agents following those links hit missing files | untracked | S | skills |
+
+### Repository, CI, and process
+
+| ID | Area | Debt | Impact | Issue | Size | Grade |
+|---|---|---|---|---|---|---|
+| TD-13 | CI | `pyproject` allows Python >=3.10. CI used to test 3.13 only. H7 added a 3.10 job (3.10 and 3.13 now run), but it hasn't passed on GitHub yet. A 3.10 syntax scan (`ast.parse` with `feature_version=(3, 10)` over 348 files) found nothing newer | Keep open until the first CI run passes on 3.10. 3.11 and 3.12 stay untested | untracked | S | all |
+| TD-17 | CI | `test.yml` runs `tests/bstats`, `stats`, `torch_stats`, `utils` and skips `tests/mpi4py`. The `mpiexec -n 4` answer-key tests run only by hand | The MPI layer can regress unnoticed. Risk for #254 | untracked | M | mpi4py |
+| TD-19 | Quality | No coverage gate or trend. `pytest` writes `coverage.xml`, but nothing enforces a floor, and the copy in the working tree is from a partial run (25%) | `QUALITY_SCORE.md` can't cite coverage | untracked | S | all |
+| TD-26 | CI | CI workflows run only for pull requests into `main` or `develop`, so the 31 sub-PRs that targeted `dmx-agent` or a feature branch never ran CI. Their first run was PR #320, which found a Sphinx warning from `dmx.utils.spark` and a link to an untracked file | Regressions in stacked branches show up only at the final merge. Run CI for pull requests into any branch to fix this | untracked | S | all |
+| TD-27 | Repo hygiene | `scripts/create_github_issue_plan.py` and `scripts/create_github_issues.py` are untracked, but the committed issue specs tell the reader to run the first | Issue plans can't be regenerated or extended from a clean checkout | untracked | S | harness |
+| TD-14 | Code size | 13 files exceed 1,000 lines. Largest: `stats/hidden_markov.py` 2,505, `stats/tree_hmm.py` 2,199, `stats/int_hidden_markov.py` 1,763, `torch_stats/hmm.py` 1,319, `stats/markovchain.py` 1,272 | Hard for agents to read whole. Raises edit risk | untracked | L | stats |
+| TD-22 | Protocol gaps | The capability matrix shows `dmx.bstats` accumulators missing methods: `CategoricalDistribution` lacks `key_merge` and `key_replace`, `DirichletDistribution` lacks `initialize` and `acc_to_encoder`, `GammaDistribution` lacks `acc_to_encoder`. `SelectDistribution` (stats) and `DiagonalGaussianDistribution` (bstats) take no `keys` | These fits can't share parameters across nodes or run through every driver. Tracked by `BSTATS_ACCUMULATOR_GAPS` in `tests/harness/` | untracked | S | bstats, stats |
+| TD-23 | Docs, tests | The Fisher support table in `docs/utils/fisher_embedding.rst` and its registry (`tests/stats/fisher_score_test.py`) have no `dmx.stats` case for `NullDistribution`, though `has_fisher_score` is True | The table understates stats support | untracked | S | stats |
+| TD-25 | Agents | The three harness agents run as local Claude Code scheduled tasks (created 2026-11-30; only the doc gardener is enabled) but can do nothing until the harness branch is merged to `origin/main`, and they only run while the desktop app is open. The first run needs tool approvals | Plans, debt rows, and quality grades stay stale until the merge and the first approved run. The weekly `harness.yml` run flags drift in the meantime | untracked | S | harness |
+| TD-24 | Layering | `dmx.torch_stats.hmm` imports `dmx.stats.markovchain`, the only import between model backends. It is allowlisted in `harness/check_imports.py` | The torch backend isn't independent of the NumPy backend, which `ARCHITECTURE.md` says it is | untracked | S | torch_stats |
+
+## Resolved
+
+| ID | Debt | Resolved by |
+|---|---|---|
+| TD-11 | Local "Issue N" dependency numbers in specs and issue bodies | H3 (2026-11-30): specs and 39 issue bodies use `#NNN`; map in `harness/generated/issue-map.md` |
+| TD-12 | Tracked clutter at the root | H7 (2026-11-30): removed `pyproject.toml.backup`, `requirements.txt.backup`, `requirements.txt` (stale: no `mcp` or `matplotlib` extras, unreferenced) and `setup_and_test.py` (installed a `test` extra that no longer exists). Kept `doc_v1.1.1.pdf` (published docs artifact, may be linked; see #259) and `test_runner.sh` (documented in the README) |
+| TD-21 | `dmx.utils` mixed primitives and drivers with nothing enforcing the split | H8 (2026-11-30): `harness/check_imports.py` declares each `dmx.utils` module's layer and fails on upward imports and unclassified modules |
+| TD-18 | `CONTRIBUTING.md` commands differ from CI | H7 (2026-11-30): mypy, pylint, pytest, and MPI test commands now match `quality.yml` and `test.yml`; added the `harness/` checks |
+
+## Rules
+
+1. Add a row when you find debt you aren't fixing in the current PR. Give it
+   the next free `TD-NN`, an owner, a size, and the grade it affects.
+2. Prefer opening a GitHub issue and citing it in the row over `untracked`.
+3. When an item is fixed, move its row to **Resolved** in the same PR and name
+   what resolved it. Don't delete rows.
+4. Every fix PR for a row should cite the `TD-NN` and the issue.
+5. The weekly refresher (H10) will flag rows whose issue has closed and rows
+   with `untracked` that are older than 30 days.

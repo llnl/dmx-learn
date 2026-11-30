@@ -18,6 +18,12 @@ import numpy as np
 import pandas as pd
 
 from dmx.arithmetic import exp, maxrandint
+from dmx.utils.fisher import (
+    FisherScoreArray,
+    FisherScoreOptions,
+    fisher_score_unsupported,
+)
+from dmx.utils.seeding import resolve_sampler_seed
 
 X = TypeVar("X")
 E = TypeVar("E")
@@ -254,6 +260,147 @@ class ProbabilityDistribution(Generic[X, P, V]):
         """
         raise NotImplementedError(f"{type(self).__name__} has no data encoder")
 
+    def num_params(self) -> int:
+        """Return the number of free parameters in the distribution.
+
+        For a likelihood the count is the dimension of the parameters its
+        estimator fits, as used by BIC, AIC, and ICL. The attached prior is
+        fixed hyperparameter metadata and is not counted. A distribution used
+        as a prior, such as a Beta or Dirichlet, counts its own
+        hyperparameters. A probability vector over ``K`` values contributes
+        ``K - 1``. Fixed structure such as support bounds and dimensions
+        contributes nothing. Combinators sum the counts of their children
+        recursively.
+
+        Parameters tied through estimator ``keys`` are counted once. A key that
+        appears more than once in the tree contributes only at its first
+        occurrence.
+
+        Returns:
+            Number of free parameters.
+        """
+        return self._num_params(set())
+
+    def _num_params(self, seen_keys: set[str]) -> int:
+        """Count free parameters, skipping blocks whose key is in ``seen_keys``.
+
+        Subclasses implement this hook. Implementations add every key they
+        count to ``seen_keys`` (see ``_key_is_new``) and count child
+        distributions with ``_child_num_params`` using the same set.
+
+        Args:
+            seen_keys: Keys whose parameters were already counted.
+
+        Raises:
+            NotImplementedError: Always, unless implemented by a subclass.
+        """
+        del seen_keys
+        raise NotImplementedError(
+            f"{type(self).__name__} does not implement num_params()."
+        )
+
+    @staticmethod
+    def _key_is_new(key: Optional[str], seen_keys: set[str]) -> bool:
+        """Return True if parameters under ``key`` still need to be counted.
+
+        Unkeyed parameters (``key is None``) are always counted. A new key is
+        recorded in ``seen_keys`` so later occurrences are skipped.
+
+        Args:
+            key: Key tying a parameter block, or None.
+            seen_keys: Keys whose parameters were already counted.
+
+        Returns:
+            True if the parameter block should be counted.
+        """
+        if key is None:
+            return True
+        if key in seen_keys:
+            return False
+        seen_keys.add(key)
+        return True
+
+    @staticmethod
+    def _child_num_params(
+        child: "ProbabilityDistribution[Any, Any, Any]", seen_keys: set[str]
+    ) -> int:
+        """Count the free parameters of a child distribution.
+
+        Args:
+            child: Child distribution to count.
+            seen_keys: Keys whose parameters were already counted.
+
+        Returns:
+            Number of free parameters in ``child`` not already counted.
+        """
+        # pylint: disable-next=protected-access
+        return child._num_params(seen_keys)
+
+    def seq_fisher_score(
+        self, x: V, options: Optional[FisherScoreOptions] = None
+    ) -> FisherScoreArray:
+        """Return the whitened Fisher score of each encoded observation.
+
+        The score is ``I^{-1/2} (T(x) - E[T])`` for sufficient statistics
+        ``T`` and Fisher information ``I``, evaluated at the plug-in
+        parameters returned by :meth:`get_parameters`. It has mean zero and
+        identity covariance under those parameters. Combinators concatenate
+        or reweight their children's scores using the same ``options``. See
+        :mod:`dmx.utils.fisher`.
+
+        Args:
+            x: Encoded sequence of ``N`` observations.
+            options: Score options; None uses the defaults.
+
+        Returns:
+            Float64 array, or CSR matrix for high-cardinality encodings, of
+            shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            NotImplementedError: If this distribution has no Fisher score.
+        """
+        del x, options
+        raise fisher_score_unsupported(self, "seq_fisher_score")
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the number of columns returned by :meth:`seq_fisher_score`.
+
+        Combinators sum their children's dimensions, so a successful call
+        means the whole distribution tree supports Fisher scores.
+
+        Args:
+            options: Score options; some change the dimension.
+
+        Returns:
+            Score dimension.
+
+        Raises:
+            NotImplementedError: If this distribution has no Fisher score.
+        """
+        del options
+        raise fisher_score_unsupported(self, "fisher_dim")
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> dict[str, slice]:
+        """Map field names to their columns in :meth:`seq_fisher_score`.
+
+        The default covers the whole score with one entry named after the
+        distribution's name, or its class name when unnamed. Combinators
+        return one entry per field.
+
+        Args:
+            options: Score options passed to :meth:`fisher_dim`.
+
+        Returns:
+            Field name to column slice.
+
+        Raises:
+            NotImplementedError: If this distribution has no Fisher score.
+        """
+        name = self.get_name() or type(self).__name__
+        return {name: slice(0, self.fisher_dim(options))}
+
 
 class ProbabilityDistributionFactory(Generic[X, P, V]):
     """Factory for distributions with a shared parameter type."""
@@ -272,17 +419,27 @@ class ProbabilityDistributionFactory(Generic[X, P, V]):
 
 
 class DistributionSampler(Generic[X]):
-    """Base contract for sampling observations from a distribution."""
+    """Base contract for sampling observations from a distribution.
+
+    Attributes:
+        dist: Distribution to sample from.
+        seed: Seed the sampler's random state was built from; drawn from OS
+            entropy when ``seed`` is None. Passing it back reproduces the
+            samples.
+        rng: Random state used for sampling.
+    """
 
     def __init__(self, dist: Any, seed: Optional[int] = None) -> None:
         """Initialize the sampler.
 
         Args:
             dist: Distribution to sample from.
-            seed: Optional random seed.
+            seed: Optional random seed. When ``None``, a fresh seed is drawn
+                and recorded in ``self.seed``.
         """
         self.dist = dist
-        self.rng = np.random.RandomState(seed)
+        self.seed = resolve_sampler_seed(seed)
+        self.rng = np.random.RandomState(self.seed)
 
     def new_seed(self) -> int:
         """Draw a child seed from this sampler's random state."""

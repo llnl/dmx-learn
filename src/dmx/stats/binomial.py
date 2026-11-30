@@ -5,7 +5,7 @@ trials and success probability ``p``. Scalar methods accept one integer, while
 sequence methods consume data produced by ``BinomialDataEncoder``.
 """
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
 
 import numpy as np
 from numpy.random import RandomState
@@ -19,6 +19,8 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import binomial_score
+from dmx.utils.fisher import FisherScoreOptions, resolve_fisher_options
 from dmx.utils.vector import gammaln
 
 E = Tuple[np.ndarray, np.ndarray, np.ndarray, int, int]
@@ -154,6 +156,41 @@ class BinomialDistribution(SequenceEncodableProbabilityDistribution):
         )
         return np.asarray(cc[ix])
 
+    def seq_fisher_score(
+        self,
+        x: "BinomialEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score ``(y - n p) / sqrt(n p (1 - p))`` of each count.
+
+        Here ``y = x - min_val`` is the number of successes. Degenerate
+        parameters are clipped with ``options.prob_floor`` so the score stays
+        finite.
+
+        Args:
+            x: Encoded sequence containing ``N`` observations.
+            options: Score options; only ``prob_floor`` is used.
+
+        Returns:
+            Array of shape ``(N, 1)``.
+
+        Raises:
+            TypeError: If ``x`` is not a BinomialEncodedDataSequence.
+        """
+        if not isinstance(x, BinomialEncodedDataSequence):
+            raise TypeError(
+                "BinomialDistribution.seq_fisher_score() requires "
+                "BinomialEncodedDataSequence."
+            )
+        floor = resolve_fisher_options(options).prob_floor
+        ux, ix, _, _, _ = x.data
+        y = ux - self.min_val if self.min_val is not None else ux
+        return np.ascontiguousarray(binomial_score(y, self.n, self.p, floor)[ix])
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return 1: the trial count ``n`` is fixed, leaving one parameter."""
+        return 1
+
     def sampler(self, seed: Optional[int] = None) -> "BinomialSampler":
         """Return a BinomialSampler for this distribution.
 
@@ -189,6 +226,23 @@ class BinomialDistribution(SequenceEncodableProbabilityDistribution):
             name=self.name,
             keys=self.keys,
         )
+
+    def _num_params(self, seen_keys: Set[str]) -> int:
+        """Count free parameters for ``num_params()``.
+
+        The success probability ``p`` is the only free parameter. The trial
+        count ``n`` and ``min_val`` follow the observed support and are not counted.
+
+        Args:
+            seen_keys (Set[str]): Keys whose parameters were already counted.
+
+        Returns:
+            int: Number of free parameters, or 0 if ``keys`` was already counted.
+
+        """
+        if not self._key_is_new(self.keys, seen_keys):
+            return 0
+        return 1
 
     def dist_to_encoder(self) -> "BinomialDataEncoder":
         """Return a BinomialDataEncoder."""

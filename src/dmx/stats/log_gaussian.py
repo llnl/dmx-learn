@@ -6,7 +6,7 @@ The remaining classes implement the sampler, sufficient statistics, maximum-
 likelihood estimator, and sequence encoding used by :mod:`dmx.stats`.
 """
 
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 
 import numpy as np
 from numpy.random import RandomState
@@ -21,6 +21,8 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import gaussian_score
+from dmx.utils.fisher import FisherScoreOptions
 
 
 class LogGaussianDistribution(SequenceEncodableProbabilityDistribution):
@@ -127,6 +129,37 @@ class LogGaussianDistribution(SequenceEncodableProbabilityDistribution):
 
         return np.asarray(rv)
 
+    def seq_fisher_score(
+        self,
+        x: "LogGaussianEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score ``[u, (u^2 - 1) / sqrt(2)]`` of each observation.
+
+        Here ``u = (log x - mu) / sigma``: the Gaussian score of ``log x``,
+        which the encoder already stores. ``options`` has no effect on scalar leaves.
+
+        Args:
+            x: Encoded sequence containing ``N`` observations.
+            options: Score options, accepted for the shared interface.
+
+        Returns:
+            Array of shape ``(N, 2)``.
+
+        Raises:
+            TypeError: If ``x`` is not a LogGaussianEncodedDataSequence.
+        """
+        if not isinstance(x, LogGaussianEncodedDataSequence):
+            raise TypeError(
+                "LogGaussianDistribution.seq_fisher_score() requires "
+                "LogGaussianEncodedDataSequence."
+            )
+        return gaussian_score(x.data, self.mu, self.sigma2)
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return 2: the location and scale score columns of ``log x``."""
+        return 2
+
     def sampler(self, seed: Optional[int] = None) -> "LogGaussianSampler":
         """Create a sampler, optionally initialized with ``seed``."""
         return LogGaussianSampler(self, seed)
@@ -142,6 +175,22 @@ class LogGaussianDistribution(SequenceEncodableProbabilityDistribution):
                 keys=self.keys,
             )
         return LogGaussianEstimator(name=self.name, keys=self.keys)
+
+    def _num_params(self, seen_keys: Set[str]) -> int:
+        """Count free parameters for ``num_params()``.
+
+        Returns 2 for the log-scale mean ``mu`` and variance ``sigma2``.
+
+        Args:
+            seen_keys (Set[str]): Keys whose parameters were already counted.
+
+        Returns:
+            int: Number of free parameters, or 0 if ``keys`` was already counted.
+
+        """
+        if not self._key_is_new(self.keys, seen_keys):
+            return 0
+        return 2
 
     def dist_to_encoder(self) -> "LogGaussianDataEncoder":
         """Create an encoder for positive scalar observations."""

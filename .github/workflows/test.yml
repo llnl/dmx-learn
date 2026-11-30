@@ -8,14 +8,21 @@ on:
 
 jobs:
   test:
-    name: Test Python ${{ matrix.python-version }} on ${{ matrix.os }}
+    name: Test Python ${{ matrix.python-version }} on ${{ matrix.os }} (${{ matrix.spark && 'with' || 'without' }} spark)
     runs-on: ${{ matrix.os }}
 
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest] # [ubuntu-latest, macos-latest, windows-latest]
-        python-version: ['3.13']
+        # The oldest and newest supported Python (pyproject: >=3.10).
+        python-version: ['3.10', '3.13']
+        # Run once without the optional pyspark dependency and once with it.
+        spark: [false, true]
+        exclude:
+          # Spark runs once, on the newest Python.
+          - python-version: '3.10'
+            spark: true
 
     steps:
       - name: Check out repository
@@ -38,25 +45,28 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .venv
-          key: venv-${{ runner.os }}-${{ matrix.python-version }}-${{ hashFiles('**/poetry.lock') }}
+          key: venv-${{ runner.os }}-${{ matrix.python-version }}-spark-${{ matrix.spark }}-${{ hashFiles('**/poetry.lock') }}
           restore-keys: |
-            venv-${{ runner.os }}-${{ matrix.python-version }}-
+            venv-${{ runner.os }}-${{ matrix.python-version }}-spark-${{ matrix.spark }}-
 
       - name: Install dependencies and project with torch and umap (no mpi4py)
-        run: poetry install --no-interaction --extras ci --with dev
+        run: poetry install --no-interaction --extras "ci${{ matrix.spark && ' spark' || '' }}" --with dev
 
       - name: Run tests (core + torch + utils, no mpi4py, CPU-only)
         run: |
-          poetry run pytest tests/bstats/ tests/stats/ tests/torch_stats/ tests/utils/ -v --tb=short
+          poetry run pytest tests/bstats/ tests/stats/ tests/torch_stats/ tests/utils/ tests/harness/ -v --tb=short
         env:
           # Torch tests default to CPU, but explicitly set to ensure no MPS/CUDA
           TEST_TORCH_DEVICE: cpu
+          # Print a Python traceback if a native library crashes the interpreter
+          # (the 3.13 job without spark once segfaulted before pytest's header).
+          PYTHONFAULTHANDLER: "1"
 
       - name: Upload test results and coverage
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-${{ matrix.os }}-${{ matrix.python-version }}
+          name: test-results-${{ matrix.os }}-${{ matrix.python-version }}-spark-${{ matrix.spark }}
           path: |
             .pytest_cache/
             htmlcov/

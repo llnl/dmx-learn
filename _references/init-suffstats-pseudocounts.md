@@ -9,7 +9,7 @@ won or lost before the main EM loop settles. The important choices are:
 - how many randomized restarts you run with `best_of`
 - how parameter sharing through `keys` changes all of the above
 
-The project plan in [../AGENTIC_DMX_PLAN.md](../AGENTIC_DMX_PLAN.md) calls
+The [the `dmx-expert-orchestrator` skill](../.codex/skills/dmx-expert-orchestrator/SKILL.md) calls
 these out as first-class modeling decisions. The notebooks and source agree.
 
 ## The Default Pattern

@@ -14,7 +14,7 @@ Scalar methods accept one vector with shape ``(D,)``. Sequence methods consume
 the ``(N, D)`` matrix produced by ``DiagonalGaussianDataEncoder``.
 """
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
 
 import numpy as np
 from numpy.random import RandomState
@@ -29,6 +29,8 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import diagonal_gaussian_score
+from dmx.utils.fisher import FisherScoreOptions, resolve_fisher_options
 
 
 class DiagonalGaussianDistribution(SequenceEncodableProbabilityDistribution):
@@ -132,6 +134,46 @@ class DiagonalGaussianDistribution(SequenceEncodableProbabilityDistribution):
         rv += self.cc
         return np.asarray(rv)
 
+    def seq_fisher_score(
+        self,
+        x: "DiagonalGaussianEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened per-dimension Gaussian score of each observation.
+
+        With ``u = (x - mu) / sqrt(covar)`` per dimension, the score is all
+        location columns ``u`` followed by all scale columns
+        ``(u^2 - 1) / sqrt(2)``. ``options.location_only`` keeps only ``u``,
+        which drops scale information; it is the recommended setting when
+        ``d`` is large.
+
+        Args:
+            x: Encoded sequence containing ``N`` observations of dimension ``d``.
+            options: Score options; ``location_only`` is used.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a DiagonalGaussianEncodedDataSequence.
+        """
+        if not isinstance(x, DiagonalGaussianEncodedDataSequence):
+            raise TypeError(
+                "DiagonalGaussianDistribution.seq_fisher_score() requires "
+                "DiagonalGaussianEncodedDataSequence."
+            )
+        return diagonal_gaussian_score(
+            x.data,
+            self.mu,
+            self.covar,
+            location_only=resolve_fisher_options(options).location_only,
+        )
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return ``d``, or ``2 d`` with the scale columns."""
+        location_only = resolve_fisher_options(options).location_only
+        return int(self.dim if location_only else 2 * self.dim)
+
     def sampler(self, seed: Optional[int] = None) -> "DiagonalGaussianSampler":
         """Return a DiagonalGaussianSampler for this distribution.
 
@@ -169,6 +211,28 @@ class DiagonalGaussianDistribution(SequenceEncodableProbabilityDistribution):
             name=self.name,
             keys=self.keys,
         )
+
+    def _num_params(self, seen_keys: Set[str]) -> int:
+        """Count free parameters for ``num_params()``.
+
+        Returns ``2 * dim``: ``dim`` means and ``dim`` variances. ``keys[0]``
+        ties the means and ``keys[1]`` ties the variances, so each block is
+        counted only at the first occurrence of its key.
+
+        Args:
+            seen_keys (Set[str]): Keys whose parameters were already counted.
+
+        Returns:
+            int: Number of free parameters not already counted.
+
+        """
+        mean_key, cov_key = self.keys
+        rv = 0
+        if self._key_is_new(mean_key, seen_keys):
+            rv += int(self.dim)
+        if self._key_is_new(cov_key, seen_keys):
+            rv += int(self.dim)
+        return rv
 
     def dist_to_encoder(self) -> "DiagonalGaussianDataEncoder":
         """Return a DiagonalGaussianDataEncoder for this distribution.

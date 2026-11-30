@@ -6,7 +6,7 @@ Scalar methods accept one integer, while sequence methods consume the
 one-dimensional array produced by ``GeometricDataEncoder``.
 """
 
-from typing import Any, Dict, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, Optional, Sequence, Set, Tuple, Union
 
 import numpy as np
 from numpy.random import RandomState
@@ -21,6 +21,8 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import geometric_score
+from dmx.utils.fisher import FisherScoreOptions, resolve_fisher_options
 
 
 class GeometricDistribution(SequenceEncodableProbabilityDistribution):
@@ -104,6 +106,38 @@ class GeometricDistribution(SequenceEncodableProbabilityDistribution):
 
         return np.asarray(rv)
 
+    def seq_fisher_score(
+        self,
+        x: "GeometricEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score ``(p x - 1) / sqrt(1 - p)`` of each count.
+
+        Degenerate parameters are clipped with ``options.prob_floor`` so the
+        score stays finite.
+
+        Args:
+            x: Encoded sequence containing ``N`` observations.
+            options: Score options; only ``prob_floor`` is used.
+
+        Returns:
+            Array of shape ``(N, 1)``.
+
+        Raises:
+            TypeError: If ``x`` is not a GeometricEncodedDataSequence.
+        """
+        if not isinstance(x, GeometricEncodedDataSequence):
+            raise TypeError(
+                "GeometricDistribution.seq_fisher_score() requires "
+                "GeometricEncodedDataSequence."
+            )
+        floor = resolve_fisher_options(options).prob_floor
+        return geometric_score(x.data, self.p, floor)
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return 1: the geometric has one parameter."""
+        return 1
+
     def sampler(self, seed: Optional[int] = None) -> "GeometricSampler":
         """Return a GeometricSampler for this distribution.
 
@@ -135,6 +169,22 @@ class GeometricDistribution(SequenceEncodableProbabilityDistribution):
             name=self.name,
             keys=self.keys,
         )
+
+    def _num_params(self, seen_keys: Set[str]) -> int:
+        """Count free parameters for ``num_params()``.
+
+        The success probability ``p`` is the only free parameter.
+
+        Args:
+            seen_keys (Set[str]): Keys whose parameters were already counted.
+
+        Returns:
+            int: Number of free parameters, or 0 if ``keys`` was already counted.
+
+        """
+        if not self._key_is_new(self.keys, seen_keys):
+            return 0
+        return 1
 
     def dist_to_encoder(self) -> "GeometricDataEncoder":
         """Return a GeometricDataEncoder for this distribution.

@@ -14,7 +14,7 @@ must be specified to sample from the distribution.
 
 """
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple, TypeVar
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, TypeVar
 
 import numpy as np
 from numpy.random import RandomState
@@ -27,6 +27,12 @@ from dmx.stats.pdist import (
     SequenceEncodableProbabilityDistribution,
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
+)
+from dmx.utils._fisher_kernels import optional_score
+from dmx.utils.fisher import (
+    FisherScoreArray,
+    FisherScoreOptions,
+    resolve_fisher_options,
 )
 
 T = TypeVar("T")
@@ -190,6 +196,56 @@ class OptionalDistribution(SequenceEncodableProbabilityDistribution):
 
         return rv
 
+    def seq_fisher_score(
+        self,
+        x: "OptionalEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> FisherScoreArray:
+        """Return the missing-indicator score followed by the child's score.
+
+        With missing probability ``p`` and missing indicator ``m`` the score is
+        ``[(m - p) / sqrt(p (1 - p)), (1 - m) s_child / sqrt(1 - p)]``; missing
+        rows have a zero child block. Without an estimated ``p``, or with
+        ``p == 0``, the indicator column is dropped and the child block is not
+        rescaled. ``p`` is clipped with ``options.prob_floor``.
+
+        Args:
+            x: Encoded sequence containing ``N`` observations.
+            options: Score options, also passed to the child.
+
+        Returns:
+            Array, or CSR matrix if the child's score is sparse, of shape
+            ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not an OptionalEncodedDataSequence.
+        """
+        if not isinstance(x, OptionalEncodedDataSequence):
+            raise TypeError(
+                "OptionalDistribution.seq_fisher_score() requires "
+                "OptionalEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+        size, missing, present, encoded = x.data
+        child_dim = self.dist.fisher_dim(opts)
+        if child_dim > 0:
+            child_scores = self.dist.seq_fisher_score(encoded, opts)
+        else:
+            child_scores = np.zeros((len(present), 0))
+        return optional_score(
+            child_scores,
+            missing,
+            present,
+            size,
+            self.p if self.has_p else None,
+            opts.prob_floor,
+        )
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the child's dimension, plus one for the missing indicator."""
+        indicator = 1 if self.has_p and self.p > 0.0 else 0
+        return int(self.dist.fisher_dim(options)) + indicator
+
     def sampler(self, seed: Optional[int] = None) -> "OptionalSampler":
         """Create a missingness-aware child sampler."""
         return OptionalSampler(self, seed)
@@ -204,6 +260,13 @@ class OptionalDistribution(SequenceEncodableProbabilityDistribution):
             name=self.name,
             keys=self.keys,
         )
+
+    def _num_params(self, seen_keys: Set[str]) -> int:
+        """Count the base distribution plus ``p`` when missingness is modeled."""
+        if not self._key_is_new(self.keys, seen_keys):
+            return 0
+        rv = self._child_num_params(self.dist, seen_keys)
+        return rv + 1 if self.has_p else rv
 
     def dist_to_encoder(self) -> "OptionalDataEncoder":
         """Wrap the child encoder with missing-value partitioning."""

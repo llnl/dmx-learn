@@ -18,3 +18,27 @@ Estimation workflows
 
 .. automodule:: dmx.utils.estimation
    :members:
+
+Model scoring
+-------------
+
+.. automodule:: dmx.utils.scores
+   :members:
+
+Progress reporting
+------------------
+
+.. automodule:: dmx.utils.progress
+   :members:
+
+Optional Spark support
+----------------------
+
+.. automodule:: dmx.utils.spark
+   :members:
+
+Optional dependencies
+---------------------
+
+.. automodule:: dmx.utils.optional
+   :members:

@@ -1,0 +1,519 @@
+{
+  "schema_version": 1,
+  "description": "Data shape -> model structure. Seeds the structure grammar of #233 and the starting points of #234. Structure ids follow the grammar in the roadmap (section 6.2).",
+  "structures": [
+    {
+      "id": "composite",
+      "description": "One estimator per field, combined with independence. The baseline.",
+      "issue": "#233"
+    },
+    {
+      "id": "mixture_k",
+      "description": "K latent classes over a record model.",
+      "issue": "#233"
+    },
+    {
+      "id": "hierarchical",
+      "description": "Nested latent classes.",
+      "issue": "#233"
+    },
+    {
+      "id": "tree_over_fields",
+      "description": "Dependencies between fields as a tree.",
+      "issue": "#233"
+    },
+    {
+      "id": "blocks",
+      "description": "Several latent variables, each over its own block of fields.",
+      "issue": "#233"
+    },
+    {
+      "id": "joint_mixture",
+      "description": "Two coupled blocks sharing a latent coupling.",
+      "issue": "#233"
+    },
+    {
+      "id": "keyed",
+      "description": "Group-specific weights over shared components.",
+      "issue": "#233"
+    },
+    {
+      "id": "sequence_hmm",
+      "description": "A sequence model or HMM for ordered fields.",
+      "issue": "#233"
+    },
+    {
+      "id": "conditional",
+      "description": "A separate model per label or entity.",
+      "issue": null
+    },
+    {
+      "id": "optional_wrapper",
+      "description": "A wrapper for a field with missing values.",
+      "issue": null
+    },
+    {
+      "id": "specialized",
+      "description": "A specialized estimator for a known observation shape.",
+      "issue": null
+    }
+  ],
+  "rules": [
+    {
+      "id": "SS-01",
+      "when": [
+        "one record is heterogeneous",
+        "fields are conditionally independent given a latent subtype"
+      ],
+      "prefer": [
+        "mixture_k",
+        "composite"
+      ],
+      "families": [
+        "MixtureDistribution",
+        "CompositeDistribution"
+      ],
+      "statement": "Use a mixture over a composite record model.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/mixture-models.md",
+          "quote": "Use a composite mixture when one record is heterogeneous and its fields are conditionally independent given a latent subtype."
+        }
+      ],
+      "issues": [
+        "#233"
+      ]
+    },
+    {
+      "id": "SS-02",
+      "when": [
+        "one record is heterogeneous",
+        "no evidence of latent subtypes yet"
+      ],
+      "prefer": [
+        "composite"
+      ],
+      "families": [
+        "CompositeDistribution"
+      ],
+      "statement": "Start from one estimator per field combined as a composite. It is the independence baseline that later structure must beat.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "Build one field-level estimator per attribute"
+        },
+        {
+          "path": "harness/exec-plans/active/expert-agent.md",
+          "quote": "Composite(fields) # independence baseline"
+        }
+      ],
+      "issues": [
+        "#233"
+      ]
+    },
+    {
+      "id": "SS-03",
+      "when": [
+        "the same latent components appear in every group",
+        "groups differ in how often each is used"
+      ],
+      "prefer": [
+        "keyed",
+        "mixture_k"
+      ],
+      "families": [
+        "MixtureDistribution"
+      ],
+      "statement": "Key the components and leave the weights unshared.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/mixture-models.md",
+          "quote": "Use keyed inner mixtures only for \"same latent components, different outer weights\" claims, and keep the key off the weight slot."
+        },
+        {
+          "path": ".codex/skills/dmx-expert-orchestrator/references/hierarchy-and-data-structure.md",
+          "quote": "Grouping is a sharing decision layered on top of structure choice, not a replacement for structure choice."
+        }
+      ],
+      "issues": [
+        "#233"
+      ]
+    },
+    {
+      "id": "SS-04",
+      "when": [
+        "the model is a mixture over shared inner topic mixtures"
+      ],
+      "prefer": [
+        "hierarchical"
+      ],
+      "families": [
+        "HierarchicalMixtureDistribution"
+      ],
+      "statement": "Use the hierarchical mixture rather than spelling it out with keys.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/mixture-models.md",
+          "quote": "Prefer the specialized hierarchical estimator when the model really is a mixture over shared inner topic mixtures"
+        }
+      ],
+      "issues": [
+        "#233"
+      ]
+    },
+    {
+      "id": "SS-05",
+      "when": [
+        "two views of each record are available at training time",
+        "later conditioning or cross-view retrieval is likely"
+      ],
+      "prefer": [
+        "joint_mixture"
+      ],
+      "families": [
+        "JointMixtureDistribution"
+      ],
+      "statement": "Use a joint mixture, and transfer between views by posterior instead of refitting.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/mixture-models.md",
+          "quote": "Use a joint mixture when two views are trained together and later conditioning or cross-view retrieval should be done by posterior transfer rather than by refitting."
+        },
+        {
+          "path": "_references/geotweet.md",
+          "quote": "keep independent per-view mixtures only as a baseline"
+        }
+      ],
+      "issues": [
+        "#233"
+      ],
+      "baseline": [
+        "blocks"
+      ]
+    },
+    {
+      "id": "SS-06",
+      "when": [
+        "many entities with few observations each",
+        "shared latent behavior across entities",
+        "more than one likely downstream task"
+      ],
+      "prefer": [
+        "mixture_k",
+        "composite"
+      ],
+      "families": [
+        "MixtureDistribution",
+        "CompositeDistribution"
+      ],
+      "statement": "Fit one composite mixture as the primary model and recover entity-specific weights from posteriors after the fit.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/conditional-vs-composite-mixture.md",
+          "quote": "Fit one composite mixture as the primary model."
+        },
+        {
+          "path": "_references/conditional-vs-composite-mixture.md",
+          "quote": "Use the conditional-per-user mixture only as a baseline"
+        }
+      ],
+      "issues": [
+        "#233"
+      ],
+      "baseline": [
+        "conditional"
+      ],
+      "avoid": [
+        "a separate conditional model per entity as the primary model"
+      ]
+    },
+    {
+      "id": "SS-07",
+      "when": [
+        "grouped sequences",
+        "order dependence is weak or secondary"
+      ],
+      "prefer": [
+        "sequence_hmm",
+        "mixture_k",
+        "keyed"
+      ],
+      "families": [
+        "SequenceDistribution",
+        "MixtureDistribution"
+      ],
+      "statement": "Use a sequence of shared mixtures, keyed across groups.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/process-sequences.md",
+          "quote": "Shared-topic sequence mixtures are a strong default for grouped sequence data when order dependence is weak or secondary."
+        },
+        {
+          "path": "_references/process-sequences.md",
+          "quote": "Separate conditional sequence models are simple but brittle and data-hungry."
+        }
+      ],
+      "issues": [
+        "#233"
+      ],
+      "avoid": [
+        "separate conditional sequence models per entity"
+      ]
+    },
+    {
+      "id": "SS-08",
+      "when": [
+        "grouped sequences",
+        "temporal dependence is part of the signal"
+      ],
+      "prefer": [
+        "sequence_hmm",
+        "mixture_k"
+      ],
+      "families": [
+        "MixtureDistribution",
+        "HiddenMarkovModelDistribution"
+      ],
+      "statement": "Use an HMM, and recover entity-specific behavior after the fit by aggregating posteriors.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/process-sequences.md",
+          "quote": "HMM-style routes are preferable when temporal dependence is part of the signal"
+        }
+      ],
+      "issues": [
+        "#233"
+      ]
+    },
+    {
+      "id": "SS-09",
+      "when": [
+        "one variable-length sequence field",
+        "one weaker side feature",
+        "retrieval in both directions is possible"
+      ],
+      "prefer": [
+        "joint_mixture"
+      ],
+      "families": [
+        "JointMixtureDistribution",
+        "SequenceDistribution"
+      ],
+      "statement": "Fit one shared joint mixture, treat length as evidence, and compare search depth in both conditioning directions.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/variable-sequence-length-search-depth.md",
+          "quote": "fit one shared joint mixture over both views"
+        },
+        {
+          "path": "_references/variable-sequence-length-search-depth.md",
+          "quote": "compare search depth in both conditioning directions"
+        }
+      ],
+      "issues": [
+        "#233"
+      ]
+    },
+    {
+      "id": "SS-10",
+      "when": [
+        "a large candidate vocabulary",
+        "retrieval or ranking rather than calibrated classification"
+      ],
+      "prefer": [
+        "mixture_k",
+        "composite"
+      ],
+      "families": [
+        "MixtureDistribution",
+        "CompositeDistribution"
+      ],
+      "statement": "Fit the shared model first and reduce the search space after the fit, not during estimator construction.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/reduced-search-space.md",
+          "quote": "Reduce the search space after the fit, not by default during estimator construction."
+        }
+      ],
+      "issues": [
+        "#233"
+      ]
+    },
+    {
+      "id": "SS-11",
+      "when": [
+        "fixed document id plus integer bag-of-words counts with latent topics",
+        "repeated fitting or inference cost matters"
+      ],
+      "prefer": [
+        "specialized"
+      ],
+      "families": [
+        "IntegerPLSIDistribution"
+      ],
+      "statement": "Use the specialized PLSI estimator. Use the generic composite mixture when you need flexibility.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": "_references/plsi.md",
+          "quote": "switch to `IntegerPLSIEstimator` when the observation really is the PLSI shape and repeated fitting or inference cost matters"
+        }
+      ],
+      "issues": [
+        "#233"
+      ],
+      "baseline": [
+        "mixture_k",
+        "composite"
+      ]
+    },
+    {
+      "id": "SS-12",
+      "when": [
+        "the downstream task is underspecified or likely to evolve"
+      ],
+      "prefer": [
+        "mixture_k",
+        "joint_mixture"
+      ],
+      "families": [
+        "MixtureDistribution",
+        "JointMixtureDistribution"
+      ],
+      "statement": "Fit a reusable shared model first.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-expert-orchestrator/references/hierarchy-and-data-structure.md",
+          "quote": "If the downstream task is underspecified, partially specified, or likely to evolve, fit a reusable shared model first."
+        },
+        {
+          "path": ".codex/skills/dmx-expert-orchestrator/references/hierarchy-and-data-structure.md",
+          "quote": "the user states one fixed target and one fixed prediction or ranking task"
+        }
+      ],
+      "issues": [
+        "#233"
+      ],
+      "avoid": [
+        "a narrow task-specific model, unless the target, conditioning variables, and evaluation criterion are already fixed"
+      ]
+    },
+    {
+      "id": "SS-13",
+      "when": [
+        "a field has missing values"
+      ],
+      "prefer": [
+        "optional_wrapper"
+      ],
+      "families": [
+        "OptionalDistribution"
+      ],
+      "statement": "Wrap the field's estimator in an optional estimator.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "OptionalEstimator`: handle missing or optional values"
+        }
+      ],
+      "issues": [
+        "#233"
+      ]
+    },
+    {
+      "id": "SS-14",
+      "when": [
+        "the observation itself is a ranking or permutation"
+      ],
+      "prefer": [
+        "specialized"
+      ],
+      "families": [
+        "SpearmanRankingDistribution"
+      ],
+      "statement": "Use the Spearman ranking family only when the observation is a ranking.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "Do not force `SpearmanRankingEstimator` onto these problems unless the observation itself is a ranking or permutation."
+        }
+      ],
+      "issues": [
+        "#233"
+      ],
+      "avoid": [
+        "SpearmanRanking for ranking labels with heterogeneous observations"
+      ]
+    },
+    {
+      "id": "SS-15",
+      "when": [
+        "informative or inspectable priors are wanted",
+        "the number of components should be inferred"
+      ],
+      "prefer": [
+        "mixture_k"
+      ],
+      "families": [
+        "DirichletProcessMixtureDistribution"
+      ],
+      "statement": "Use dmx.bstats with a Dirichlet-process mixture over composite records.",
+      "status": "documented",
+      "evidence": [
+        {
+          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "quote": "The main high-value route is a DPM over composite distributions for heterogeneous observations"
+        }
+      ],
+      "issues": [
+        "#233"
+      ],
+      "backend": "bstats"
+    },
+    {
+      "id": "SS-16",
+      "when": [
+        "fields stay dependent after a mixture is fitted"
+      ],
+      "prefer": [
+        "tree_over_fields",
+        "blocks"
+      ],
+      "families": [
+        "ICLTreeDistribution"
+      ],
+      "statement": "Add tree dependencies between the dependent fields, or move them into a shared block.",
+      "status": "proposed",
+      "evidence": [
+        {
+          "path": "harness/exec-plans/active/expert-agent.md",
+          "quote": "TreeOverFields(M) # Chow-Liu / ICL tree dependencies"
+        },
+        {
+          "path": "harness/exec-plans/active/expert-agent.md",
+          "quote": "Blocks([fields_a]->Mixture_Ka, ...) # multiple latent variables over field blocks"
+        }
+      ],
+      "issues": [
+        "#233",
+        "#231"
+      ],
+      "validate_in": [
+        "#237"
+      ]
+    }
+  ]
+}

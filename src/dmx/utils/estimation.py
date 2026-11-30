@@ -5,10 +5,12 @@ local encoded chunks or Spark RDDs. Callers may provide raw observations,
 pre-encoded data, or a previous model depending on the helper.
 """
 
+import logging
 import sys
 import time
 from typing import (
     IO,
+    TYPE_CHECKING,
     Any,
     Callable,
     List,
@@ -22,7 +24,6 @@ from typing import (
 
 import numpy as np
 from numpy.random import RandomState
-from pyspark import RDD
 
 from dmx.stats import (
     seq_encode,
@@ -36,10 +37,17 @@ from dmx.stats.pdist import (
     ParameterEstimator,
     SequenceEncodableProbabilityDistribution,
 )
+from dmx.utils.progress import ProgressCallback, ProgressReporter
+from dmx.utils.seeding import resolve_rng
+
+if TYPE_CHECKING:
+    from pyspark import RDD
+
+logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 E0 = TypeVar("E0")
-EncodedChunks = Union[List[Tuple[int, EncodedDataSequence]], RDD[Any]]
+EncodedChunks = Union[List[Tuple[int, EncodedDataSequence]], "RDD[Any]"]
 
 
 def empirical_kl_divergence(
@@ -180,12 +188,15 @@ def best_of(
     max_its: int,
     init_p: float,
     delta: float,
-    rng: RandomState,
+    rng: Optional[RandomState],
     init_estimator: Optional[ParameterEstimator] = None,
     enc_data: Optional[EncodedChunks] = None,
     enc_vdata: Optional[EncodedChunks] = None,
     out: IO = sys.stdout,
     print_iter: int = 1,
+    verbose: bool = True,
+    progress_callback: Optional[ProgressCallback] = None,
+    seed: Optional[int] = None,
 ) -> Tuple[float, SequenceEncodableProbabilityDistribution]:
     """Run EM from multiple randomized starts and return the best fit.
 
@@ -209,7 +220,8 @@ def best_of(
             initialization, in ``(0, 1]``.
         delta: Stop a trial when the signed training log-likelihood change is
             less than this value.
-        rng: Random state used for every trial and advanced in place.
+        rng: Caller-owned random state used for every trial and advanced in
+            place, or ``None`` to build one from ``seed``.
         init_estimator: Optional estimator used only for encoding and
             initialization.
         enc_data: Pre-encoded local chunks or Spark RDD. Takes precedence over
@@ -218,15 +230,27 @@ def best_of(
             ``vdata``.
         out: Text stream receiving iteration and trial summaries.
         print_iter: Positive interval between iteration summaries.
+        verbose: Write progress messages to ``out``. With ``False``
+            nothing is written; messages are still logged at DEBUG.
+        progress_callback: Optional function receiving a
+            :class:`~dmx.utils.progress.ProgressEvent` for every iteration and trial.
+        seed: Seed for a private random state. With neither ``seed`` nor
+            ``rng``, a fresh seed is drawn from OS entropy. The seed used is
+            sent to ``progress_callback`` as a ``"start"`` event and logged
+            at DEBUG. Pass at most one of ``seed`` and ``rng``.
 
     Returns:
         Best validation log likelihood and its fitted model.
 
     Raises:
+        ValueError: If both ``seed`` and ``rng`` are given.
         ValueError: If both training representations are absent or ``init_p``
             is outside ``(0, 1]``.
         RuntimeError: If no trial produces a selectable model.
     """
+    reporter = ProgressReporter("best_of", logger, out, verbose, progress_callback)
+    rng, used_seed = resolve_rng(seed, rng)
+    reporter.start(used_seed)
     rv_ll = -np.inf
     rv_mm: Optional[SequenceEncodableProbabilityDistribution] = None
     i_est = est if init_estimator is None else init_estimator
@@ -265,7 +289,10 @@ def best_of(
             dll = ll - old_ll
 
             if (i + 1) % print_iter == 0:
-                out.write(f"Iteration {i + 1}. LL={ll:f}, delta LL={dll:e}\n")
+                reporter.message(f"Iteration {i + 1}. LL={ll:f}, delta LL={dll:e}\n")
+            reporter.event(
+                "iteration", iteration=i + 1, log_likelihood=ll, delta=dll, trial=kk + 1
+            )
 
             if (dll >= 0) or (delta is None):
                 mm = mm_next
@@ -277,7 +304,10 @@ def best_of(
 
         validation_data = encoded_vdata if encoded_vdata is not None else encoded_data
         _, vll = seq_log_density_sum(validation_data, mm)
-        out.write(f"Trial {kk + 1}. VLL={vll:f}\n")
+        reporter.message(f"Trial {kk + 1}. VLL={vll:f}\n")
+        reporter.event(
+            "trial", trial=kk + 1, metrics={"validation_log_likelihood": vll}
+        )
 
         if vll > rv_ll:
             rv_mm = mm
@@ -298,7 +328,7 @@ def optimize(
     delta: Optional[float] = 1.0e-9,
     init_estimator: Optional[ParameterEstimator] = None,
     init_p: float = 0.1,
-    rng: RandomState = RandomState(),
+    rng: Optional[RandomState] = None,
     prev_estimate: Optional[SequenceEncodableProbabilityDistribution] = None,
     vdata: Optional[Sequence[T]] = None,
     enc_data: Optional[EncodedChunks] = None,
@@ -306,6 +336,9 @@ def optimize(
     out: IO = sys.stdout,
     print_iter: int = 1,
     num_chunks: int = 1,
+    verbose: bool = True,
+    progress_callback: Optional[ProgressCallback] = None,
+    seed: Optional[int] = None,
 ) -> SequenceEncodableProbabilityDistribution:
     """Fit a model with EM and return the best validation-scoring estimate.
 
@@ -329,8 +362,8 @@ def optimize(
             initialization; ``estimator`` is used by default.
         init_p: Initialization sampling fraction in ``(0, 1]``. Ignored when
             ``prev_estimate`` is supplied.
-        rng: Random state used for initialization and advanced in place. The
-            default instance is shared across calls.
+        rng: Caller-owned random state used for initialization and advanced
+            in place, or ``None`` (the default) to build one from ``seed``.
         prev_estimate: Optional starting model, which also supplies the
             encoder.
         vdata: Optional raw validation observations.
@@ -341,18 +374,30 @@ def optimize(
         out: Text stream receiving progress messages.
         print_iter: Positive interval between progress messages.
         num_chunks: Number of local encoded chunks created from raw data.
+        verbose: Write progress messages to ``out``. With ``False``
+            nothing is written; messages are still logged at DEBUG.
+        progress_callback: Optional function receiving a
+            :class:`~dmx.utils.progress.ProgressEvent` for every iteration.
+        seed: Seed for a private random state. With neither ``seed`` nor
+            ``rng``, a fresh seed is drawn from OS entropy. The seed used is
+            sent to ``progress_callback`` as a ``"start"`` event and logged
+            at DEBUG. Pass at most one of ``seed`` and ``rng``.
 
     Returns:
         The fitted model with the greatest observed validation likelihood, or
         training likelihood when no validation data is supplied.
 
     Raises:
+        ValueError: If both ``seed`` and ``rng`` are given.
         ValueError: If both training representations are absent, or if a new
             model is requested with ``init_p`` outside ``(0, 1]``.
     """
     if data is None and enc_data is None:
         raise ValueError("Optimization called with empty data or enc_data.")
 
+    reporter = ProgressReporter("optimize", logger, out, verbose, progress_callback)
+    rng, used_seed = resolve_rng(seed, rng)
+    reporter.start(used_seed)
     est = estimator if init_estimator is None else init_estimator
 
     if prev_estimate is None:
@@ -403,19 +448,26 @@ def optimize(
             vll = ll
 
         dll = ll - old_ll
+        reporter.event(
+            "iteration",
+            iteration=i + 1,
+            log_likelihood=ll,
+            delta=dll,
+            metrics={"validation_log_likelihood": vll},
+        )
 
         if (dll >= 0) or (delta is None):
             mm = mm_next
 
         if (delta is not None) and (dll < delta):
             if enc_vdata is not None:
-                out.write(
+                reporter.message(
                     f"Iteration {i + 1}: ln[p_mat(Data|Model)]={ll:e}, "
                     f"ln[p_mat(Data|Model)]-ln[p_mat(Data|PrevModel)]={dll:e}, "
                     f"ln[p_mat(Valid Data|Model)]={vll:e}\n"
                 )
             else:
-                out.write(
+                reporter.message(
                     f"Iteration {i + 1}: ln[p_mat(Data|Model)]={ll:e}, "
                     f"ln[p_mat(Data|Model)]-ln[p_mat(Data|PrevModel)]={dll:e}\n"
                 )
@@ -423,13 +475,13 @@ def optimize(
 
         if (i + 1) % print_iter == 0:
             if enc_vdata is not None:
-                out.write(
+                reporter.message(
                     f"Iteration {i + 1}: ln[p_mat(Data|Model)]={ll:e}, "
                     f"ln[p_mat(Data|Model)]-ln[p_mat(Data|PrevModel)]={dll:e}, "
                     f"ln[p_mat(Valid Data|Model)]={vll:e}\n"
                 )
             else:
-                out.write(
+                reporter.message(
                     f"Iteration {i + 1}: ln[p_mat(Data|Model)]={ll:e}, "
                     f"ln[p_mat(Data|Model)]-ln[p_mat(Data|PrevModel)]={dll:e}\n"
                 )
@@ -451,11 +503,14 @@ def iterate(
     max_its: int,
     prev_estimate: Optional[SequenceEncodableProbabilityDistribution] = None,
     init_p: float = 0.1,
-    rng: Optional[RandomState] = RandomState(),
+    rng: Optional[RandomState] = None,
     out: IO = sys.stdout,
     enc_data: Optional[EncodedChunks] = None,
     init_estimator: Optional[ParameterEstimator] = None,
     print_iter: int = 1,
+    verbose: bool = True,
+    progress_callback: Optional[ProgressCallback] = None,
+    seed: Optional[int] = None,
 ) -> SequenceEncodableProbabilityDistribution:
     """Perform a fixed number of EM updates and return the final estimate.
 
@@ -471,18 +526,26 @@ def iterate(
         prev_estimate: Optional starting model. Otherwise randomized
             initialization is performed.
         init_p: Initialization sampling fraction in ``(0, 1]``.
-        rng: Random state used for initialization and advanced in place.
-            ``None`` creates a fresh unseeded state; the default instance is
-            shared across calls.
+        rng: Caller-owned random state used for initialization and advanced
+            in place, or ``None`` (the default) to build one from ``seed``.
         out: Text stream receiving timing messages.
         enc_data: Pre-encoded local chunks or Spark RDD.
         init_estimator: Fallback estimator used when ``estimator`` is absent.
         print_iter: Positive interval between timing messages.
+        verbose: Write progress messages to ``out``. With ``False``
+            nothing is written; messages are still logged at DEBUG.
+        progress_callback: Optional function receiving a
+            :class:`~dmx.utils.progress.ProgressEvent` for every iteration.
+        seed: Seed for a private random state. With neither ``seed`` nor
+            ``rng``, a fresh seed is drawn from OS entropy. The seed used is
+            sent to ``progress_callback`` as a ``"start"`` event and logged
+            at DEBUG. Pass at most one of ``seed`` and ``rng``.
 
     Returns:
         The model after the requested updates.
 
     Raises:
+        ValueError: If both ``seed`` and ``rng`` are given.
         ValueError: If neither data representation is supplied, no estimator
             is available, or randomized initialization receives an invalid
             ``init_p``.
@@ -493,7 +556,9 @@ def iterate(
     active_estimator = estimator if estimator is not None else init_estimator
     if active_estimator is None:
         raise ValueError("estimator or init_estimator is required.")
-    rng = rng if rng is not None else RandomState()
+    reporter = ProgressReporter("iterate", logger, out, verbose, progress_callback)
+    rng, used_seed = resolve_rng(seed, rng)
+    reporter.start(used_seed)
 
     if enc_data is None:
         encoder = active_estimator.accumulator_factory().make().acc_to_encoder()
@@ -516,12 +581,15 @@ def iterate(
     t0 = time.time()
     for i in range(max_its):
         mm = seq_estimate(enc_data, active_estimator, mm)
+        elapsed = (time.time() - t0) / float(i + 1)
 
         if (i + 1) % print_iter == 0:
-            out.write(
-                f"Iteration {i + 1}\t E[dT]="
-                f"{(time.time() - t0) / float(i + 1):f}.\n"
-            )
+            reporter.message(f"Iteration {i + 1}\t E[dT]={elapsed:f}.\n")
+        reporter.event(
+            "iteration",
+            iteration=i + 1,
+            metrics={"mean_seconds_per_iteration": elapsed},
+        )
 
     return mm
 
@@ -540,6 +608,8 @@ def hill_climb(
     enc_vdata: Optional[EncodedChunks] = None,
     out: IO = sys.stdout,
     print_iter: int = 1,
+    verbose: bool = True,
+    progress_callback: Optional[ProgressCallback] = None,
 ) -> SequenceEncodableProbabilityDistribution:
     """Run fixed EM updates and retain the best metric-scoring model.
 
@@ -563,11 +633,16 @@ def hill_climb(
         enc_vdata: Pre-encoded validation chunks.
         out: Text stream receiving progress messages.
         print_iter: Positive interval between progress messages.
+        verbose: Write progress messages to ``out``. With ``False``
+            nothing is written; messages are still logged at DEBUG.
+        progress_callback: Optional function receiving a
+            :class:`~dmx.utils.progress.ProgressEvent` for every iteration.
 
     Returns:
         The incumbent or proposal with the best metric and likelihood tie
         break.
     """
+    reporter = ProgressReporter("hill_climb", logger, out, verbose, progress_callback)
     mm = prev_estimate
 
     if enc_data is None:
@@ -596,10 +671,19 @@ def hill_climb(
             best_score = next_score
 
         if i % print_iter == 0:
-            out.write(
+            reporter.message(
                 f"Iteration {i + 1}. LL={next_ll:f}, Best LL={best_ll:f}, "
                 f"Best Score={best_score:f}\n"
             )
+        reporter.event(
+            "iteration",
+            iteration=i + 1,
+            metrics={
+                "validation_log_likelihood": next_ll,
+                "best_validation_log_likelihood": best_ll,
+                "best_score": best_score,
+            },
+        )
 
         mm = mm_next
 

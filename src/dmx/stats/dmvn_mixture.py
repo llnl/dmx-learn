@@ -14,7 +14,7 @@ The public classes cover distribution evaluation, posterior responsibilities,
 sampling, sufficient-statistic accumulation, estimation, and sequence encoding.
 """
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
 
 import numba
 import numpy as np
@@ -345,6 +345,21 @@ class DiagonalGaussianMixtureDistribution(SequenceEncodableProbabilityDistributi
             keys=self.keys,
         )
 
+    def _num_params(self, seen_keys: Set[str]) -> int:
+        """Count ``K - 1`` weights, ``K * d`` means, and the variances.
+
+        The variances contribute ``K * d``, or ``d`` when tied. ``keys[0]`` ties
+        the weights and ``keys[1]`` ties means and variances.
+        """
+        weight_key, comp_key = self.keys
+        rv = 0
+        if self._key_is_new(weight_key, seen_keys):
+            rv += self.num_components - 1
+        if self._key_is_new(comp_key, seen_keys):
+            num_covar = self.dim if self.tied else self.num_components * self.dim
+            rv += self.num_components * self.dim + num_covar
+        return int(rv)
+
     def dist_to_encoder(self) -> "DiagonalGaussianMixtureDataEncoder":
         """Return a DiagonalGaussianMixtureDataEncoder for this distribution.
 
@@ -375,7 +390,7 @@ class DiagonalGaussianMixtureSampler(DistributionSampler):
             seed (Optional[int], optional): Seed for random number generation.
         """
         super().__init__(dist, seed)
-        rng_loc = np.random.RandomState(seed)
+        rng_loc = np.random.RandomState(self.seed)
         self.rng = np.random.RandomState(rng_loc.randint(0, maxrandint))
         self.dist = dist
 

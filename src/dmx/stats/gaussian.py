@@ -5,7 +5,7 @@ one real observation, while sequence methods consume the one-dimensional array
 produced by ``GaussianDataEncoder``.
 """
 
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
 
 import numpy as np
 from numpy.random import RandomState
@@ -20,6 +20,8 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import gaussian_score
+from dmx.utils.fisher import FisherScoreOptions
 
 
 class GaussianDistribution(SequenceEncodableProbabilityDistribution):
@@ -119,6 +121,37 @@ class GaussianDistribution(SequenceEncodableProbabilityDistribution):
 
         return np.asarray(rv)
 
+    def seq_fisher_score(
+        self,
+        x: "GaussianEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score ``[u, (u^2 - 1) / sqrt(2)]`` of each observation.
+
+        Here ``u = (x - mu) / sigma``; the columns are the location and scale
+        directions. ``options`` has no effect on scalar leaves.
+
+        Args:
+            x: Encoded sequence containing ``N`` observations.
+            options: Score options, accepted for the shared interface.
+
+        Returns:
+            Array of shape ``(N, 2)``.
+
+        Raises:
+            TypeError: If ``x`` is not a GaussianEncodedDataSequence.
+        """
+        if not isinstance(x, GaussianEncodedDataSequence):
+            raise TypeError(
+                "GaussianDistribution.seq_fisher_score() requires "
+                "GaussianEncodedDataSequence."
+            )
+        return gaussian_score(x.data, self.mu, self.sigma2)
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return 2: the location and scale score columns."""
+        return 2
+
     def sampler(self, seed: Optional[int] = None) -> "GaussianSampler":
         """Return a GaussianSampler for this distribution.
 
@@ -151,6 +184,22 @@ class GaussianDistribution(SequenceEncodableProbabilityDistribution):
                 keys=self.keys,
             )
         return GaussianEstimator(name=self.name, keys=self.keys)
+
+    def _num_params(self, seen_keys: Set[str]) -> int:
+        """Count free parameters for ``num_params()``.
+
+        Returns 2 for the mean ``mu`` and variance ``sigma2``.
+
+        Args:
+            seen_keys (Set[str]): Keys whose parameters were already counted.
+
+        Returns:
+            int: Number of free parameters, or 0 if ``keys`` was already counted.
+
+        """
+        if not self._key_is_new(self.keys, seen_keys):
+            return 0
+        return 2
 
     def dist_to_encoder(self) -> "GaussianDataEncoder":
         """Return a GaussianDataEncoder for this distribution.
