@@ -1,0 +1,20 @@
+{
+  "group_key": "account",
+  "fields": [
+    {
+      "name": "account",
+      "role": "categorical",
+      "optional": false
+    },
+    {
+      "name": "amount",
+      "role": "positive_continuous",
+      "optional": false
+    },
+    {
+      "name": "n_items",
+      "role": "count",
+      "optional": false
+    }
+  ]
+}

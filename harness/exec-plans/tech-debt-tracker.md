@@ -24,6 +24,7 @@ holds down. Evidence is dated 2026-11-30 unless noted.
 | TD-01 | `utils/humap` | Posterior humap fails with NaN in the UMAP spectral init when many posteriors are one-hot | The default `humap` path crashes on well-separated data | #312 (bug) | S | utils |
 | TD-02 | `stats/mvn` | `seq_log_density` solves for all rows at once, so Fisher rows differ in the last bit between batch sizes | Distributed and local Fisher embeddings aren't bit-identical for MVN | #313 | M | stats, mpi4py |
 | TD-16 | `stats/lda`, `utils/pvalues` | Stray `print` calls in library code. `LDAAccumulator.initialize` (`lda.py:415-422`) prints `theta` and `idx_list` on every call. `pvalues.py:133,142` prints inside a function | Violates GP-05. LDA fits write debug output, which breaks quiet tool use | untracked | S | stats, utils |
+| TD-28 | `bstats/dpm`, `bstats/gamma`, `bstats/setdist` | Two `dmx.bstats` families can't be components of a `DirichletProcessMixtureEstimator`: `GammaDistribution` raises `NotImplementedError: does not expose a prior`, and `BernoulliSetDistribution` raises `TypeError: 'int' object is not iterable` on set data. Both fit outside a DPM. Found in #216; `dmx.tabular.families.DPM_UNSUPPORTED` works around it | A DPM schema can't use `Gamma` for positive fields or any `set` field. `to_estimator("dpm")` picks `Exponential` for positive fields and rejects set fields | untracked | S | bstats |
 
 ### Coverage gaps (features the agent will want)
 

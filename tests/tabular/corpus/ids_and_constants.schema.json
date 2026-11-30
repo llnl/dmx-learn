@@ -1,0 +1,25 @@
+{
+  "group_key": null,
+  "fields": [
+    {
+      "name": "row_id",
+      "role": "id",
+      "optional": false
+    },
+    {
+      "name": "uuid",
+      "role": "id",
+      "optional": false
+    },
+    {
+      "name": "source",
+      "role": "ignored",
+      "optional": false
+    },
+    {
+      "name": "version",
+      "role": "ignored",
+      "optional": false
+    }
+  ]
+}
