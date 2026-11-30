@@ -20,7 +20,7 @@ representation="fisher")``; see `Using it with humap`_.
    Distributions without a score yet raise :class:`NotImplementedError`;
    pass ``FisherScoreOptions(on_missing="posterior_only")`` to keep only their
    posterior information. The plan is tracked in
-   ``HUMAP_FISHER_ROADMAP.md``.
+   ``harness/exec-plans/completed/humap-fisher.md``.
 
 User guide
 ----------

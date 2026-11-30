@@ -1,3 +1,12 @@
+---
+status: active
+kind: roadmap
+epics: ["#211", "#218", "#229", "#239", "#249", "#255", "#260"]
+completed_epics: ["#200", "#205"]
+issues_file: harness/exec-plans/active/expert-agent-issues.md
+updated: 2026-11-30
+---
+
 # dmx-learn Expert Agent Roadmap
 
 **Goal:** turn dmx-learn into a dedicated expert system for deep graphical
@@ -234,7 +243,7 @@ renders well as a heatmap.
 | Conditional queries ("given A and B, what's the distribution of C?"), imputation, what-if sampling | Layer 0 `conditional` |
 | Group and latent comparisons: how cluster mix differs by group | keyed mixtures, weight comparisons with bootstrap CIs |
 | Search depth and ranking (paired or retrieval tasks, both conditioning directions) | `metrics.ranking_depth`, `_references/variable-sequence-length-search-depth.md` |
-| Low-dimensional embeddings | `htsne`, `dpmsne`, `humap` (reuse the selected model, never refit). `humap(representation="fisher")` also keeps within-cluster structure, and `humap_transform` places new records; tools should expose `representation`, `fisher_scale` and `top_m` (see `HUMAP_FISHER_ROADMAP.md` and `docs/utils/fisher_embedding.rst`) |
+| Low-dimensional embeddings | `htsne`, `dpmsne`, `humap` (reuse the selected model, never refit). `humap(representation="fisher")` also keeps within-cluster structure, and `humap_transform` places new records; tools should expose `representation`, `fisher_scale` and `top_m` (see `harness/exec-plans/completed/humap-fisher.md` and `docs/utils/fisher_embedding.rst`) |
 | Model graph view | `to_graph()` |
 
 **Plots (D6):** every explore function returns tidy pandas DataFrames (core,
@@ -378,6 +387,18 @@ keep current behavior (D3). Breaking changes wait for 2.0.
 |---|---|---|---|
 | 1. Positioning and packaging (1.2) | #200 | Complete | README and package metadata repositioned around the expert agent (#201); `docs/scope.rst` scope and non-goals page (#202); pyspark moved from core to the `[spark]` and `[distributed]` extras with import guards (#203); `[viz]` and `[agent]` extras plus the shared `dmx.utils.optional` import-guard helper (#204) |
 | 2. Engine hardening for scoring and quiet tools (1.2) | #205 | Complete | `num_params()` on every `dmx.stats` distribution, with keyed parameters counted once (#206); `num_params()` on every `dmx.bstats` distribution plus DPM `effective_num_components` / `effective_num_params` (#207); `dmx.utils.scores` with held-out and k-fold log-likelihood, BIC, AIC, and ICL (#208); `verbose=` and `progress_callback` with `dmx.utils.progress` events and per-module DEBUG logging, default output unchanged (#209); seed discipline with `dmx.utils.seeding`, reported seeds, `sampler.seed`, and the `docs/seeds.rst` audit (#210). Also fixed the pylint gate so `examples/` is linted (#270) |
+| 3. Tabular ingestion and Schema layer (1.2) | #211 | Not started | Open: #212 #213 #214 #215 #216 #217. Next unblocked: #212 (`Schema`/`FieldSpec`) |
+| 4. Agent MVP: `dmx-mcp` vertical slice (1.2) | #218 | Not started | Open: #219–#228. Next unblocked: #219 (scaffold; `[agent]` extra already exists from #204) |
+| 5. Diagnostics and structure search (1.3) | #229 | Not started | Open: #230–#238. Next unblocked: #237 (synthetic benchmark suite) |
+| 6. Model queries and exploration (1.4) | #239 | Not started | Open: #240–#248. Next unblocked: #240 (posterior parity), #243 (`to_spec`), #246 (anomalies) |
+| 7. Distributed scale-out (1.5) | #249 | Not started | Open: #250–#254. Next unblocked: #250 (`Engine` abstraction) |
+| 8. dmx-learn 2.0 release | #255 | Not started | Open: #256–#259. Waits on 1.5 |
+| 9. Future research: deep latent structure (v2) | #260 | Not started | Open: #261. Waits on #237 benchmark gaps |
+| Side epic: Fisher-geometry humap | #276 | Complete (2026-11-04) | `seq_fisher_score` across `dmx.stats`/`dmx.bstats` leaves, combinators, and latent families; `humap(representation="fisher")` with local, MPI, and Spark paths and `humap_transform`; benchmark and docs (#277–#292). Plan: `harness/exec-plans/completed/humap-fisher.md`. Follow-ups #312–#319 |
+| Legacy: agentic DMX skill system | #71 | Mostly complete | Skills, references, and benchmarks delivered (#72–#95). Open: #96, #97 (benchmark reviews); candidates to fold into #228 |
+
+Critical path to the 1.2 MVP: #212 → #213/#214 → #215 → #216 → #222 → #223 →
+#224/#225 → #226 → #228. In parallel: #219 → #220 → #221.
 
 ---
 

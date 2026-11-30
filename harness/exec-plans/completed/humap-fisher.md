@@ -1,3 +1,13 @@
+---
+status: completed
+kind: roadmap
+epic: "#276"
+issues_file: harness/exec-plans/completed/humap-fisher-issues.md
+completed: 2026-11-04
+follow_ups: ["#312", "#313", "#314", "#315", "#316", "#317", "#318", "#319"]
+updated: 2026-11-30
+---
+
 # Fisher-Geometry humap Roadmap
 
 **Goal:** make `humap` embed heterogeneous records using the full local
@@ -6,7 +16,7 @@ must keep today's scaling story: fit the model (locally, MPI, or Spark),
 compute a per-record feature vector in one embarrassingly parallel pass, and
 hand it to UMAP. No N x N matrix is ever formed.
 
-Issue plan: `HUMAP_FISHER_ISSUES.md` (one epic, source issues 1–16).
+Issue plan: `harness/exec-plans/completed/humap-fisher-issues.md` (one epic, source issues 1–16).
 
 ---
 
@@ -193,7 +203,7 @@ same rows; only the final UMAP fit is centralised.
 | F8 | Sequences: `sequence_scaling="conditional"` divides the summed element score by `sqrt(n)`; length information comes from the length distribution's own score block | Whitened conditional on the observed length; consistent with `Sequence(len_normalized=...)` and htsne's `vlen` |
 | F9 | `humap` and `humap_mpi` default to `balance_fields=True` (each field block divided by `sqrt(dim_field)`) when `fisher_options` is None; `FisherScoreOptions` itself keeps `balance_fields=False`, so scores and `fisher_embedding` stay pure Fisher unless asked | Under the Fisher metric a field contributes in proportion to its parameter count, so high-cardinality categoricals can dominate. Revised after the benchmark (`_benchmarks/fisher-humap.md`): balanced fields beat posterior humap, pure Fisher and raw-feature UMAP on every ground-truth metric, for both an oracle and a fitted DPM model. Pure Fisher lets a 6-level categorical swamp the numeric fields, and with a fitted DPM it does not beat posteriors. Pass `FisherScoreOptions()` to `humap` for pure Fisher weighting |
 | F10 | Components without a score raise by default; `on_missing="posterior_only"` contributes only the `sqrt(z)` block for them, with a warning | Never silently mix geometries |
-| F11 | `representation="posterior"` stays the `humap` default in 1.x; `"fisher"` is opt-in | Additive change policy (D3 in `DMX_EXPERT_AGENT_ROADMAP.md`) |
+| F11 | `representation="posterior"` stays the `humap` default in 1.x; `"fisher"` is opt-in | Additive change policy (D3 in `harness/exec-plans/active/expert-agent.md`) |
 | F12 | Shared (keyed) parameters do not change the score definition; scores are computed per occurrence with the occurrence's parameters | Keeps the primitive local; documented in the API page |
 
 ## 6. Milestones

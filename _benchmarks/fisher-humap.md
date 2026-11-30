@@ -2,7 +2,7 @@
 
 Issue: llnl/dmx-learn#291 (epic llnl/dmx-learn#276). Design:
 [`docs/utils/fisher_embedding.rst`](../docs/utils/fisher_embedding.rst) and
-[`HUMAP_FISHER_ROADMAP.md`](../HUMAP_FISHER_ROADMAP.md).
+[`harness/exec-plans/completed/humap-fisher.md`](../harness/exec-plans/completed/humap-fisher.md).
 
 This page is a numeric benchmark rather than an agent prompt, so the agent
 answer rubric in [evaluation-rubric.md](evaluation-rubric.md) does not apply.

@@ -3,7 +3,7 @@
 This document maps the `dmx` packages, their layers, and which way imports may
 go. It describes the code **as it is today**, plus the layers the expert-agent
 roadmap adds. Product direction is in
-[`DMX_EXPERT_AGENT_ROADMAP.md`](DMX_EXPERT_AGENT_ROADMAP.md) §3. Scope and
+[`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) §3. Scope and
 non-goals are in [`docs/scope.rst`](docs/scope.rst).
 
 ## Layers
@@ -26,7 +26,7 @@ non-goals are in [`docs/scope.rst`](docs/scope.rst).
 
 **Import rule: a layer may import only from layers below it.** Layer 0 never
 imports layers 1–4, and every layer must keep working without the agent. H8 in
-[`HARNESS_ENGINEERING_PLAN.md`](HARNESS_ENGINEERING_PLAN.md) will enforce this
+[`harness/exec-plans/active/harness-engineering.md`](harness/exec-plans/active/harness-engineering.md) will enforce this
 with `import-linter`.
 
 ### Known boundary debt

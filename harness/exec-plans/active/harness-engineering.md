@@ -1,6 +1,14 @@
+---
+status: active
+kind: exec-plan
+epic: untracked
+issues: []
+updated: 2026-11-30
+---
+
 # Harness engineering plan for `dmx-agent`
 
-**Status:** draft proposal, 2026-11-30. Branch: `dmx-agent`.
+**Status:** in progress on branch `dmx-agent`. H1 and H2 are done (see §7).
 
 **Goal:** make this repository the agent's main interface, following OpenAI's
 [harness engineering](https://openai.com/index/harness-engineering/) write-up.
@@ -10,7 +18,7 @@ to the GitHub issue that owns the work.
 
 This plan covers the **harness**: how agents find, track, and check work. The
 **product** roadmap (the expert agent itself) stays in
-`DMX_EXPERT_AGENT_ROADMAP.md`. The harness should make that roadmap easier to
+`harness/exec-plans/active/expert-agent.md`. The harness should make that roadmap easier to
 carry out, not replace it.
 
 ---
@@ -32,12 +40,12 @@ carry out, not replace it.
 
 ### Tracking problems found while surveying
 
-1. `DMX_EXPERT_AGENT_ISSUES.md` and issue bodies use **local numbers**
+1. `harness/exec-plans/active/expert-agent-issues.md` and issue bodies use **local numbers**
    ("Depends on: Issue 7, Issue 12") instead of GitHub numbers. An agent can't
    follow those links. Fix: a generated `local ↔ #NNN` map, and rewrite the
    dependency lines.
-2. The roadmap **Progress** table stops at Epic 2. Epics 3–9 have no status
-   row, and the closed Fisher epic (#276) isn't recorded there.
+2. ~~The roadmap **Progress** table stops at Epic 2.~~ Fixed in H2: it now
+   has rows for epics 3–9, Fisher (#276), and #71, plus the MVP critical path.
 3. Master plan #71 is still open, with only #96 and #97 left. Either finish
    them or close them in favor of #228 (MVP eval).
 4. Tracked clutter at the root: `doc_v1.1.1.pdf`, `pyproject.toml.backup`,
@@ -55,18 +63,18 @@ CLAUDE.md                      # one line: "@AGENTS.md" (+ Claude-only notes)
 ARCHITECTURE.md                # layers 0–4, allowed import directions, owners
 docs/                          # Sphinx user docs (unchanged)
 harness/                       # agent system of record (not built by Sphinx)
-  PLANS.md                     # how plans work; links to active/completed
+  PLANS.md                     # how plans work; index of active/completed  (H2 ✓)
   QUALITY_SCORE.md             # grades per package and layer; links to issues
   GOLDEN_PRINCIPLES.md         # numbered rules; each names its check
   core-beliefs.md              # D1–D11 restated as agent operating principles
   exec-plans/
-    active/
-      expert-agent.md          # ← DMX_EXPERT_AGENT_ROADMAP.md (epics 3–9)
-      harness-engineering.md   # ← this file
-    completed/
-      epic-1-positioning.md
-      epic-2-engine-hardening.md
-      humap-fisher.md          # ← HUMAP_FISHER_ROADMAP.md + _ISSUES.md
+    active/                                                               (H2 ✓)
+      expert-agent.md          # was DMX_EXPERT_AGENT_ROADMAP.md
+      expert-agent-issues.md   # was DMX_EXPERT_AGENT_ISSUES.md
+      harness-engineering.md   # this file (was HARNESS_ENGINEERING_PLAN.md)
+    completed/                                                            (H2 ✓)
+      humap-fisher.md          # was HUMAP_FISHER_ROADMAP.md
+      humap-fisher-issues.md   # was HUMAP_FISHER_ISSUES.md
     tech-debt-tracker.md
   references/                  # ← _references/ (+ index.md)
   benchmarks/                  # ← _benchmarks/
@@ -82,6 +90,15 @@ Why use `harness/` instead of `docs/`: `docs/` is the Sphinx source tree, and
 mixing the two would mean either Sphinx warnings or publishing internal plans.
 The `_references/` and `_benchmarks/` moves are optional. Leaving them where
 they are, with links from `AGENTS.md`, works too.
+
+**H2 decisions:**
+
+- **H-1.** Epics 1 and 2 aren't split into their own completed plans. Their
+  record stays in the roadmap's Progress table, so nothing is duplicated.
+- **H-2.** `_references/` and `_benchmarks/` stay where they are for now
+  (open question 1).
+- **H-3.** Plans are referred to by repo-root path. The rules are in
+  `harness/PLANS.md`.
 
 ### Conventions every plan and debt entry follows
 
@@ -304,8 +321,8 @@ opening small PRs:
 
 | # | PR | Size | Depends on | Issue |
 |---|---|---|---|---|
-| H1 | `AGENTS.md` (map), `CLAUDE.md` → `@AGENTS.md`, `ARCHITECTURE.md` | S | — | new; partially covers #226 |
-| H2 | Create `harness/`; move the roadmaps into `exec-plans/active` and `completed`; add front matter; add the progress rows for epics 3–9 and Fisher | S | H1 | new |
+| H1 ✓ | `AGENTS.md` (map), `CLAUDE.md` → `@AGENTS.md`, `ARCHITECTURE.md` | S | — | new; partially covers #226. Done in 4079ee2 |
+| H2 ✓ | Create `harness/`; move the roadmaps into `exec-plans/active` and `completed`; add front matter; add the progress rows for epics 3–9 and Fisher | S | H1 | new. Done |
 | H3 | `gen_issue_map.py` and rewrite "Issue N" references to #NNN in the plans (and, via `gh issue edit`, in issue bodies, after you confirm) | M | H2 | TD-11 |
 | H4 | `tech-debt-tracker.md`, `QUALITY_SCORE.md`, `GOLDEN_PRINCIPLES.md` seeded from §3 | S | H2 | new |
 | H5 | `harness.yml`: plan lint, link check, issue-map check | M | H3, H4 | new |

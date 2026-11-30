@@ -11,10 +11,11 @@ file is a **map**: read it first, then open only what your task needs.
 |---|---|
 | Package layers, import rules, the distribution protocol | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | What's in and out of scope | [`docs/scope.rst`](docs/scope.rst) |
-| Product roadmap and decisions D1–D11 | [`DMX_EXPERT_AGENT_ROADMAP.md`](DMX_EXPERT_AGENT_ROADMAP.md) |
-| Detailed issue specs for the roadmap | [`DMX_EXPERT_AGENT_ISSUES.md`](DMX_EXPERT_AGENT_ISSUES.md) (local "Issue N" numbers; see GitHub for `#NNN`) |
-| How plans, debt, and quality are tracked | [`HARNESS_ENGINEERING_PLAN.md`](HARNESS_ENGINEERING_PLAN.md) |
-| Fisher humap (completed epic #276) | [`HUMAP_FISHER_ROADMAP.md`](HUMAP_FISHER_ROADMAP.md) |
+| Product roadmap and decisions D1–D11 | [`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) |
+| Detailed issue specs for the roadmap | [`harness/exec-plans/active/expert-agent-issues.md`](harness/exec-plans/active/expert-agent-issues.md) (local "Issue N" numbers; see GitHub for `#NNN`) |
+| Plan index and plan rules | [`harness/PLANS.md`](harness/PLANS.md) |
+| How plans, debt, and quality are tracked | [`harness/exec-plans/active/harness-engineering.md`](harness/exec-plans/active/harness-engineering.md) |
+| Fisher humap (completed epic #276) | [`harness/exec-plans/completed/humap-fisher.md`](harness/exec-plans/completed/humap-fisher.md) |
 | Code style, CI gates, PR process | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | Seeds and reproducibility | [`docs/seeds.rst`](docs/seeds.rst) |
 
@@ -89,7 +90,8 @@ Run `pytest`, `black --check`, `isort --check`, `mypy`, `pylint`, and
   #249 (distributed), #255 (2.0), #260 (research).
 - Refer to an issue as `#NNN` in plans, commits, and PRs. Name a branch with
   the issue's "Suggested branch slug".
-- When an epic finishes, update the Progress table in the roadmap.
+- When an epic finishes, update the roadmap's Progress table and move its
+  plan to `harness/exec-plans/completed/` (rules: `harness/PLANS.md`).
 
 ## Layout cheat sheet
 

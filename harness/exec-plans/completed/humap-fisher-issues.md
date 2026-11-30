@@ -1,10 +1,19 @@
+---
+status: completed
+kind: issue-spec
+plan: harness/exec-plans/completed/humap-fisher.md
+epic: "#276"
+numbering: "source issue n = GitHub #(276 + n)"
+updated: 2026-11-30
+---
+
 # Fisher-Geometry humap: GitHub Epic and Issues
 
-Source plan: `HUMAP_FISHER_ROADMAP.md`. Decision references (F1–F12) point to
+Source plan: `harness/exec-plans/completed/humap-fisher.md`. Decision references (F1–F12) point to
 section 5 of that file; milestones (M1–M6) to section 6.
 
 This file is formatted for `scripts/create_github_issue_plan.py`, the same
-tool used for `DMX_EXPERT_AGENT_ISSUES.md`. The whole file is one epic: one
+tool used for `harness/exec-plans/active/expert-agent-issues.md`. The whole file is one epic: one
 run creates the epic as a parent issue, creates source issues 1–16 as
 children, and fills the parent with an ordered checklist. Issue numbers below
 are **source numbers**. GitHub assigns its own numbers. Dependencies are
@@ -25,7 +34,7 @@ Labels: `enhancement,tests`.
 Dry-run first by adding `--dry-run`.
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file HUMAP_FISHER_ISSUES.md --link-sub-issues --labels "enhancement,tests" --start-issue 1 --end-issue 16 --parent-title "Epic: Fisher-geometry humap for heterogeneous embeddings" --parent-summary "Replace the lossy posterior-only input to humap with a Fisher-geometry feature map built from the fitted mixture: the Hellinger distance between per-record locally tilted models, computed as a sparse Euclidean feature vector [sqrt(z_i), sqrt(c) sqrt(z_ik) s_ik] where s_ik is the whitened score of record i under component k. Adds a seq_fisher_score primitive to dmx.stats and dmx.bstats distributions (leaves first, then combinators and latent-variable components), a mixture-level embedding builder with local and MPI paths, and an opt-in humap(representation='fisher'). Reduces exactly to current humap at c = 0, recovers within-component structure, keeps per-record embarrassingly parallel scaling, and supports out-of-sample transform. See HUMAP_FISHER_ROADMAP.md."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/completed/humap-fisher-issues.md --link-sub-issues --labels "enhancement,tests" --start-issue 1 --end-issue 16 --parent-title "Epic: Fisher-geometry humap for heterogeneous embeddings" --parent-summary "Replace the lossy posterior-only input to humap with a Fisher-geometry feature map built from the fitted mixture: the Hellinger distance between per-record locally tilted models, computed as a sparse Euclidean feature vector [sqrt(z_i), sqrt(c) sqrt(z_ik) s_ik] where s_ik is the whitened score of record i under component k. Adds a seq_fisher_score primitive to dmx.stats and dmx.bstats distributions (leaves first, then combinators and latent-variable components), a mixture-level embedding builder with local and MPI paths, and an opt-in humap(representation='fisher'). Reduces exactly to current humap at c = 0, recovers within-component structure, keeps per-record embarrassingly parallel scaling, and supports out-of-sample transform. See harness/exec-plans/completed/humap-fisher.md."
 ```
 
 Order of work (critical path to a usable feature in bold):
@@ -764,9 +773,9 @@ Scope:
   side by side
 - add `fisher_embedding` and `humap_transform` to the API reference
 - `CHANGELOG.md` entry under the next release
-- update `HUMAP_FISHER_ROADMAP.md` with milestone status and any decisions
+- update `harness/exec-plans/completed/humap-fisher.md` with milestone status and any decisions
   changed by the benchmark; add a pointer from the embeddings row in
-  `DMX_EXPERT_AGENT_ROADMAP.md` (section 7) so agent tools can expose the
+  `harness/exec-plans/active/expert-agent.md` (section 7) so agent tools can expose the
   new option
 - example passes the repo's pylint gate
 

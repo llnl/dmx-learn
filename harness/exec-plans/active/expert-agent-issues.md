@@ -1,6 +1,15 @@
+---
+status: active
+kind: issue-spec
+plan: harness/exec-plans/active/expert-agent.md
+epics: ["#200", "#205", "#211", "#218", "#229", "#239", "#249", "#255", "#260"]
+numbering: local (Issue N); GitHub map pending (H3)
+updated: 2026-11-30
+---
+
 # dmx-learn Expert Agent: GitHub Epics and Issues
 
-Source plan: `DMX_EXPERT_AGENT_ROADMAP.md`. Decision references (D1–D11) point
+Source plan: `harness/exec-plans/active/expert-agent.md`. Decision references (D1–D11) point
 to section 12 of that file.
 
 This file is formatted for `scripts/create_github_issue_plan.py`. Each epic is
@@ -33,39 +42,39 @@ Common labels: `agentic-dmx,enhancement`. Add area labels per epic as shown.
 Dry-run any epic first by adding `--dry-run`.
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file DMX_EXPERT_AGENT_ISSUES.md --link-sub-issues --labels "agentic-dmx,enhancement,docs" --start-issue 1 --end-issue 4 --parent-title "Epic 1: Positioning and packaging (v1.2)" --parent-summary "Reposition dmx-learn as the dedicated expert tool for latent-variable graphical models on heterogeneous tabular data, document explicit non-goals that separate it from broad platforms, and slim core dependencies (pyspark to an extra; new viz and agent extras). See DMX_EXPERT_AGENT_ROADMAP.md sections 1 and 12 (D5, D7)."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,docs" --start-issue 1 --end-issue 4 --parent-title "Epic 1: Positioning and packaging (v1.2)" --parent-summary "Reposition dmx-learn as the dedicated expert tool for latent-variable graphical models on heterogeneous tabular data, document explicit non-goals that separate it from broad platforms, and slim core dependencies (pyspark to an extra; new viz and agent extras). See harness/exec-plans/active/expert-agent.md sections 1 and 12 (D5, D7)."
 ```
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file DMX_EXPERT_AGENT_ISSUES.md --link-sub-issues --labels "agentic-dmx,enhancement,tests" --start-issue 5 --end-issue 9 --parent-title "Epic 2: Engine hardening for scoring and quiet tools (v1.2)" --parent-summary "Add the engine capabilities the agent needs on day one: parameter counts and BIC/AIC/ICL scoring, structured logging with a verbose switch instead of stdout prints, and seed discipline on every stochastic entry point. All changes are additive and keep current defaults (D3). See DMX_EXPERT_AGENT_ROADMAP.md section 4."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,tests" --start-issue 5 --end-issue 9 --parent-title "Epic 2: Engine hardening for scoring and quiet tools (v1.2)" --parent-summary "Add the engine capabilities the agent needs on day one: parameter counts and BIC/AIC/ICL scoring, structured logging with a verbose switch instead of stdout prints, and seed discipline on every stochastic entry point. All changes are additive and keep current defaults (D3). See harness/exec-plans/active/expert-agent.md section 4."
 ```
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file DMX_EXPERT_AGENT_ISSUES.md --link-sub-issues --labels "agentic-dmx,enhancement,tests" --start-issue 10 --end-issue 15 --parent-title "Epic 3: Tabular ingestion and Schema layer (v1.2)" --parent-summary "Create dmx.tabular so users bring a CSV or DataFrame, negotiate an editable typed Schema, and get dmx estimators without one-hot encoding. Includes role inference, candidate families per field, record conversion, and a schema test corpus. See DMX_EXPERT_AGENT_ROADMAP.md section 5."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,tests" --start-issue 10 --end-issue 15 --parent-title "Epic 3: Tabular ingestion and Schema layer (v1.2)" --parent-summary "Create dmx.tabular so users bring a CSV or DataFrame, negotiate an editable typed Schema, and get dmx estimators without one-hot encoding. Includes role inference, candidate families per field, record conversion, and a schema test corpus. See harness/exec-plans/active/expert-agent.md section 5."
 ```
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file DMX_EXPERT_AGENT_ISSUES.md --link-sub-issues --labels "agentic-dmx,enhancement" --start-issue 16 --end-issue 25 --parent-title "Epic 4: Agent MVP - dmx-mcp vertical slice (v1.2)" --parent-summary "Ship a working end-to-end expert agent as an MCP server usable from any MCP client, including on-prem models (D1). It wraps existing fit, automatic, embedding, and search-depth APIs, keeps a session registry, enforces tiered privacy (D8), returns PNG plots (D6), exports reproducible code, and ships tool-oriented skills. See DMX_EXPERT_AGENT_ROADMAP.md sections 8 and 11."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement" --start-issue 16 --end-issue 25 --parent-title "Epic 4: Agent MVP - dmx-mcp vertical slice (v1.2)" --parent-summary "Ship a working end-to-end expert agent as an MCP server usable from any MCP client, including on-prem models (D1). It wraps existing fit, automatic, embedding, and search-depth APIs, keeps a session registry, enforces tiered privacy (D8), returns PNG plots (D6), exports reproducible code, and ships tool-oriented skills. See harness/exec-plans/active/expert-agent.md sections 8 and 11."
 ```
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file DMX_EXPERT_AGENT_ISSUES.md --link-sub-issues --labels "agentic-dmx,enhancement,tests" --start-issue 26 --end-issue 34 --parent-title "Epic 5: Diagnostics and structure search (v1.3)" --parent-summary "Move model selection beyond the automatic estimator: diagnostics (per-field fit, residual dependence, component health), a structure grammar over existing classes (D4), a deterministic beam search the LLM can steer (D2), a SearchReport with lineage, and a benchmark suite against one-hot sklearn GMMs and StepMix (D10). See DMX_EXPERT_AGENT_ROADMAP.md sections 6 and 10."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,tests" --start-issue 26 --end-issue 34 --parent-title "Epic 5: Diagnostics and structure search (v1.3)" --parent-summary "Move model selection beyond the automatic estimator: diagnostics (per-field fit, residual dependence, component health), a structure grammar over existing classes (D4), a deterministic beam search the LLM can steer (D2), a SearchReport with lineage, and a benchmark suite against one-hot sklearn GMMs and StepMix (D10). See harness/exec-plans/active/expert-agent.md sections 6 and 10."
 ```
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file DMX_EXPERT_AGENT_ISSUES.md --link-sub-issues --labels "agentic-dmx,enhancement,tests" --start-issue 35 --end-issue 43 --parent-title "Epic 6: Model queries and exploration (v1.4)" --parent-summary "Add posterior parity, marginal and conditional queries, imputation, a JSON model spec and graph rendering, plus exploration functions (cluster profiles, anomalies with per-field blame, group comparisons, search depth in both directions) and the matching agent tools. See DMX_EXPERT_AGENT_ROADMAP.md sections 4 and 7."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,tests" --start-issue 35 --end-issue 43 --parent-title "Epic 6: Model queries and exploration (v1.4)" --parent-summary "Add posterior parity, marginal and conditional queries, imputation, a JSON model spec and graph rendering, plus exploration functions (cluster profiles, anomalies with per-field blame, group comparisons, search depth in both directions) and the matching agent tools. See harness/exec-plans/active/expert-agent.md sections 4 and 7."
 ```
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file DMX_EXPERT_AGENT_ISSUES.md --link-sub-issues --labels "agentic-dmx,enhancement" --start-issue 44 --end-issue 48 --parent-title "Epic 7: Distributed scale-out for the agent (v1.5)" --parent-summary "Let the same model spec run locally, on MPI, or on Spark through an Engine abstraction, add a subsample-search-then-refit workflow and a scale_out_plan tool, and replace the skills' distributed out-of-scope boundary with a distributed playbook. See DMX_EXPERT_AGENT_ROADMAP.md section 9."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement" --start-issue 44 --end-issue 48 --parent-title "Epic 7: Distributed scale-out for the agent (v1.5)" --parent-summary "Let the same model spec run locally, on MPI, or on Spark through an Engine abstraction, add a subsample-search-then-refit workflow and a scale_out_plan tool, and replace the skills' distributed out-of-scope boundary with a distributed playbook. See harness/exec-plans/active/expert-agent.md section 9."
 ```
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file DMX_EXPERT_AGENT_ISSUES.md --link-sub-issues --labels "agentic-dmx,enhancement,docs" --start-issue 49 --end-issue 52 --parent-title "Epic 8: dmx-learn 2.0 release" --parent-summary "Consolidate the 1.x additive work into a 2.0 release: API cleanup and deprecation removal, agent-first user guide and tutorials, a tech report with published benchmark results, and release packaging. See DMX_EXPERT_AGENT_ROADMAP.md section 11."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,docs" --start-issue 49 --end-issue 52 --parent-title "Epic 8: dmx-learn 2.0 release" --parent-summary "Consolidate the 1.x additive work into a 2.0 release: API cleanup and deprecation removal, agent-first user guide and tutorials, a tech report with published benchmark results, and release packaging. See harness/exec-plans/active/expert-agent.md section 11."
 ```
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file DMX_EXPERT_AGENT_ISSUES.md --link-sub-issues --labels "agentic-dmx,enhancement,bayesian" --start-issue 53 --end-issue 53 --parent-title "Epic 9: Future research - deep latent structure (v2)" --parent-summary "Research track for model classes beyond the v1 composition vocabulary, starting with a latent tree of discrete latent variables over three or more field blocks. Driven by benchmark gaps found in Epic 5 (D4)."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,bayesian" --start-issue 53 --end-issue 53 --parent-title "Epic 9: Future research - deep latent structure (v2)" --parent-summary "Research track for model classes beyond the v1 composition vocabulary, starting with a latent tree of discrete latent variables over three or more field blocks. Driven by benchmark gaps found in Epic 5 (D4)."
 ```
 
 ---
