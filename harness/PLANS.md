@@ -21,6 +21,10 @@ why, and what's left.
 | [`humap-fisher.md`](exec-plans/completed/humap-fisher.md) | Fisher-geometry `humap(representation="fisher")`, closed 2026-11-04. Follow-ups #312–#319 | #276 |
 | [`humap-fisher-issues.md`](exec-plans/completed/humap-fisher-issues.md) | Issue specs for #277–#292 | #276 |
 
+`generated/issue-map.md` maps each spec's local `Issue N` headings to GitHub
+issue numbers. Regenerate it with `python harness/gen_issue_map.py` (needs
+`gh`); `--check` fails if it is stale.
+
 Epics 1 (#200) and 2 (#205) were planned and delivered inside
 `expert-agent.md`. Their record is that file's Progress table.
 

@@ -40,10 +40,10 @@ carry out, not replace it.
 
 ### Tracking problems found while surveying
 
-1. `harness/exec-plans/active/expert-agent-issues.md` and issue bodies use **local numbers**
-   ("Depends on: Issue 7, Issue 12") instead of GitHub numbers. An agent can't
-   follow those links. Fix: a generated `local ↔ #NNN` map, and rewrite the
-   dependency lines.
+1. ~~The issue spec and issue bodies use **local numbers**~~ ("Depends on:
+   Issue 7, Issue 12"). Fixed in H3: the specs and the bodies of 39 GitHub
+   issues now say `#NNN`, and `harness/generated/issue-map.md` maps the spec
+   headings to GitHub.
 2. ~~The roadmap **Progress** table stops at Epic 2.~~ Fixed in H2: it now
    has rows for epics 3–9, Fisher (#276), and #71, plus the MVP critical path.
 3. Master plan #71 is still open, with only #96 and #97 left. Either finish
@@ -149,7 +149,7 @@ the grade it affects.
 | TD-08 | API parity | `seq_posterior` differs across mixture types | #240 |
 | TD-09 | Serialization | Models round-trip only through `eval(str)` or pickle | #243 |
 | TD-10 | Agent skills | Skills are Codex only and exclude distributed work | #226, #253 |
-| TD-11 | Tracking | Issue bodies use local "Issue N" numbers | untracked → new issue |
+| TD-11 | Tracking | ~~Local "Issue N" dependency numbers in specs and issue bodies~~ Resolved in H3 | resolved |
 | TD-12 | Repo hygiene | Tracked backups and old scripts at the root (§1, item 4) | untracked → new issue |
 | TD-13 | CI | Python matrix is 3.13 only; docs say 3.10–3.12 | untracked → new issue |
 | TD-14 | Code size | `hidden_markov.py` (2.5k lines), `tree_hmm.py` (2.2k), `int_hidden_markov.py` (1.8k) | untracked (gardening) |
@@ -323,7 +323,7 @@ opening small PRs:
 |---|---|---|---|---|
 | H1 ✓ | `AGENTS.md` (map), `CLAUDE.md` → `@AGENTS.md`, `ARCHITECTURE.md` | S | — | new; partially covers #226. Done in 4079ee2 |
 | H2 ✓ | Create `harness/`; move the roadmaps into `exec-plans/active` and `completed`; add front matter; add the progress rows for epics 3–9 and Fisher | S | H1 | new. Done |
-| H3 | `gen_issue_map.py` and rewrite "Issue N" references to #NNN in the plans (and, via `gh issue edit`, in issue bodies, after you confirm) | M | H2 | TD-11 |
+| H3 ✓ | `gen_issue_map.py` and rewrite "Issue N" references to #NNN in the plans. Edited the 39 GitHub issue bodies with local references, with your confirmation | M | H2 | TD-11. Done |
 | H4 | `tech-debt-tracker.md`, `QUALITY_SCORE.md`, `GOLDEN_PRINCIPLES.md` seeded from §3 | S | H2 | new |
 | H5 | `harness.yml`: plan lint, link check, issue-map check | M | H3, H4 | new |
 | H6 | Capability matrix generator and CI drift check | M | H2 | new (§4.5) |
@@ -342,8 +342,8 @@ After H5, return to the product critical path at **#212** and **#219**.
 
 1. Should the harness directory be `harness/`, or would you rather move
    `_references/` and `_benchmarks/` into it too (more churn, one place)?
-2. When H3 runs, may I edit GitHub issue bodies, or should the work stay
-   in-repo only?
+2. ~~When H3 runs, may I edit GitHub issue bodies?~~ Answered: yes. Done in
+   H3 for the 39 bodies that had local references.
 3. Should the gardening agents run as Claude Code scheduled tasks on your
    machine, or as GitHub Actions (which needs an API key in repo secrets)?
 4. Should #71 and its leftovers #96 and #97 be closed, or kept as the

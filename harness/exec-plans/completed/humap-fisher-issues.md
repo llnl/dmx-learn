@@ -3,7 +3,7 @@ status: completed
 kind: issue-spec
 plan: harness/exec-plans/completed/humap-fisher.md
 epic: "#276"
-numbering: "source issue n = GitHub #(276 + n)"
+numbering: "source issue n = GitHub #(276 + n); see harness/generated/issue-map.md"
 updated: 2026-11-30
 ---
 

@@ -12,7 +12,7 @@ file is a **map**: read it first, then open only what your task needs.
 | Package layers, import rules, the distribution protocol | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | What's in and out of scope | [`docs/scope.rst`](docs/scope.rst) |
 | Product roadmap and decisions D1–D11 | [`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) |
-| Detailed issue specs for the roadmap | [`harness/exec-plans/active/expert-agent-issues.md`](harness/exec-plans/active/expert-agent-issues.md) (local "Issue N" numbers; see GitHub for `#NNN`) |
+| Detailed issue specs for the roadmap | [`harness/exec-plans/active/expert-agent-issues.md`](harness/exec-plans/active/expert-agent-issues.md) (headings use local numbers; dependencies use `#NNN`; map: [`issue-map.md`](harness/generated/issue-map.md)) |
 | Plan index and plan rules | [`harness/PLANS.md`](harness/PLANS.md) |
 | How plans, debt, and quality are tracked | [`harness/exec-plans/active/harness-engineering.md`](harness/exec-plans/active/harness-engineering.md) |
 | Fisher humap (completed epic #276) | [`harness/exec-plans/completed/humap-fisher.md`](harness/exec-plans/completed/humap-fisher.md) |

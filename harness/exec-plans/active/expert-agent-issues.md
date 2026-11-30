@@ -3,7 +3,7 @@ status: active
 kind: issue-spec
 plan: harness/exec-plans/active/expert-agent.md
 epics: ["#200", "#205", "#211", "#218", "#229", "#239", "#249", "#255", "#260"]
-numbering: local (Issue N); GitHub map pending (H3)
+numbering: headings use local source numbers; dependencies use GitHub #NNN; map in harness/generated/issue-map.md
 updated: 2026-11-30
 ---
 
@@ -15,9 +15,10 @@ to section 12 of that file.
 This file is formatted for `scripts/create_github_issue_plan.py`. Each epic is
 one run of the script: it creates the epic as a parent issue, creates the
 child issues in that epic's range, and then fills the parent with an ordered
-checklist. Issue numbers below are **source numbers**. GitHub assigns its own
-numbers when the issues are created. Dependencies are written as source
-numbers plus titles so they stay resolvable.
+checklist. Issue headings below (`## Issue N`) are **source numbers**, which
+the script needs. GitHub assigned its own numbers when the issues were created;
+`harness/generated/issue-map.md` maps one to the other (regenerate with
+`python harness/gen_issue_map.py`). Dependencies are written as GitHub `#NNN`.
 
 Branching: open one branch per child issue using GitHub's **Create a branch**
 button (it produces `<issue-number>-<title-slug>`, matching existing branches
@@ -228,7 +229,7 @@ Acceptance criteria:
 
 Epic: 2. Engine hardening. Suggested branch slug: `bstats-num-params`.
 
-Depends on: Issue 5 (`num_params()` for `dmx.stats`).
+Depends on: #206 (`num_params()` for `dmx.stats`).
 
 Scope:
 
@@ -251,7 +252,7 @@ Acceptance criteria:
 
 Epic: 2. Engine hardening. Suggested branch slug: `model-scores`.
 
-Depends on: Issue 5, Issue 6.
+Depends on: #206, #207.
 
 Scope:
 
@@ -307,7 +308,7 @@ Acceptance criteria:
 
 Epic: 2. Engine hardening. Suggested branch slug: `seed-discipline`.
 
-Reproducibility is required for `export_code` (Issue 22).
+Reproducibility is required for `export_code` (#225).
 
 Scope:
 
@@ -361,7 +362,7 @@ Acceptance criteria:
 
 Epic: 3. Tabular layer. Suggested branch slug: `tabular-role-inference`.
 
-Depends on: Issue 10.
+Depends on: #212.
 
 Generalize the heuristics in `DatumNode` (`src/dmx/utils/automatic.py`) to
 DataFrame columns.
@@ -390,7 +391,7 @@ Acceptance criteria:
 
 Epic: 3. Tabular layer. Suggested branch slug: `tabular-candidate-families`.
 
-Depends on: Issue 10.
+Depends on: #212.
 
 Structure search (Epic 5) needs alternatives per field, not one choice.
 
@@ -418,7 +419,7 @@ Acceptance criteria:
 
 Epic: 3. Tabular layer. Suggested branch slug: `tabular-load-table`.
 
-Depends on: Issue 10, Issue 11.
+Depends on: #212, #213.
 
 Scope:
 
@@ -444,7 +445,7 @@ Acceptance criteria:
 
 Epic: 3. Tabular layer. Suggested branch slug: `tabular-to-estimator`.
 
-Depends on: Issue 12, Issue 13.
+Depends on: #214, #215.
 
 Scope:
 
@@ -468,7 +469,7 @@ Acceptance criteria:
 
 Epic: 3. Tabular layer. Suggested branch slug: `tabular-schema-corpus`.
 
-Depends on: Issue 11.
+Depends on: #213.
 
 Scope:
 
@@ -494,7 +495,7 @@ Acceptance criteria:
 
 Epic: 4. Agent MVP. Suggested branch slug: `agent-mcp-scaffold`.
 
-Depends on: Issue 4 (`[agent]` extra).
+Depends on: #204 (`[agent]` extra).
 
 Scope:
 
@@ -519,7 +520,7 @@ Acceptance criteria:
 
 Epic: 4. Agent MVP. Suggested branch slug: `agent-session-registry`.
 
-Depends on: Issue 16.
+Depends on: #219.
 
 Scope:
 
@@ -543,7 +544,7 @@ Acceptance criteria:
 
 Epic: 4. Agent MVP. Suggested branch slug: `agent-privacy-levels`.
 
-Depends on: Issue 17. Implements decision D8.
+Depends on: #220. Implements decision D8.
 
 Scope:
 
@@ -571,7 +572,7 @@ Acceptance criteria:
 
 Epic: 4. Agent MVP. Suggested branch slug: `agent-data-tools`.
 
-Depends on: Issue 13, Issue 18.
+Depends on: #215, #221.
 
 Scope:
 
@@ -595,7 +596,7 @@ Acceptance criteria:
 
 Epic: 4. Agent MVP. Suggested branch slug: `agent-fit-tools`.
 
-Depends on: Issue 7, Issue 8, Issue 14, Issue 17.
+Depends on: #208, #209, #216, #220.
 
 Scope:
 
@@ -620,7 +621,7 @@ Acceptance criteria:
 
 Epic: 4. Agent MVP. Suggested branch slug: `agent-explore-mvp`.
 
-Depends on: Issue 20. Implements decision D6.
+Depends on: #223. Implements decision D6.
 
 Scope:
 
@@ -645,7 +646,7 @@ Acceptance criteria:
 
 Epic: 4. Agent MVP. Suggested branch slug: `agent-export-code`.
 
-Depends on: Issue 9, Issue 20.
+Depends on: #210, #223.
 
 Scope:
 
@@ -670,7 +671,7 @@ Acceptance criteria:
 
 Epic: 4. Agent MVP. Suggested branch slug: `agent-skills-port`.
 
-Depends on: Issue 19, Issue 20, Issue 21.
+Depends on: #222, #223, #224.
 
 Scope:
 
@@ -697,7 +698,7 @@ Acceptance criteria:
 
 Epic: 4. Agent MVP. Suggested branch slug: `agent-chat-session`.
 
-Depends on: Issue 16, Issue 17.
+Depends on: #219, #220.
 
 Scope:
 
@@ -721,7 +722,7 @@ Acceptance criteria:
 
 Epic: 4. Agent MVP. Suggested branch slug: `agent-mvp-eval`.
 
-Depends on: Issues 19–24.
+Depends on: #222–#227.
 
 Scope:
 
@@ -748,7 +749,7 @@ Acceptance criteria:
 
 Epic: 5. Diagnostics and structure search. Suggested branch slug: `diag-per-field`.
 
-Depends on: Issue 7, Issue 12.
+Depends on: #208, #214.
 
 Scope:
 
@@ -770,7 +771,7 @@ Acceptance criteria:
 
 Epic: 5. Diagnostics and structure search. Suggested branch slug: `diag-residual-mi`.
 
-Depends on: Issue 13.
+Depends on: #215.
 
 Scope:
 
@@ -794,7 +795,7 @@ Acceptance criteria:
 
 Epic: 5. Diagnostics and structure search. Suggested branch slug: `diag-component-health`.
 
-Depends on: Issue 7.
+Depends on: #208.
 
 Scope:
 
@@ -818,7 +819,7 @@ Acceptance criteria:
 
 Epic: 5. Diagnostics and structure search. Suggested branch slug: `search-structure-grammar`.
 
-Depends on: Issue 14. Implements decision D4.
+Depends on: #216. Implements decision D4.
 
 Scope:
 
@@ -844,7 +845,7 @@ Acceptance criteria:
 
 Epic: 5. Diagnostics and structure search. Suggested branch slug: `search-beam-driver`.
 
-Depends on: Issues 26–29. Implements decision D2.
+Depends on: #230–#233. Implements decision D2.
 
 Scope:
 
@@ -859,7 +860,7 @@ Acceptance criteria:
 
 - same seed gives the same search path
 - respects budgets in tests
-- recovers planted structure on the synthetic suite (Issue 33)
+- recovers planted structure on the synthetic suite (#237)
 
 ---
 
@@ -871,7 +872,7 @@ Acceptance criteria:
 
 Epic: 5. Diagnostics and structure search. Suggested branch slug: `search-report`.
 
-Depends on: Issue 30.
+Depends on: #234.
 
 Scope:
 
@@ -893,7 +894,7 @@ Acceptance criteria:
 
 Epic: 5. Diagnostics and structure search. Suggested branch slug: `agent-search-tools`.
 
-Depends on: Issue 23, Issue 31.
+Depends on: #226, #235.
 
 Scope:
 
@@ -938,7 +939,7 @@ Acceptance criteria:
 
 Epic: 5. Diagnostics and structure search. Suggested branch slug: `bench-external-baselines`.
 
-Depends on: Issue 33. Implements decision D10.
+Depends on: #237. Implements decision D10.
 
 Scope:
 
@@ -984,7 +985,7 @@ Acceptance criteria:
 
 Epic: 6. Queries and exploration. Suggested branch slug: `marginalize-fields`.
 
-Depends on: Issue 35.
+Depends on: #240.
 
 Scope:
 
@@ -1006,7 +1007,7 @@ Acceptance criteria:
 
 Epic: 6. Queries and exploration. Suggested branch slug: `conditional-impute`.
 
-Depends on: Issue 36.
+Depends on: #241.
 
 Scope:
 
@@ -1049,7 +1050,7 @@ Acceptance criteria:
 
 Epic: 6. Queries and exploration. Suggested branch slug: `model-to-graph`.
 
-Depends on: Issue 38.
+Depends on: #243.
 
 Scope:
 
@@ -1070,7 +1071,7 @@ Acceptance criteria:
 
 Epic: 6. Queries and exploration. Suggested branch slug: `explore-cluster-profiles`.
 
-Depends on: Issue 35.
+Depends on: #240.
 
 Scope:
 
@@ -1111,7 +1112,7 @@ Acceptance criteria:
 
 Epic: 6. Queries and exploration. Suggested branch slug: `explore-groups-search-depth`.
 
-Depends on: Issue 37.
+Depends on: #242.
 
 Scope:
 
@@ -1135,7 +1136,7 @@ Acceptance criteria:
 
 Epic: 6. Queries and exploration. Suggested branch slug: `agent-explore-tools`.
 
-Depends on: Issues 37–42.
+Depends on: #242–#247.
 
 Scope:
 
@@ -1181,7 +1182,7 @@ Acceptance criteria:
 
 Epic: 7. Distributed scale-out. Suggested branch slug: `subsample-refit`.
 
-Depends on: Issue 30, Issue 44.
+Depends on: #234, #250.
 
 Scope:
 
@@ -1203,7 +1204,7 @@ Acceptance criteria:
 
 Epic: 7. Distributed scale-out. Suggested branch slug: `scale-out-plan`.
 
-Depends on: Issue 44.
+Depends on: #250.
 
 Scope:
 
@@ -1226,7 +1227,7 @@ Acceptance criteria:
 
 Epic: 7. Distributed scale-out. Suggested branch slug: `distributed-skill`.
 
-Depends on: Issue 46.
+Depends on: #252.
 
 Scope:
 
@@ -1248,7 +1249,7 @@ Acceptance criteria:
 
 Epic: 7. Distributed scale-out. Suggested branch slug: `distributed-e2e`.
 
-Depends on: Issues 44–47.
+Depends on: #250–#253.
 
 Scope:
 
@@ -1312,7 +1313,7 @@ Acceptance criteria:
 
 Epic: 8. 2.0 release. Suggested branch slug: `v2-tech-report`.
 
-Depends on: Issue 34.
+Depends on: #238.
 
 Scope:
 
@@ -1334,7 +1335,7 @@ Acceptance criteria:
 
 Epic: 8. 2.0 release. Suggested branch slug: `release-2-0`.
 
-Depends on: Issues 49–51.
+Depends on: #256–#258.
 
 Scope:
 
@@ -1355,7 +1356,7 @@ Acceptance criteria:
 
 Epic: 9. Future research. Suggested branch slug: `latent-tree-mixture`.
 
-Depends on: Issue 34 (benchmark gaps).
+Depends on: #238 (benchmark gaps).
 
 Scope:
 
