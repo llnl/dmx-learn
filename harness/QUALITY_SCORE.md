@@ -64,7 +64,7 @@ this file.
 | Skills (`.codex/skills/`, 4 skills, 567 lines) | **C** | Orchestrator, local modeling, implementation, and test skills exist and are specific | Codex only. Exclude distributed work (TD-10: #226, #253) |
 | References (`_references/`, 12 pages) | **B** | Distilled notebooks, keys, posterior reweighting, init and pseudo-counts, scaling | No index page. No reference covers `dmx.bstats` |
 | Benchmarks (`_benchmarks/`) | **B** | Canonical prompts, rubric, and the Fisher humap benchmark | Rubric has no schema, search, or export criteria (#228). Review issues #96, #97 open (TD-20) |
-| Harness (this directory) | **B** | `AGENTS.md`, `ARCHITECTURE.md`, plan index, issue map, debt tracker | No mechanical checks yet (H5). Old filenames in 12 open issue bodies (TD-15) |
+| Harness (this directory) | **B** | `AGENTS.md`, `ARCHITECTURE.md`, plan index, issue map, debt tracker | Plan lint and link check run in CI (`harness.yml`). No issue-state check or capability matrix yet. Old filenames in 12 open issue bodies (TD-15) |
 | CI and contributor docs | **C** | Format, types, lint, docstring, docs build, and tests run in CI | Python 3.13 only (TD-13). `CONTRIBUTING.md` disagrees with CI (TD-18). No coverage gate (TD-19) |
 
 ## Evidence behind the grades

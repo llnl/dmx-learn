@@ -105,6 +105,15 @@ they are, with links from `AGENTS.md`, works too.
   `dmx.utils` layering). Grades in `QUALITY_SCORE.md` are hand-assigned until
   H6 and TD-19 supply measurements. GP-01 to GP-11 refine §3.4, adding
   optional-dependency and module-size principles.
+- **H-5.** `lint_plans.py` and `check_links.py` run on every push and pull
+  request. The issue-map check needs the network and breaks when an issue is
+  renamed, so it runs after merges, weekly, and on demand, not on pull
+  requests. `check_issue_refs.py` (issue open/closed state against plan
+  status, §5) is not built yet. The link check found four dead links in
+  `_references/` to an `AGENTIC_DMX_PLAN.md` that was never committed. They
+  now point to the orchestrator skill, which holds the routing rules they
+  cited. The staleness limit (60 days) will fail the weekly run if an active
+  plan isn't touched, which is the intent.
 
 ### Conventions every plan and debt entry follows
 
@@ -331,7 +340,7 @@ opening small PRs:
 | H2 ✓ | Create `harness/`; move the roadmaps into `exec-plans/active` and `completed`; add front matter; add the progress rows for epics 3–9 and Fisher | S | H1 | new. Done |
 | H3 ✓ | `gen_issue_map.py` and rewrite "Issue N" references to #NNN in the plans. Edited the 39 GitHub issue bodies with local references, with your confirmation | M | H2 | TD-11. Done |
 | H4 ✓ | `tech-debt-tracker.md`, `QUALITY_SCORE.md`, `GOLDEN_PRINCIPLES.md` seeded from §3 and from measurements | S | H2 | new. Done |
-| H5 | `harness.yml`: plan lint, link check, issue-map check | M | H3, H4 | new |
+| H5 ✓ | `harness.yml`: plan lint, link check, issue-map check, with tests in `tests/harness/` | M | H3, H4 | new. Done |
 | H6 | Capability matrix generator and CI drift check | M | H2 | new (§4.5) |
 | H7 | Repo hygiene: delete tracked backups and fix the Python matrix and docs | S | — | TD-12, TD-13 |
 | H8 | `import-linter` layer contracts (empty layers allowed for now) | S | H1 | new |

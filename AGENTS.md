@@ -74,7 +74,7 @@ Short form. Each rule's check and fix message is in
 ```bash
 poetry install --with dev --extras "ci optional"     # dev env (torch, umap, mpi4py)
 poetry run pytest tests/stats/gaussian_test.py       # one file
-poetry run pytest tests/bstats tests/stats tests/torch_stats tests/utils  # CI set
+poetry run pytest tests/bstats tests/stats tests/torch_stats tests/utils tests/harness  # CI set
 TEST_TORCH_DEVICE=cpu poetry run pytest -m torch     # torch tests on CPU
 NUMBA_DISABLE_JIT=1 mpiexec -n 4 python -m pytest tests/mpi4py/test_estimation.py
 poetry run black . && poetry run isort .             # format (line length 88)
@@ -82,10 +82,13 @@ poetry run mypy --explicit-package-bases src/dmx     # types (strict defs)
 poetry run pylint src/dmx/<pkg> --fail-under=10      # lint (CI requires 10/10)
 poetry run pydocstyle src/dmx                        # Google-style docstrings
 poetry run sphinx-build -W -b html docs/ docs/_build/html
+python harness/lint_plans.py && python harness/check_links.py   # plans, debt, links
 ```
 
 Run `pytest`, `black --check`, `isort --check`, `mypy`, `pylint`, and
-`pydocstyle` on the files you touched before you call a change done.
+`pydocstyle` on the files you touched before you call a change done. If you
+edit a plan, the tracker, or a doc under `harness/`, also run the two
+`harness/` checks above and bump the file's `updated:` date.
 
 ## Work tracking
 

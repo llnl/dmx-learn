@@ -1,0 +1,61 @@
+name: Harness
+
+# Keeps the agent-facing documents honest: plan front matter and debt rows,
+# links and repo paths. See harness/PLANS.md and
+# harness/exec-plans/active/harness-engineering.md.
+
+on:
+  push:
+    branches: [main, develop, feature/*]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    # Weekly, Monday 06:17 UTC: catches stale plans and issue-map drift.
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  docs:
+    name: Plans, debt tracker, and links
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Lint plans, debt tracker, and quality files
+        run: python harness/lint_plans.py
+
+      - name: Check links and repo paths
+        run: python harness/check_links.py
+
+  issue-map:
+    # Compares harness/generated/issue-map.md with live GitHub issue titles.
+    # It needs the network and changes when issues are renamed, so it runs
+    # after merges and weekly, not on every pull request.
+    name: Issue map is current
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Check the generated issue map
+        run: python harness/gen_issue_map.py --check
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -63,7 +63,7 @@ Epics 1 (#200) and 2 (#205) were planned and delivered inside
    plan's progress table, sets `status: completed`, and runs `git mv` to move
    the plan (and its `-issues` file) into `exec-plans/completed/`.
 5. Bump `updated:` whenever you edit a plan. An active plan more than 60 days
-   old should be reviewed (H5 will check this).
+   old should be reviewed (`harness/lint_plans.py` checks this in CI).
 6. Refer to a plan by its repo-root path, for example
    `harness/exec-plans/active/expert-agent.md`, so references stay greppable
    after moves.

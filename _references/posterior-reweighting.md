@@ -10,7 +10,7 @@ reusable latent basis that supports several downstream tasks:
 - avoid refitting separate models when the downstream task changes
 
 This is the core "fit the model first, use it later" workflow described in
-[../AGENTIC_DMX_PLAN.md](../AGENTIC_DMX_PLAN.md).
+[the `dmx-expert-orchestrator` skill](../.codex/skills/dmx-expert-orchestrator/SKILL.md).
 
 ## Inspect The Fitted Components
 
