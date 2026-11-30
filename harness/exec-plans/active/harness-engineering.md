@@ -99,6 +99,12 @@ they are, with links from `AGENTS.md`, works too.
   (open question 1).
 - **H-3.** Plans are referred to by repo-root path. The rules are in
   `harness/PLANS.md`.
+- **H-4.** The tracker extends §3.2 with TD-15 to TD-21, found while measuring
+  (stray prints in LDA, MPI tests not in CI, `CONTRIBUTING.md` drift from CI,
+  no coverage gate, old filenames in issue bodies, legacy #71 track, the
+  `dmx.utils` layering). Grades in `QUALITY_SCORE.md` are hand-assigned until
+  H6 and TD-19 supply measurements. GP-01 to GP-11 refine §3.4, adding
+  optional-dependency and module-size principles.
 
 ### Conventions every plan and debt entry follows
 
@@ -324,7 +330,7 @@ opening small PRs:
 | H1 ✓ | `AGENTS.md` (map), `CLAUDE.md` → `@AGENTS.md`, `ARCHITECTURE.md` | S | — | new; partially covers #226. Done in 4079ee2 |
 | H2 ✓ | Create `harness/`; move the roadmaps into `exec-plans/active` and `completed`; add front matter; add the progress rows for epics 3–9 and Fisher | S | H1 | new. Done |
 | H3 ✓ | `gen_issue_map.py` and rewrite "Issue N" references to #NNN in the plans. Edited the 39 GitHub issue bodies with local references, with your confirmation | M | H2 | TD-11. Done |
-| H4 | `tech-debt-tracker.md`, `QUALITY_SCORE.md`, `GOLDEN_PRINCIPLES.md` seeded from §3 | S | H2 | new |
+| H4 ✓ | `tech-debt-tracker.md`, `QUALITY_SCORE.md`, `GOLDEN_PRINCIPLES.md` seeded from §3 and from measurements | S | H2 | new. Done |
 | H5 | `harness.yml`: plan lint, link check, issue-map check | M | H3, H4 | new |
 | H6 | Capability matrix generator and CI drift check | M | H2 | new (§4.5) |
 | H7 | Repo hygiene: delete tracked backups and fix the Python matrix and docs | S | — | TD-12, TD-13 |

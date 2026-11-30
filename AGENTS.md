@@ -14,6 +14,7 @@ file is a **map**: read it first, then open only what your task needs.
 | Product roadmap and decisions D1–D11 | [`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) |
 | Detailed issue specs for the roadmap | [`harness/exec-plans/active/expert-agent-issues.md`](harness/exec-plans/active/expert-agent-issues.md) (headings use local numbers; dependencies use `#NNN`; map: [`issue-map.md`](harness/generated/issue-map.md)) |
 | Plan index and plan rules | [`harness/PLANS.md`](harness/PLANS.md) |
+| Tech debt, quality grades, golden principles | [`tech-debt-tracker.md`](harness/exec-plans/tech-debt-tracker.md), [`QUALITY_SCORE.md`](harness/QUALITY_SCORE.md), [`GOLDEN_PRINCIPLES.md`](harness/GOLDEN_PRINCIPLES.md) |
 | How plans, debt, and quality are tracked | [`harness/exec-plans/active/harness-engineering.md`](harness/exec-plans/active/harness-engineering.md) |
 | Fisher humap (completed epic #276) | [`harness/exec-plans/completed/humap-fisher.md`](harness/exec-plans/completed/humap-fisher.md) |
 | Code style, CI gates, PR process | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
@@ -45,6 +46,9 @@ file is a **map**: read it first, then open only what your task needs.
   `notebooks/`. Datasets are in `data/`.
 
 ## Golden rules
+
+Short form. Each rule's check and fix message is in
+[`harness/GOLDEN_PRINCIPLES.md`](harness/GOLDEN_PRINCIPLES.md).
 
 1. **Scope:** a new model must be a closed-form or variational
    sufficient-statistics model that runs through `seq_update`. No neural

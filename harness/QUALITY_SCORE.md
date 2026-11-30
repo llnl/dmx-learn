@@ -1,0 +1,96 @@
+---
+status: active
+kind: quality
+epic: untracked
+updated: 2026-11-30
+---
+
+# Quality score
+
+Grades for each package and layer, with the gaps and the issues that close
+them. Debt rows are in
+[`exec-plans/tech-debt-tracker.md`](exec-plans/tech-debt-tracker.md).
+
+**These are the first grades and are hand-assigned** from the evidence below.
+As the capability matrix (H6) and coverage measurement (TD-19) arrive, inputs
+will be computed instead of judged, and the weekly refresher (H10) will update
+this file.
+
+## Scale
+
+| Grade | Meaning |
+|---|---|
+| A | Gated by CI or checked mechanically, and no known gaps |
+| B | Solid, with gaps that are tracked |
+| C | Material gaps, or behavior that CI doesn't verify |
+| D | Missing or broken |
+| — | Not built yet |
+
+## Axes
+
+- **Tests:** tests exist for the unit and run in CI.
+- **Static:** mypy, pylint (10/10) and pydocstyle are CI-gated on the unit.
+- **Docs:** the user docs cover the unit (Sphinx builds with `-W`).
+- **Legibility:** an agent can learn how to use it from a reference, skill,
+  example, or `ARCHITECTURE.md`.
+- **Capability:** the unit delivers what the roadmap needs of it.
+
+## Layer 0: engine
+
+| Unit | Tests | Static | Docs | Legibility | Capability | Overall | Gaps (debt, issues) |
+|---|---|---|---|---|---|---|---|
+| `dmx.stats` (50 families, 43.5k lines) | B | A | A | B | B | **B** | Fisher scores missing for several families (TD-03, TD-04: #314, #315). `seq_posterior` is inconsistent (TD-08: #240). No JSON spec (TD-09: #243). Stray prints in LDA (TD-16). 13 files over 1,000 lines (TD-14) |
+| `dmx.bstats` (26 families, 12.8k lines) | B | A | C | C | B | **B** | 5 doc pages for 26 families. No page in `_references/` mentions `dmx.bstats`. Fisher gaps (TD-05, TD-06: #316, #317) |
+| `dmx.torch_stats` (20 families, 11.8k lines) | B | A | B | B | B | **B** | Covers a subset of `dmx.stats`, by design. No Fisher scores (none in `torch_stats`). Torch tests run on CPU only in CI |
+| `dmx.torch_utils` | C | A | B | C | B | **C** | No dedicated test directory. Exercised through `torch_stats` tests |
+| `dmx.utils` (20 modules, 7.0k lines) | B | A | B | B | B | **B** | Default `humap` crashes on one-hot posteriors (TD-01: #312). No real-data benchmark (TD-07: #318, #319). Prints in `pvalues.py` (TD-16). Primitives/drivers boundary (TD-21) |
+| `dmx.mpi4py` (9 modules) | C | A | B | B | B | **C** | `tests/mpi4py` isn't run in CI (TD-17). MVN rows not bit-identical (TD-02: #313) |
+| `dmx.arithmetic` | B | A | B | C | A | **B** | Small and stable |
+
+## Layers 1–4: expert agent
+
+| Layer | Overall | Tracking | Next step |
+|---|---|---|---|
+| 1. `dmx.tabular` | — | Epic #211 | #212 `Schema` and `FieldSpec` |
+| 2. `dmx.search` | — | Epic #229 | #237 synthetic benchmark suite (no dependencies) |
+| 3. `dmx.explore` | — | Epic #239 | #240, #243, #246 can start now |
+| 4. `dmx.agent` | — | Epic #218 | #219 scaffold (`[agent]` extra exists) |
+| Distributed agent | — | Epic #249 | #250 `Engine` abstraction |
+
+## Knowledge and process
+
+| Unit | Overall | Evidence | Gaps (debt, issues) |
+|---|---|---|---|
+| Skills (`.codex/skills/`, 4 skills, 567 lines) | **C** | Orchestrator, local modeling, implementation, and test skills exist and are specific | Codex only. Exclude distributed work (TD-10: #226, #253) |
+| References (`_references/`, 12 pages) | **B** | Distilled notebooks, keys, posterior reweighting, init and pseudo-counts, scaling | No index page. No reference covers `dmx.bstats` |
+| Benchmarks (`_benchmarks/`) | **B** | Canonical prompts, rubric, and the Fisher humap benchmark | Rubric has no schema, search, or export criteria (#228). Review issues #96, #97 open (TD-20) |
+| Harness (this directory) | **B** | `AGENTS.md`, `ARCHITECTURE.md`, plan index, issue map, debt tracker | No mechanical checks yet (H5). Old filenames in 12 open issue bodies (TD-15) |
+| CI and contributor docs | **C** | Format, types, lint, docstring, docs build, and tests run in CI | Python 3.13 only (TD-13). `CONTRIBUTING.md` disagrees with CI (TD-18). No coverage gate (TD-19) |
+
+## Evidence behind the grades
+
+Measured 2026-11-30:
+
+- **Static:** `quality.yml` runs `mypy` on `arithmetic`, `utils`, `stats`,
+  `bstats`, `torch_utils`, `torch_stats`, `mpi4py`, `examples` and `tests`;
+  `pylint --fail-under=10` on the same packages (not `arithmetic`); and
+  `pydocstyle src/dmx`. There are 24 `type: ignore` comments in `src/dmx`, 20
+  of them in `utils`.
+- **Tests:** test files per package are `stats` 50, `bstats` 16,
+  `torch_stats` 21, `utils` 13, `mpi4py` 7. `test.yml` runs `bstats`, `stats`,
+  `torch_stats` and `utils`.
+- **Docs:** `docs/` has 51 `stats` pages, 5 each for `bstats` and
+  `torch_stats`, and a `mpi4py` section.
+- **Fisher support:** the docs table lists 26 families: 24 have a
+  `dmx.stats` score and 12 have a `dmx.bstats` score.
+- **Coverage:** not measured. See TD-19.
+- **Library prints:** 5 lines in `stats/lda.py` and `utils/pvalues.py`.
+  No legacy `np.random.*` calls in `src/dmx`.
+
+## How to update
+
+1. Change a grade in the same PR that changes the evidence, and cite the debt
+   row or issue.
+2. A grade moves up only when the gap's issue closes. Never move one up on
+   judgment alone.
+3. Update the date in the front matter.

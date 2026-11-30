@@ -21,6 +21,11 @@ why, and what's left.
 | [`humap-fisher.md`](exec-plans/completed/humap-fisher.md) | Fisher-geometry `humap(representation="fisher")`, closed 2026-11-04. Follow-ups #312–#319 | #276 |
 | [`humap-fisher-issues.md`](exec-plans/completed/humap-fisher-issues.md) | Issue specs for #277–#292 | #276 |
 
+Also in `harness/`: [`exec-plans/tech-debt-tracker.md`](exec-plans/tech-debt-tracker.md)
+(known debt, one row each, owned by an issue), [`QUALITY_SCORE.md`](QUALITY_SCORE.md)
+(grades per package and layer), and
+[`GOLDEN_PRINCIPLES.md`](GOLDEN_PRINCIPLES.md) (rules with checks).
+
 `generated/issue-map.md` maps each spec's local `Issue N` headings to GitHub
 issue numbers. Regenerate it with `python harness/gen_issue_map.py` (needs
 `gh`); `--check` fails if it is stale.
@@ -45,7 +50,7 @@ Epics 1 (#200) and 2 (#205) were planned and delivered inside
    ```yaml
    ---
    status: active | completed
-   kind: roadmap | exec-plan | issue-spec
+   kind: roadmap | exec-plan | issue-spec | tracker | quality | principles
    epic: "#NNN" | untracked      # or epics: [...] for a roadmap
    updated: YYYY-MM-DD
    ---
