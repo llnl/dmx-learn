@@ -99,6 +99,10 @@ class ToolRegistry:
         error_filter: If given, applied to the message of every exception a
             call raises. The exception is re-raised as a :class:`ToolError`
             with the filtered message, so errors cannot leak raw values.
+        argument_resolver: If given, maps the (schema-checked) arguments of a
+            call to the arguments the handler sees. At the ``aliased`` privacy
+            level it turns the tokens the LLM read back into real names. The
+            observer still receives the arguments as the client sent them.
     """
 
     def __init__(
@@ -106,12 +110,14 @@ class ToolRegistry:
         output_filter: OutputFilter = _identity_filter,
         observer: Optional[CallObserver] = None,
         error_filter: Optional[Callable[[str], str]] = None,
+        argument_resolver: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
     ) -> None:
         """Create an empty registry."""
         self._tools: Dict[str, Tool] = {}
         self._output_filter = output_filter
         self._observer = observer
         self._error_filter = error_filter
+        self._argument_resolver = argument_resolver
 
     def register(self, tool: Tool) -> Tool:
         """Add a tool.
@@ -177,8 +183,11 @@ class ToolRegistry:
         try:
             tool = self.get(name)
             _check_arguments(tool, args)
+            handler_args = args
+            if self._argument_resolver is not None:
+                handler_args = self._argument_resolver(args)
             with contextlib.redirect_stdout(sys.stderr):
-                result = tool.handler(args)
+                result = tool.handler(handler_args)
             if tool.returns_data:
                 result = self._output_filter(tool, result)
         except Exception as exc:

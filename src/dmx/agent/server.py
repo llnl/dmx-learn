@@ -127,9 +127,19 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         default=None,
         help="set the session privacy level (default: keep the stored level)",
     )
+    parser.add_argument(
+        "--data-root",
+        action="append",
+        default=None,
+        help="directory load_table may read from; repeatable "
+        "(default: the working directory)",
+    )
     args = parser.parse_args(argv)
     store = SessionStore(args.session_dir, privacy=args.privacy)
     registry = default_registry(
-        observer=store.record_call, privacy=PrivacyFilter(store)
+        observer=store.record_call,
+        privacy=PrivacyFilter(store),
+        store=store,
+        data_roots=args.data_root,
     )
     asyncio.run(serve_stdio(registry))
