@@ -112,6 +112,10 @@ Entry point audit
    * - ``dmx.torch_utils.estimation.optimize``, ``optimize_mp``
      - ``seed=None`` (``optimize_mp`` uses rank 0's value)
      - DEBUG log (rank 0 for ``optimize_mp``)
+   * - ``dmx.agent`` tools ``fit_model``, ``auto_model``
+     - ``seed=None``; ``split_seed`` (default: ``seed``) for the validation split
+     - ``seed`` and ``split_seed`` in the tool result, and ``seed`` in the model
+       registry entry
    * - Samplers: ``dist.sampler(seed)`` in ``dmx.stats``, ``dmx.bstats``, and
        ``dmx.torch_stats``
      - ``seed=None``; array-like seeds accepted by NumPy still work

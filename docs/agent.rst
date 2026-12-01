@@ -10,8 +10,8 @@ open-weight models. There is no bundled chat application.
 
    This is the agent MVP in progress. The server serves ``ping`` and
    ``version``, keeps a session registry, enforces the privacy levels, and
-   offers the data tools (#219 to #222). The fit, exploration, and export
-   tools arrive with #223 to #225.
+   offers the data and fit tools (#219 to #223). The exploration and export
+   tools arrive with #224 and #225.
 
 Install
 -------
@@ -181,6 +181,45 @@ as field names; the server turns them into real names before a tool runs.
         "edits": [{"field": "patient", "sensitive": True}]},
    )
 
+Fit tools
+---------
+
+Three more tools fit and rank models. They wrap existing drivers and decide
+nothing: the LLM chooses the structure, ``k``, and restarts, and the tools run
+them quietly, score the fit, and register the model in the session with its
+seed and scores. Results hold ids, numbers, and warnings, never the model's
+text, because a distribution's text can contain category values.
+
+``fit_model(dataset_id, schema_id, structure="composite", k=None, ...)``
+   Fit a ``composite``, ``mixture`` (needs ``k``), or ``dpm`` (at most ``k``
+   components) model to the dataset under the schema, with ``restarts``
+   random starts (``best_of``). Other arguments: ``max_its``, ``delta``,
+   ``init_p``, ``parent_id``, and ``notes``.
+
+``auto_model(dataset_id, schema_id=None, max_components=20, ...)``
+   Infer component estimators from the data (``get_estimator``) and fit a
+   pruned Dirichlet-process mixture (``get_dpm_mixture``). Without
+   ``schema_id`` a schema is inferred and stored.
+
+``compare_models(model_ids, sort_by="auto")``
+   A leaderboard of held-out log-likelihood per observation, BIC, AIC, ICL,
+   and ``k`` from the stored scores. Nothing is refitted, so the result is
+   deterministic. ``comparable`` is false, with a warning, if the models differ
+   in dataset, schema, training size, or validation split.
+
+Both fit tools hold out ``validation_fraction`` of the rows (default 0.2; 0
+turns it off) with a shuffle that depends only on ``split_seed`` (default:
+``seed``). Fits that share the data, the fraction, and ``split_seed`` are
+scored on the same rows. ``seed`` is drawn and reported when omitted, so any
+fit can be repeated by passing the reported seed back. BIC, AIC, and ICL use the
+training rows; a DPM is scored on its effective components.
+
+A category that appears only in the validation rows has zero probability, so
+the held-out score is not finite. ``fit_model`` then stops with an error that
+names the fields, and for a DPM it registers the model with no held-out score
+and a warning. Fix it by ignoring or re-roling those fields (``update_schema``),
+choosing another ``split_seed``, or setting ``validation_fraction`` to 0.
+
 Writing a tool
 --------------
 
@@ -268,6 +307,9 @@ API
    :members:
 
 .. automodule:: dmx.agent.data_tools
+   :members:
+
+.. automodule:: dmx.agent.fit_tools
    :members:
 
 .. automodule:: dmx.agent.privacy
