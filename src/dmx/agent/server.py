@@ -10,13 +10,16 @@ Stdout is the protocol channel: nothing here or in a tool handler may print.
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import base64
 import json
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Optional, Sequence
 
 from dmx.agent.builtin import default_registry, dmx_version
+from dmx.agent.privacy import PRIVACY_LEVELS
 from dmx.agent.registry import ToolError, ToolRegistry
+from dmx.agent.store import SessionStore
 from dmx.utils.optional import require_mcp
 
 if TYPE_CHECKING:
@@ -103,6 +106,26 @@ async def serve_stdio(registry: Optional[ToolRegistry] = None) -> None:
         )
 
 
-def main() -> None:
-    """Console entry point for ``dmx-mcp``."""
-    asyncio.run(serve_stdio())
+def main(argv: Optional[Sequence[str]] = None) -> None:
+    """Console entry point for ``dmx-mcp``.
+
+    Args:
+        argv: Command-line arguments. Defaults to ``sys.argv[1:]``.
+    """
+    parser = argparse.ArgumentParser(
+        prog="dmx-mcp", description="Serve dmx-learn tools over MCP on stdio."
+    )
+    parser.add_argument(
+        "--session-dir",
+        default=".dmx",
+        help="session directory for datasets, models, and the log (default: .dmx)",
+    )
+    parser.add_argument(
+        "--privacy",
+        choices=PRIVACY_LEVELS,
+        default=None,
+        help="set the session privacy level (default: keep the stored level)",
+    )
+    args = parser.parse_args(argv)
+    store = SessionStore(args.session_dir, privacy=args.privacy)
+    asyncio.run(serve_stdio(default_registry(observer=store.record_call)))
