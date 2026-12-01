@@ -31,7 +31,7 @@ def fixture_ipython(monkeypatch):
     try:
         import IPython.display  # noqa: F401  # pylint: disable=unused-import
     except ImportError:
-        monkeypatch.setattr(Session, "show", lambda self, result=None: [])
+        monkeypatch.setattr(Session, "show", lambda self, result=None: None)
         return False
     return True
 
@@ -102,28 +102,46 @@ def test_every_call_is_logged_and_models_survive_a_reopen(tmp_path):
     assert Session(tmp_path / "s").store.load_model(model) is not None
 
 
-def test_show_returns_the_images_of_the_latest_call(tmp_path):
-    pytest.importorskip("IPython")
+def test_show_displays_each_png_of_the_latest_call(tmp_path, monkeypatch):
     pytest.importorskip("matplotlib")
     session = Session(tmp_path / "s", data_roots=[ROOT])
-    assert session.show() == []
     model = _fit_small(session, structure="mixture", k=2)
     session.cluster_summary(model_id=model)
-    images = session.show()
-    assert len(images) == 1 and images[0].data.startswith(b"\x89PNG")
+    shown = _fake_ipython(monkeypatch)  # after matplotlib has drawn the plot
+    assert session.show() is None
+    assert len(shown) == 1 and shown[0][1].startswith(b"\x89PNG")
+    shown.clear()
+    session.ping()  # a call with no image
+    session.show()
+    assert shown == []
 
 
-def test_show_wraps_each_image_with_ipython(tmp_path, monkeypatch):
-    # a stand-in for IPython.display, installed only around this call
+def _fake_ipython(monkeypatch):
+    """Install a stand-in IPython.display around one call and record displays.
+
+    The stand-in is added after any matplotlib work in the test, because
+    matplotlib looks for IPython in ``sys.modules``.
+    """
+    shown = []
     display = types.ModuleType("IPython.display")
     display.Image = lambda data: ("image", data)
-    package = types.ModuleType("IPython")
-    monkeypatch.setitem(sys.modules, "IPython", package)
+    display.display = shown.append
+    monkeypatch.setitem(sys.modules, "IPython", types.ModuleType("IPython"))
     monkeypatch.setitem(sys.modules, "IPython.display", display)
+    return shown
+
+
+def test_show_displays_every_image_not_a_list(tmp_path, monkeypatch):
+    shown = _fake_ipython(monkeypatch)
     session = Session(tmp_path / "s")
-    result = ToolResult(images=[ImageContent(b"a"), ImageContent(b"b")])
-    assert session.show(result) == [("image", b"a"), ("image", b"b")]
-    assert session.show() == []
+    session.show(ToolResult(images=[ImageContent(b"a"), ImageContent(b"b")]))
+    assert shown == [("image", b"a"), ("image", b"b")]
+
+
+def test_show_without_ipython_explains_what_to_do(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "IPython.display", None)  # import fails
+    with pytest.raises(ImportError, match="pip install ipython"):
+        Session(tmp_path / "s").show()
 
 
 # ---------------------------------------------------------------- notebook

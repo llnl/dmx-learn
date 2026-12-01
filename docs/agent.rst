@@ -141,7 +141,7 @@ raises :class:`~dmx.agent.ToolError`.
    schema = s.propose_schema(dataset_id=ds)["schema_id"]
    model = s.fit_model(dataset_id=ds, schema_id=schema, structure="mixture", k=3)
    s.cluster_summary(model_id=model["model_id"])
-   s.show()          # last expression of a Jupyter cell: draws the plot
+   s.show()          # in a Jupyter cell: draws the plot (needs IPython)
 
 ``s.call("fit_model", ...)`` is the same call by name, ``s.tools()`` lists the
 tools, ``s.last`` holds the latest full result with its images, and

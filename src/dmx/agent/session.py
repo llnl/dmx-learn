@@ -108,30 +108,29 @@ class Session:
         """List the tools next to the ordinary attributes."""
         return sorted(set(super().__dir__()) | set(self.tools()))
 
-    def show(self, result: Optional[ToolResult] = None) -> List[Any]:
-        """Return the images of a result as IPython images.
+    def show(self, result: Optional[ToolResult] = None) -> None:
+        """Draw the images of a result in Jupyter.
 
-        In Jupyter, make this the last expression of a cell to draw them. The
+        Each image is passed to ``IPython.display.display``, so call this
+        anywhere in a cell; it does not need to be the last expression. The
         same PNG is also saved under ``plots/`` in the session directory.
 
         Args:
             result: A tool result. Default: the latest call.
 
-        Returns:
-            One ``IPython.display.Image`` per image; empty if there are none.
-
         Raises:
             ImportError: If IPython is not installed.
         """
         try:
-            image_class = importlib.import_module("IPython.display").Image
+            display_module = importlib.import_module("IPython.display")
         except ImportError as exc:
             raise ImportError(
-                "Session.show needs IPython. Install it with `pip install ipython`."
+                "Session.show needs IPython. Install it with `pip install ipython`, "
+                "or open the PNG whose path the tool result reports."
             ) from exc
         source = result if result is not None else self.last
-        images = source.images if source is not None else []
-        return [image_class(data=image.data) for image in images]
+        for image in source.images if source is not None else []:
+            display_module.display(display_module.Image(data=image.data))
 
     def __repr__(self) -> str:
         """Show where the session lives and its privacy level."""
