@@ -51,10 +51,10 @@ unmeasured (TD-19). The refresher agent ([spec](agents/debt-quality-refresher.md
 
 | Layer | Overall | Tracking | Next step |
 |---|---|---|---|
-| 1. `dmx.tabular` | — | Epic #211 | #212 `Schema` and `FieldSpec` |
+| 1. `dmx.tabular` | **B** | Epic #211 (done) | Tested against a 10-table corpus. No user docs page (TD-47) |
 | 2. `dmx.search` | — | Epic #229 | #237 synthetic benchmark suite (no dependencies) |
 | 3. `dmx.explore` | — | Epic #239 | #240, #243, #246 can start now |
-| 4. `dmx.agent` | — | Epic #218 | #333 local-model run (#219 to #227 done; #228 Claude runs done) |
+| 4. `dmx.agent` | **B** | Epic #218 (done) | Thirteen tools tested, documented, and evaluated on Claude Haiku 5.5. No open-weight run (TD-42: #337), no keys in the tools (TD-36: #330), nested sequences unsupported (TD-43: #334). Limits in `docs/agent.rst` |
 | Distributed agent | — | Epic #249 | #250 `Engine` abstraction |
 
 ## Knowledge and process

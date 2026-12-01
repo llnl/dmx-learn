@@ -10,7 +10,7 @@ LAYERS = {
     "primitives": ("dmx", "dmx.utils", "dmx.utils.vec"),
     "models": ("dmx.stats.*", "dmx.bstats.*"),
     "drivers": ("dmx.utils.fit",),
-    "agent": ("dmx.agent.*",),
+    "explore": ("dmx.explore.*",),
 }
 
 CLEAN = {
