@@ -11,8 +11,8 @@ open-weight models. There is no bundled chat application.
    This is the agent MVP in progress. The server serves ``ping`` and
    ``version``, keeps a session registry, enforces the privacy levels, and
    offers the data, fit, exploration, and export tools (#219 to #225), and
-   ships the skills that drive them (#226). The chat launcher arrives with
-   #227.
+   ships the skills that drive them (#226), the ``dmx chat`` launcher, and
+   the ``Session`` class for Python and Jupyter (#227).
 
 Install
 -------
@@ -86,6 +86,69 @@ servers. Its config file uses the same shape as the Claude Desktop entry above:
 Then run it with a model that supports tool calling, for example
 ``mcphost --config dmx.json -m ollama:qwen2.5``. Check your client's
 documentation for the current flags.
+
+Starting a chat with ``dmx chat``
+---------------------------------
+
+``dmx chat`` is a thin launcher. It talks to no model itself: it writes the MCP
+configuration that attaches ``dmx-mcp`` to a client you already have, then
+starts that client with a first message that points at your table.
+
+.. code-block:: console
+
+   $ dmx chat data/malware/malware_conditional_train.csv --client claude
+   $ dmx chat data/malware/malware_conditional_train.csv --client codex
+   $ dmx chat my_table.csv --client mcphost -- -m ollama:qwen2.5
+
+``claude`` (Claude Code)
+   ``claude "<first message>" --mcp-config <session>/mcp_config.json``
+
+``codex`` (Codex CLI)
+   ``codex -c mcp_servers.dmx.command=... -c mcp_servers.dmx.args=...
+   "<first message>"``
+
+``mcphost`` (Ollama models)
+   ``mcphost --config <session>/mcp_config.json``. It has no first-message
+   option here, so the launcher prints the message for you to paste.
+
+Without ``--client`` the first of ``claude``, ``codex``, and ``mcphost`` found on
+``PATH`` is used. Arguments after ``--`` go to the client. Options: ``--session-dir``
+(default ``.dmx``), ``--privacy``, and ``--data-root`` (repeatable; default is the
+table's folder, and the table must be inside one). ``--print-config`` prints the
+``mcpServers`` JSON and the command and starts nothing. Use it to attach
+``dmx-mcp`` to any other MCP client by hand.
+
+The server runs with the interpreter that runs ``dmx``, so the ``agent`` extra
+must be installed in it. The ``dmx-agent-workflow`` skill loads in Claude Code
+and Codex when you start them inside a dmx-learn checkout; the first message
+works without it.
+
+``Session`` in Python and Jupyter
+---------------------------------
+
+:class:`dmx.agent.Session` calls the same tools without a model or MCP client.
+It opens a session directory, applies the same privacy filter, and writes the
+same experiment log, so a notebook and an agent leave the same record. Each tool
+is a method that takes keyword arguments and returns its data dictionary, or
+raises :class:`~dmx.agent.ToolError`.
+
+.. code-block:: python
+
+   from dmx.agent import Session
+
+   s = Session(".dmx", data_roots=["data"])
+   ds = s.load_table(path="data/malware/malware_conditional_train.csv")["dataset_id"]
+   schema = s.propose_schema(dataset_id=ds)["schema_id"]
+   model = s.fit_model(dataset_id=ds, schema_id=schema, structure="mixture", k=3)
+   s.cluster_summary(model_id=model["model_id"])
+   s.show()          # in a Jupyter cell: draws the plot (needs IPython)
+
+``s.call("fit_model", ...)`` is the same call by name, ``s.tools()`` lists the
+tools, ``s.last`` holds the latest full result with its images, and
+``s.privacy`` reads or sets the level. The notebook
+``notebooks/dmx_agent_session.ipynb`` walks the whole chain: load, profile,
+schema, baseline and primary models, comparison, exploration, and export. A test
+runs it.
 
 Session directory
 -----------------
@@ -231,10 +294,15 @@ PNG was saved under ``plots/`` in the session directory. Plots need matplotlib
 (``pip install "dmx-learn[viz]"``, included in the ``agent`` extra); without it
 the tool says which extra to install.
 
-``embed(model_id, method="humap", representation="posterior", max_points=1000, seed=None)``
+``embed(model_id, method="humap", representation=None, max_points=1000, seed=None)``
    Embed the rows of a ``mixture`` or ``dpm`` model in two dimensions with
-   :func:`dmx.utils.humap.humap` (posterior or Fisher features) or
-   :func:`dmx.utils.htsne.htsne` (``max_its`` sets its updates). Returns
+   :func:`dmx.utils.humap.humap` (UMAP on Fisher or posterior features) or
+   :func:`dmx.utils.htsne.htsne` (``max_its`` sets its updates). Without
+   ``representation``, ``humap`` embeds Fisher-score features. If a component
+   family has no Fisher score, the tool falls back to UMAP on the posterior
+   and says so in ``fallback`` (``representation`` always names what was
+   used). An explicit ``representation="fisher"`` that is not available is an
+   error instead. ``htsne`` uses posterior features only. Returns
    ``points`` (columns ``row``, ``x``, ``y``, ``component``, where
    ``component`` is the row's most probable component) and colors the plot by
    component. A table larger than ``max_points`` is subsampled with ``seed``,
@@ -424,4 +492,10 @@ API
    :members:
 
 .. automodule:: dmx.agent.server
+   :members:
+
+.. automodule:: dmx.agent.session
+   :members:
+
+.. automodule:: dmx.agent.cli
    :members:

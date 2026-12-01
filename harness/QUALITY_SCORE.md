@@ -54,7 +54,7 @@ unmeasured (TD-19). The refresher agent ([spec](agents/debt-quality-refresher.md
 | 1. `dmx.tabular` | — | Epic #211 | #212 `Schema` and `FieldSpec` |
 | 2. `dmx.search` | — | Epic #229 | #237 synthetic benchmark suite (no dependencies) |
 | 3. `dmx.explore` | — | Epic #239 | #240, #243, #246 can start now |
-| 4. `dmx.agent` | — | Epic #218 | #227 `dmx chat` and `Session` (#219 to #226 done) |
+| 4. `dmx.agent` | — | Epic #218 | #228 MVP end-to-end evaluation (#219 to #227 done) |
 | Distributed agent | — | Epic #249 | #250 `Engine` abstraction |
 
 ## Knowledge and process

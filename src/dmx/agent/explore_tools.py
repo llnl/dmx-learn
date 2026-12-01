@@ -45,6 +45,7 @@ DPM_MIN_COUNT = 0.5  # same default as get_dpm_mixture's mix_threshold_count
 DIRECTIONS = ("forward", "reverse", "both")
 METHODS = ("humap", "htsne")
 REPRESENTATIONS = ("posterior", "fisher")
+DEFAULT_REPRESENTATION = {"humap": "fisher", "htsne": "posterior"}
 
 Label = Callable[[str], str]
 
@@ -151,7 +152,12 @@ def register_explore_tools(
         mix, _ = _mixture(model, len(records), entry)
         seed = resolve_seed(args.get("seed"))
         method = str(args.get("method", "humap"))
-        representation = str(args.get("representation", "posterior"))
+        explicit = args.get("representation")
+        # humap defaults to Fisher features; htsne has only posterior features
+        representation = str(
+            explicit if explicit is not None else DEFAULT_REPRESENTATION[method]
+        )
+        fallback: Optional[str] = None
         rows = _sample_rows(
             len(records), int(args.get("max_points", DEFAULT_MAX_POINTS)), seed
         )
@@ -172,20 +178,37 @@ def register_explore_tools(
                 progress_callback=progress,
             )
         else:
-            coords = humap(
-                data,
-                max_components=max(2, mix.num_components),
-                mix_model=mix,
-                seed=seed,
-                umap_kwargs={
-                    "random_state": seed,
-                    "n_jobs": 1,
-                    "n_neighbors": min(15, len(data) - 1),
-                },
-                verbose=False,
-                progress_callback=progress,
-                representation=cast(Representation, representation),
-            )[0]
+
+            def run_humap(kind: str, tracker: "_Progress") -> Any:
+                return humap(
+                    data,
+                    max_components=max(2, mix.num_components),
+                    mix_model=mix,
+                    seed=seed,
+                    umap_kwargs={
+                        "random_state": seed,
+                        "n_jobs": 1,
+                        "n_neighbors": min(15, len(data) - 1),
+                    },
+                    verbose=False,
+                    progress_callback=tracker,
+                    representation=cast(Representation, kind),
+                )[0]
+
+            try:
+                coords = run_humap(representation, progress)
+            except NotImplementedError as exc:
+                if explicit is not None:
+                    raise ToolError(
+                        f"The {representation} representation is not available "
+                        f"for this model ({exc}). Use representation='posterior'."
+                    ) from exc
+                # the default fell short: a component family has no Fisher
+                # score, so embed the posterior with UMAP instead
+                fallback = f"fisher is not available for this model ({exc})"
+                representation = "posterior"
+                progress = _Progress()
+                coords = run_humap(representation, progress)
         coords = np.asarray(coords, dtype=np.float64)
         post = mix.seq_posterior(encode_mixture_data(data, mix))
         comp = np.argmax(post, axis=1)
@@ -196,7 +219,9 @@ def register_explore_tools(
             ax.scatter(coords[sel, 0], coords[sel, 1], s=12, label=f"component {c}")
         ax.set_xlabel(f"{method} 1")
         ax.set_ylabel(f"{method} 2")
-        ax.set_title(f"{entry.id}: {method} embedding ({len(rows)} rows)")
+        ax.set_title(
+            f"{entry.id}: {method} {representation} embedding ({len(rows)} rows)"
+        )
         if len(np.unique(comp)) <= 12:
             ax.legend(markerscale=2, fontsize=8)
         image, path = _image(store, f"embed_{entry.id}_{method}_{seed}.png", fig)
@@ -205,6 +230,7 @@ def register_explore_tools(
                 "model_id": entry.id,
                 "method": method,
                 "representation": representation,
+                "fallback": fallback,
                 "seed": seed,
                 "n_rows": len(records),
                 "n_points": len(rows),
@@ -364,6 +390,9 @@ def register_explore_tools(
                     "representation": {
                         "type": "string",
                         "enum": list(REPRESENTATIONS),
+                        "description": "Default: fisher for humap, falling "
+                        "back to posterior when a component has no Fisher "
+                        "score; htsne uses posterior only.",
                     },
                     "max_points": count_t,
                     "max_its": count_t,

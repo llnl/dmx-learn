@@ -166,6 +166,45 @@ def test_fisher_representation(malware):
         )
 
 
+def test_default_embedding_uses_fisher_features(malware):
+    _, reg, ids = malware
+    args = {"model_id": ids["mixture"], "max_points": 120, "seed": 3}
+    out = reg.call("embed", args).data
+    assert out["representation"] == "fisher" and out["fallback"] is None
+    posterior = reg.call("embed", {**args, "representation": "posterior"}).data
+    assert posterior["representation"] == "posterior"
+    assert out["points"]["x"] != posterior["points"]["x"]
+    htsne = reg.call(
+        "embed", {**args, "method": "htsne", "max_its": 10, "max_points": 60}
+    ).data
+    assert htsne["representation"] == "posterior" and htsne["fallback"] is None
+    dpm = reg.call("embed", {**args, "model_id": ids["dpm"]}).data
+    assert dpm["representation"] == "fisher"
+
+
+def test_default_falls_back_to_umap_on_posterior_when_fisher_is_missing(
+    malware, monkeypatch
+):
+    _, reg, ids = malware
+    real = explore_tools.humap
+
+    def humap_without_fisher(*args, **kwargs):
+        if kwargs["representation"] == "fisher":
+            raise NotImplementedError("NoFisherDistribution has no Fisher score")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(explore_tools, "humap", humap_without_fisher)
+    args = {"model_id": ids["mixture"], "max_points": 120, "seed": 3}
+    out = reg.call("embed", args).data
+    assert out["representation"] == "posterior"
+    assert "NoFisherDistribution" in out["fallback"]
+    assert out["n_points"] == 120
+    same = reg.call("embed", {**args, "representation": "posterior"}).data
+    assert same["points"] == out["points"] and same["fallback"] is None
+    with pytest.raises(ToolError, match="not available"):
+        reg.call("embed", {**args, "representation": "fisher"})
+
+
 def test_non_mixture_models_are_rejected_with_advice(malware):
     store, reg, ids = malware
     for tool in ("embed", "cluster_summary"):

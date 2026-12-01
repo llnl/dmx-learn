@@ -114,8 +114,9 @@ For when to prefer a DPM, read
 - `cluster_summary(model_id)`: component weights, soft and hard counts, and mean
   confidence. Empty or tiny components, and low confidence everywhere, are the
   main warning signs.
-- `embed(model_id)`: a 2-D picture colored by component. Use it to see overlap,
-  not as proof of clusters.
+- `embed(model_id)`: a 2-D picture colored by component, from Fisher features
+  by default (posterior features if a family has no Fisher score; check
+  `fallback`). Use it to see overlap, not as proof of clusters.
 - `search_depth(model_id, query_field, target_field)`: only when the task is
   retrieval between two fields.
 
