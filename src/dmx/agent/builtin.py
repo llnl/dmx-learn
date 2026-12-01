@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import importlib.metadata
-from typing import Any, Mapping
+from typing import Any, Mapping, Optional
 
-from dmx.agent.registry import Tool, ToolRegistry, ToolResult
+from dmx.agent.registry import CallObserver, Tool, ToolRegistry, ToolResult
 
 _NO_ARGS: dict = {"type": "object", "properties": {}, "additionalProperties": False}
 
@@ -56,6 +56,14 @@ def register_builtin_tools(registry: ToolRegistry) -> ToolRegistry:
     return registry
 
 
-def default_registry() -> ToolRegistry:
-    """Build a registry holding every tool shipped so far."""
-    return register_builtin_tools(ToolRegistry())
+def default_registry(observer: Optional[CallObserver] = None) -> ToolRegistry:
+    """Build a registry holding every tool shipped so far.
+
+    Args:
+        observer: Optional per-call observer, for example
+            :meth:`dmx.agent.store.SessionStore.record_call`.
+
+    Returns:
+        The registry.
+    """
+    return register_builtin_tools(ToolRegistry(observer=observer))

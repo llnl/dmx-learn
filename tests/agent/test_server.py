@@ -32,7 +32,7 @@ def test_in_process_list_and_call():
     assert unknown.is_error
 
 
-def test_dmx_mcp_process_starts_and_lists_tools():
+def test_dmx_mcp_process_starts_and_lists_tools(tmp_path):
     """Acceptance: the installed console script starts and lists tools."""
     exe = shutil.which(
         "dmx-mcp", path=str(__import__("pathlib").Path(sys.executable).parent)
@@ -40,7 +40,9 @@ def test_dmx_mcp_process_starts_and_lists_tools():
     assert exe is not None, "dmx-mcp console script is not installed"
 
     async def run():
-        params = StdioServerParameters(command=exe, args=[])
+        params = StdioServerParameters(
+            command=exe, args=["--session-dir", str(tmp_path)]
+        )
         async with Client(params) as client:
             return [t.name for t in (await client.list_tools()).tools]
 

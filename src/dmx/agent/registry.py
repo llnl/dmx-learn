@@ -54,6 +54,9 @@ class ToolResult:
 
 ToolHandler = Callable[[Mapping[str, Any]], ToolResult]
 OutputFilter = Callable[["Tool", ToolResult], ToolResult]
+CallObserver = Callable[
+    [str, Mapping[str, Any], Optional[ToolResult], Optional[str]], None
+]
 
 
 @dataclass(frozen=True)
@@ -88,12 +91,21 @@ class ToolRegistry:
     Args:
         output_filter: Applied to the result of every tool that has
             ``returns_data=True``. The privacy filter plugs in here (#221).
+        observer: Called once per :meth:`call` with ``(name, arguments,
+            result, error)``, after filtering, whether the call succeeded
+            (``error`` is ``None``) or raised (``result`` is ``None``). The
+            session experiment log plugs in here.
     """
 
-    def __init__(self, output_filter: OutputFilter = _identity_filter) -> None:
+    def __init__(
+        self,
+        output_filter: OutputFilter = _identity_filter,
+        observer: Optional[CallObserver] = None,
+    ) -> None:
         """Create an empty registry."""
         self._tools: Dict[str, Tool] = {}
         self._output_filter = output_filter
+        self._observer = observer
 
     def register(self, tool: Tool) -> Tool:
         """Add a tool.
@@ -155,13 +167,20 @@ class ToolRegistry:
         Raises:
             ToolError: If the tool is unknown or the arguments are invalid.
         """
-        tool = self.get(name)
         args = dict(arguments or {})
-        _check_arguments(tool, args)
-        with contextlib.redirect_stdout(sys.stderr):
-            result = tool.handler(args)
-        if tool.returns_data:
-            result = self._output_filter(tool, result)
+        try:
+            tool = self.get(name)
+            _check_arguments(tool, args)
+            with contextlib.redirect_stdout(sys.stderr):
+                result = tool.handler(args)
+            if tool.returns_data:
+                result = self._output_filter(tool, result)
+        except Exception as exc:
+            if self._observer is not None:
+                self._observer(name, args, None, f"{type(exc).__name__}: {exc}")
+            raise
+        if self._observer is not None:
+            self._observer(name, args, result, None)
         return result
 
 

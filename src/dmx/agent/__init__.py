@@ -6,9 +6,17 @@ extra (``pip install dmx-learn[agent]``).
 """
 
 from dmx.agent.builtin import default_registry, register_builtin_tools
+from dmx.agent.privacy import DEFAULT_PRIVACY, PRIVACY_LEVELS
 from dmx.agent.registry import ImageContent, Tool, ToolError, ToolRegistry, ToolResult
+from dmx.agent.store import DatasetEntry, ModelEntry, SessionStore, StoreError
 
 __all__ = [
+    "DEFAULT_PRIVACY",
+    "DatasetEntry",
+    "ModelEntry",
+    "PRIVACY_LEVELS",
+    "SessionStore",
+    "StoreError",
     "ImageContent",
     "Tool",
     "ToolError",

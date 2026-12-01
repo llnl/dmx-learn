@@ -91,9 +91,9 @@ def test_every_tool_is_filtered_or_declares_no_data():
         assert tool.returns_data == (tool.name in calls)
 
 
-def test_import_agent_does_not_import_mcp_or_matplotlib():
+def test_import_agent_stays_light():
     code = (
         "import sys, dmx.agent; "
-        "assert 'mcp' not in sys.modules and 'matplotlib' not in sys.modules"
+        "assert not {'mcp', 'matplotlib', 'dmx.stats'} & set(sys.modules)"
     )
     subprocess.run([sys.executable, "-c", code], check=True)

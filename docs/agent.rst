@@ -8,9 +8,9 @@ open-weight models. There is no bundled chat application.
 
 .. note::
 
-   This is the scaffold (#219). It serves ``ping`` and ``version`` only. The
-   data, fit, exploration, and export tools arrive with the rest of the agent
-   MVP (#220 to #225).
+   This is the agent MVP in progress. The server serves ``ping`` and
+   ``version`` and keeps a session registry (#219, #220). The privacy filter,
+   data, fit, exploration, and export tools arrive with #221 to #225.
 
 Install
 -------
@@ -85,6 +85,48 @@ Then run it with a model that supports tool calling, for example
 ``mcphost --config dmx.json -m ollama:qwen2.5``. Check your client's
 documentation for the current flags.
 
+Session directory
+-----------------
+
+``dmx-mcp`` keeps its state on disk, by default in ``.dmx/`` in the working
+directory. Choose another location with ``--session-dir`` and the privacy level
+with ``--privacy`` (``summaries``, ``aliased``, or ``full``; the default is
+``summaries``, or the level already stored in the session).
+
+.. code-block:: text
+
+   .dmx/
+     session.json              privacy level, session id
+     datasets/ds_001.pkl       stored tables, with ds_001.json metadata
+     schemas/sch_<hash>.json   schemas, named by content hash
+     models/m_0001/            model.pkl and entry.json
+     plots/                    PNG files written by plot tools
+     experiment_log.jsonl      append-only record of every tool call
+
+Restart the server on the same directory and the session is back, with every
+model reloading identically. Each model entry holds the pickle, ``str(model)``,
+scores, seed, schema id, dataset id, privacy level, and the id of the model it
+was derived from. The experiment log has one JSON line per tool call, with the
+arguments and a short summary of the result (scalars and short strings are
+kept, larger values appear as their type and length). Failed calls are logged
+with the error.
+
+.. warning::
+
+   Models and datasets are stored with :mod:`pickle`. Only open session
+   directories you trust.
+
+From Python:
+
+.. code-block:: python
+
+   from dmx.agent import SessionStore
+
+   store = SessionStore(".dmx")
+   entry = store.add_model(model, seed=1, scores={"bic": 123.4})
+   store.lineage(entry.id)      # ancestors first
+   store.load_model(entry.id)   # the same model after a restart
+
 Writing a tool
 --------------
 
@@ -119,6 +161,12 @@ API
 ---
 
 .. automodule:: dmx.agent.registry
+   :members:
+
+.. automodule:: dmx.agent.store
+   :members:
+
+.. automodule:: dmx.agent.privacy
    :members:
 
 .. automodule:: dmx.agent.builtin

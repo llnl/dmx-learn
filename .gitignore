@@ -64,3 +64,6 @@ generate_prompt.sh
 _notes_on_epics.md
 fisher_humap_comparison.html
 run_tests.sh
+
+# dmx-mcp session directory
+.dmx/

@@ -1,0 +1,209 @@
+"""Tests for the on-disk session and model registry (#220)."""
+
+import asyncio
+import json
+import pathlib
+import shutil
+import sys
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from dmx.agent import (
+    DEFAULT_PRIVACY,
+    SessionStore,
+    StoreError,
+    Tool,
+    ToolError,
+    ToolRegistry,
+    ToolResult,
+    default_registry,
+)
+from dmx.tabular import FieldSpec, Role, Schema, load_table
+from dmx.utils.estimation import best_of
+
+
+@pytest.fixture(name="table")
+def fixture_table():
+    rng = np.random.RandomState(0)
+    z = rng.randint(0, 2, 200)
+    df = pd.DataFrame(
+        {
+            "x": rng.normal(z * 4.0, 1.0),
+            "cat": np.where(rng.rand(200) < 0.9, np.where(z == 0, "a", "b"), "c"),
+        }
+    )
+    return load_table(df)
+
+
+def _fit(table, schema, seed=3):
+    records = table.to_records(schema)
+    rng = np.random.RandomState(seed)
+    est = schema.to_estimator("mixture", 2)
+    _, model = best_of(records, None, est, 2, 20, 0.1, 1.0e-6, rng, verbose=False)
+    return model, records
+
+
+def _loglik(model, records):
+    enc = model.dist_to_encoder().seq_encode(records)
+    return float(np.sum(model.seq_log_density(enc)))
+
+
+def test_new_session_layout_and_default_privacy(tmp_path):
+    store = SessionStore(tmp_path / ".dmx")
+    for sub in ("datasets", "schemas", "models", "plots"):
+        assert (store.root / sub).is_dir()
+    assert store.privacy == DEFAULT_PRIVACY == "summaries"
+    with pytest.raises(ValueError, match="Unknown privacy"):
+        store.set_privacy("public")
+
+
+def test_session_survives_restart_and_models_reload_identically(tmp_path, table):
+    store = SessionStore(tmp_path, privacy="aliased")
+    schema = table.infer_schema()
+    schema_id = store.add_schema(schema)
+    ds = store.add_dataset(table, name="toy")
+    model, records = _fit(table, schema)
+    entry = store.add_model(
+        model,
+        seed=3,
+        scores={"bic": np.float64(12.5), "k": np.int64(2)},
+        schema_id=schema_id,
+        dataset_id=ds.id,
+        structure="mixture",
+    )
+    session_id, before = store.session_id, _loglik(model, records)
+
+    again = SessionStore(tmp_path)  # a fresh object, as after a server restart
+    assert again.session_id == session_id and again.privacy == "aliased"
+    loaded = again.load_model(entry.id)
+    assert str(loaded) == str(model) == again.model_entry(entry.id).repr
+    assert _loglik(loaded, records) == before  # bit-for-bit
+    saved = again.model_entry(entry.id)
+    assert saved.seed == 3 and saved.privacy == "aliased"
+    assert saved.scores == {"bic": 12.5, "k": 2}
+    assert saved.schema_id == schema_id and saved.dataset_id == ds.id
+    assert again.load_schema(schema_id) == schema
+    reloaded = again.load_dataset(ds.id)
+    pd.testing.assert_frame_equal(reloaded.df, table.df)
+    assert [d.name for d in again.list_datasets()] == ["toy"]
+
+
+def test_ids_are_sequential_and_schema_ids_are_content_hashes(tmp_path):
+    store = SessionStore(tmp_path)
+    a = Schema([FieldSpec("x", Role.CONTINUOUS)])
+    b = Schema([FieldSpec("y", Role.CONTINUOUS)])
+    assert store.add_schema(a) == store.add_schema(Schema(a.fields))
+    assert store.add_schema(a) != store.add_schema(b)
+    assert len(store.list_schemas()) == 2
+    m1 = store.add_model("model-one")
+    m2 = store.add_model("model-two")
+    assert (m1.id, m2.id) == ("m_0001", "m_0002")
+    assert SessionStore(tmp_path).add_model("three").id == "m_0003"
+
+
+def test_lineage_and_reference_checks(tmp_path):
+    store = SessionStore(tmp_path)
+    root = store.add_model("a")
+    child = store.add_model("b", parent_id=root.id)
+    leaf = store.add_model("c", parent_id=child.id)
+    assert [e.id for e in store.lineage(leaf.id)] == [root.id, child.id, leaf.id]
+    assert [e.id for e in store.list_models()] == [root.id, child.id, leaf.id]
+    with pytest.raises(StoreError, match="Unknown model"):
+        store.add_model("d", parent_id="m_9999")
+    with pytest.raises(StoreError, match="Unknown schema"):
+        store.add_model("d", schema_id="sch_nope")
+    with pytest.raises(StoreError, match="Unknown dataset"):
+        store.add_model("d", dataset_id="ds_001")
+    with pytest.raises(StoreError, match="Unknown model"):
+        store.load_model("m_9999")
+    assert len(store.list_models()) == 3  # failed adds leave nothing behind
+
+
+def test_plot_path_rejects_directories(tmp_path):
+    store = SessionStore(tmp_path)
+    assert store.plot_path("embed.png") == tmp_path / "plots" / "embed.png"
+    for bad in ("../x.png", "a/b.png", "", ".."):
+        with pytest.raises(StoreError):
+            store.plot_path(bad)
+
+
+def test_experiment_log_records_every_call_append_only(tmp_path):
+    store = SessionStore(tmp_path)
+    reg = default_registry(observer=store.record_call)
+
+    def boom(_args):
+        raise RuntimeError("bad fit")
+
+    reg.register(Tool("boom", "d", {"type": "object"}, boom))
+    reg.register(
+        Tool(
+            "stats",
+            "d",
+            {"type": "object"},
+            lambda a: ToolResult(
+                data={"n": np.int64(5), "rows": list(range(1000)), "name": "x" * 500}
+            ),
+        )
+    )
+    reg.call("ping")
+    reg.call("stats", {"k": np.int64(2)})
+    with pytest.raises(RuntimeError):
+        reg.call("boom")
+    with pytest.raises(ToolError):
+        reg.call("nope")
+
+    log = store.read_log()
+    assert [r["tool"] for r in log] == ["ping", "stats", "boom", "nope"]
+    assert [r["ok"] for r in log] == [True, True, False, False]
+    assert log[1]["arguments"] == {"k": 2}
+    fields = log[1]["summary"]["fields"]
+    assert fields["n"] == 5 and fields["rows"] == "<list len 1000>"
+    assert fields["name"] == "<str len 500>"  # long values are not copied
+    assert "RuntimeError: bad fit" in log[2]["error"]
+    assert all(r["privacy"] == "summaries" for r in log)
+
+    first = pathlib.Path(tmp_path, "experiment_log.jsonl").read_text()
+    reg.call("ping")  # a reopened store appends rather than rewrites
+    SessionStore(tmp_path).log_call("later", {})
+    text = pathlib.Path(tmp_path, "experiment_log.jsonl").read_text()
+    assert text.startswith(first) and len(text.splitlines()) == 6
+
+
+def test_read_log_skips_a_truncated_last_line(tmp_path):
+    store = SessionStore(tmp_path)
+    store.log_call("ping", {})
+    with open(tmp_path / "experiment_log.jsonl", "a", encoding="utf-8") as handle:
+        handle.write('{"tool": "cut off')
+    assert [r["tool"] for r in store.read_log()] == ["ping"]
+
+
+def test_newer_format_is_rejected(tmp_path):
+    SessionStore(tmp_path)
+    meta = tmp_path / "session.json"
+    data = json.loads(meta.read_text())
+    data["format"] = 99
+    meta.write_text(json.dumps(data))
+    with pytest.raises(StoreError, match="format 99"):
+        SessionStore(tmp_path)
+
+
+def test_dmx_mcp_process_logs_calls_to_the_session_dir(tmp_path):
+    pytest.importorskip("mcp")
+    from mcp import Client, StdioServerParameters
+
+    exe = shutil.which("dmx-mcp", path=str(pathlib.Path(sys.executable).parent))
+    assert exe is not None
+
+    async def run():
+        params = StdioServerParameters(
+            command=exe, args=["--session-dir", str(tmp_path), "--privacy", "aliased"]
+        )
+        async with Client(params) as client:
+            await client.call_tool("ping", {})
+
+    asyncio.run(run())
+    store = SessionStore(tmp_path)
+    assert store.privacy == "aliased"
+    assert [r["tool"] for r in store.read_log()] == ["ping"]
