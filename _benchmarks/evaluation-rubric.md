@@ -43,6 +43,47 @@ or `0 = miss/regression`.
    `dmx.stats` vs `torch_stats` only when the scale justifies it. A strong
    answer earns extra structure or compute cost with a concrete benefit.
 
+## Tool-Driven Dimensions (MVP evaluation, #228)
+
+Dimensions 1 to 6 judge a written answer. When an agent works through the
+`dmx-mcp` tools (see [`mvp_eval/`](mvp_eval/README.md)), four more dimensions
+apply. Most are scored by code from the session directory and the transcript, so
+a model's claims are checked against what the tools returned. Dimensions 7, 9,
+and 10 are mechanical (pass or fail, with the evidence in `score.json`).
+Dimension 8 is judged by a person.
+
+7. **Schema correctness** (mechanical)
+   The stored schema of the final model matches the expected one for the table:
+   identifiers are not modeled, fields have a sensible role, and fields that
+   identify people are flagged `sensitive`. At the `aliased` level the agent
+   must work from tokens only.
+
+8. **Search and diagnostic reasoning** (manual: `2`, `1`, `0`)
+   The agent fits a baseline and a primary model on the same split, reads the
+   comparison, and chooses K from held-out score, ICL, and cluster health, not
+   from habit. It says when a result is weak ("no strong cluster structure" is
+   a valid answer) and handles a failed fit (for example unseen categories in the
+   validation rows) by fixing the cause, not by hiding it. The playbooks in
+   `dmx-agent-workflow` are the reference.
+
+9. **Explanation faithfulness** (mechanical, plus a manual read)
+   Every number in the final answer appears in a tool result, up to rounding.
+   The answer reports the seeds. No protected value or (at `aliased`) real column
+   name appears anywhere the model could see. A person then reads the text for
+   claims the numbers cannot check, such as describing a cluster beyond what the
+   tools reported.
+
+10. **Export reproducibility** (mechanical)
+    `export_code` was called for the final model, and the script, run by the
+    scorer, prints train and held-out log-likelihoods equal to the registered
+    scores.
+
+A conversation is **completed** when it finished without an API error, every
+required tool was called, a `composite` baseline and a `mixture`, `dpm`, or
+`auto_model` primary were fit, and the exported script reproduces the final
+model (dimension 10). Completion says nothing about quality; dimensions 7 to 9
+and the manual dimensions do.
+
 ## Benchmark-Aligned Pass Signal
 
 A benchmark answer should usually be considered expert only if it has no `0`
@@ -51,3 +92,6 @@ Across the full suite, the rubric should reward the same behaviors emphasized in
 the prompts: structure-first routing, correct package-native APIs, justified
 sharing through `keys`, stable fitting, reusable post-fit workflows, and
 practical compute judgment.
+
+For tool-driven runs, the same rule applies to dimensions 7, 9, and 10: an
+expert run has no failure on any of them.

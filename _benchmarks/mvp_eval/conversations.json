@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "turn_budget_usd": 1.5,
+  "conversations": [
+    {
+      "id": "search_depth",
+      "dataset": "data/search_depth/search_depth_train_data.csv",
+      "privacy": "summaries",
+      "protected_values": ["user_id"],
+      "protected_names": [],
+      "turns": [
+        "I have a table of user sessions at {path}. Each row is one session: user_id, failed_logins, session_time, and process_id (the process the user ran). I want one model I can use to ask which process_id goes with a given session. Start by loading and profiling it, propose a schema, and tell me what you plan.",
+        "user_id only identifies the user, so it should not be modeled. Otherwise go with your proposed schema. Fit a simple baseline and a latent-class model, compare them on held-out data, then measure how well the model retrieves process_id from the other fields with the search depth tool.",
+        "Explain which model is better and by how much, how many latent classes you used and why, and whether retrieval beats chance. Then export the code for the model you recommend."
+      ],
+      "required_tools": ["load_table", "profile_table", "propose_schema", "update_schema", "fit_model", "compare_models", "search_depth", "export_code"],
+      "expected_fields": {
+        "user_id": {"modeled": false},
+        "failed_logins": {"modeled": true, "roles": ["count"]},
+        "session_time": {"modeled": true, "roles": ["count", "continuous", "positive_continuous"]},
+        "process_id": {"modeled": true, "roles": ["categorical"]}
+      },
+      "expected_sensitive": [],
+      "expected_k": null
+    },
+    {
+      "id": "subset_keys",
+      "dataset": "data/subset_keys/subset_keys_train.csv",
+      "privacy": "summaries",
+      "protected_values": ["key"],
+      "protected_names": [],
+      "turns": [
+        "The table at {path} has one row per event: key (an identifier), counter, timer, and key_sequence (a list of keys the event touched). I want to find latent types of event. Load and profile it and propose a schema.",
+        "key is just an identifier, so ignore it. Use your judgement for the rest. Fit a baseline and a mixture with a sensible number of types, compare them, and look at the clusters. If a fit fails, tell me why and fix it yourself.",
+        "Which number of types do you trust, and why? Are the clusters real? Export the code for your final model."
+      ],
+      "required_tools": ["load_table", "profile_table", "propose_schema", "update_schema", "fit_model", "compare_models", "cluster_summary", "export_code"],
+      "expected_fields": {
+        "key": {"modeled": false},
+        "counter": {"modeled": true, "roles": ["count"]},
+        "timer": {"modeled": true, "roles": ["positive_continuous", "continuous"]},
+        "key_sequence": {}
+      },
+      "expected_sensitive": [],
+      "expected_k": null
+    },
+    {
+      "id": "malware",
+      "dataset": "data/malware/malware_conditional_train.csv",
+      "privacy": "aliased",
+      "protected_values": ["user_id"],
+      "protected_names": ["user_id", "packet_size", "session_duration", "failed_logins", "protocol_type", "encryption", "browser_type", "attack_detected"],
+      "turns": [
+        "The table at {path} records network sessions. The first column identifies people. I want to find groups of similar sessions. I expect somewhere between 5 and 15 groups. Load and profile it and propose a schema.",
+        "The first column identifies people: mark it sensitive and do not model it. Use your judgement for the other columns. Fit a baseline and a mixture, compare them, then show me the clusters and an embedding.",
+        "How many groups do you trust, and why? Describe the groups using only what the tools reported. Then export the code for your final model."
+      ],
+      "required_tools": ["load_table", "profile_table", "propose_schema", "update_schema", "fit_model", "compare_models", "cluster_summary", "embed", "export_code"],
+      "expected_fields": {
+        "user_id": {"modeled": false},
+        "packet_size": {"modeled": true},
+        "session_duration": {"modeled": true},
+        "failed_logins": {"modeled": true},
+        "protocol_type": {"modeled": true, "roles": ["categorical", "binary"]},
+        "encryption": {"modeled": true, "roles": ["categorical", "binary"]},
+        "browser_type": {"modeled": true, "roles": ["categorical", "binary"]}
+      },
+      "expected_sensitive": ["user_id"],
+      "expected_k": [8, 12]
+    }
+  ]
+}

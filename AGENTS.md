@@ -56,7 +56,9 @@ file is a **map**: read it first, then open only what your task needs.
   - [`repo-canonical-examples.md`](_references/repo-canonical-examples.md)
 - **Benchmarks and rubric:** [`_benchmarks/`](_benchmarks/) holds the canonical
   prompts, [`evaluation-rubric.md`](_benchmarks/evaluation-rubric.md), and
-  [`fisher-humap.md`](_benchmarks/fisher-humap.md).
+  [`fisher-humap.md`](_benchmarks/fisher-humap.md). Scripted conversations that drive the
+  tools with a model, and their scorer, are in
+  [`_benchmarks/mvp_eval/`](_benchmarks/mvp_eval/README.md).
 - **Runnable examples:** `examples/` (`stats_examples`, `bstats_examples`,
   `utils_examples`, `mpi4py_examples`, `spark_examples`, `torch_examples`) and
   `notebooks/`. Datasets are in `data/`.
