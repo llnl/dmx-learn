@@ -407,6 +407,16 @@ def register_fit_tools(registry: ToolRegistry, store: SessionStore) -> ToolRegis
             parent_id=args.get("parent_id"),
             structure=structure,
             notes=args.get("notes"),
+            fit_config={
+                "tool": "fit_model",
+                "structure": structure,
+                "k": k,
+                "validation_fraction": fraction,
+                "seed": seed,
+                "split_seed": split_seed,
+                "restarts": restarts,
+                **settings,
+            },
         )
         return _result(
             entry, progress, seed, split_seed, _warnings(scores, schema, train, val)
@@ -415,17 +425,26 @@ def register_fit_tools(registry: ToolRegistry, store: SessionStore) -> ToolRegis
     def auto(args: Mapping[str, Any]) -> ToolResult:
         seed, split_seed, schema_id, schema, train, val, fraction = prepare(args)
         progress = _Progress()
+        config: Dict[str, Any] = {
+            "tool": "auto_model",
+            "structure": "auto_dpm",
+            "validation_fraction": fraction,
+            "seed": seed,
+            "split_seed": split_seed,
+            "pseudo_count": float(args.get("pseudo_count", 1.0)),
+            "max_components": int(args.get("max_components", 20)),
+            "max_its": int(args.get("max_its", 100)),
+            "mix_threshold_count": float(args.get("mix_threshold_count", 0.5)),
+        }
         component = get_estimator(
-            train,
-            pseudo_count=float(args.get("pseudo_count", 1.0)),
-            use_bstats=True,
+            train, pseudo_count=config["pseudo_count"], use_bstats=True
         )
         model = get_dpm_mixture(
             train,
             estimator=component,
-            max_comp=int(args.get("max_components", 20)),
-            max_its=int(args.get("max_its", 100)),
-            mix_threshold_count=float(args.get("mix_threshold_count", 0.5)),
+            max_comp=config["max_components"],
+            max_its=config["max_its"],
+            mix_threshold_count=config["mix_threshold_count"],
             verbose=False,
             progress_callback=progress,
             seed=seed,
@@ -436,7 +455,7 @@ def register_fit_tools(registry: ToolRegistry, store: SessionStore) -> ToolRegis
             val,
             val_fraction=fraction,
             split_seed=split_seed,
-            max_its=int(args.get("max_its", 100)),
+            max_its=config["max_its"],
         )
         entry = store.add_model(
             model,
@@ -447,6 +466,7 @@ def register_fit_tools(registry: ToolRegistry, store: SessionStore) -> ToolRegis
             parent_id=args.get("parent_id"),
             structure="auto_dpm",
             notes=args.get("notes"),
+            fit_config=config,
         )
         return _result(
             entry, progress, seed, split_seed, _warnings(scores, schema, train, val)

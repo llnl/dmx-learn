@@ -1,0 +1,258 @@
+"""Tests for ``export_code`` (#225): exported scripts refit the registered model."""
+
+import json
+import subprocess
+import sys
+import warnings
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from dmx.agent import PrivacyFilter, SessionStore, ToolError, default_registry
+from dmx.agent.export_tools import render_script
+from dmx.tabular import load_table
+
+ROOT = Path(__file__).resolve().parents[2]
+MALWARE = ROOT / "data" / "malware" / "malware_conditional_train.csv"
+SEARCH = ROOT / "data" / "search_depth" / "search_depth_test_data.csv"
+FIT = {"restarts": 2, "max_its": 15, "seed": 1}
+
+
+@pytest.fixture(autouse=True)
+def _quiet_numpy():
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        yield
+
+
+def _session(tmp_path, privacy=None):
+    store = SessionStore(tmp_path / ".dmx", privacy=privacy)
+    reg = default_registry(
+        observer=store.record_call,
+        privacy=PrivacyFilter(store),
+        store=store,
+        data_roots=[ROOT, tmp_path],
+    )
+    return store, reg
+
+
+def _prepare(reg, path, ignore):
+    ds = reg.call("load_table", {"path": str(path)}).data["dataset_id"]
+    sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]
+    edits = [{"field": f, "ignore": True} for f in ignore]
+    sch = reg.call("update_schema", {"schema_id": sch, "edits": edits}).data
+    return ds, sch["schema_id"]
+
+
+def _run(path):
+    done = subprocess.run(
+        [sys.executable, "-W", "ignore", str(path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    return json.loads(done.stdout)
+
+
+@pytest.fixture(name="malware")
+def fixture_malware(tmp_path):
+    store, reg = _session(tmp_path)
+    ds, sch = _prepare(reg, MALWARE, ["user_id"])
+    base = {"dataset_id": ds, "schema_id": sch, **FIT}
+    ids = {
+        "composite": reg.call("fit_model", base).data["model_id"],
+        "mixture": reg.call("fit_model", {**base, "structure": "mixture", "k": 3}).data[
+            "model_id"
+        ],
+        "dpm": reg.call("fit_model", {**base, "structure": "dpm", "k": 4}).data[
+            "model_id"
+        ],
+        "auto": reg.call(
+            "auto_model",
+            {
+                "dataset_id": ds,
+                "schema_id": sch,
+                "seed": 1,
+                "max_its": 15,
+                "max_components": 4,
+            },
+        ).data["model_id"],
+    }
+    return store, reg, ids
+
+
+@pytest.mark.parametrize("kind", ["composite", "mixture", "dpm", "auto"])
+def test_script_reproduces_the_registered_log_likelihoods_exactly(malware, kind):
+    store, reg, ids = malware
+    out = reg.call("export_code", {"model_id": ids[kind]}).data
+    report = _run(out["path"])
+    scores = store.model_entry(ids[kind]).scores
+    assert report["model_id"] == ids[kind] and report["seed"] == 1
+    assert report["train_ll"] == scores["train_ll"]  # exact, not approximate
+    assert report["heldout_ll"] == scores["heldout_ll"]
+    assert out["expected"] == {
+        "train_ll": scores["train_ll"],
+        "heldout_ll": scores["heldout_ll"],
+    }
+
+
+def test_no_validation_split_and_a_different_seed(tmp_path):
+    store, reg = _session(tmp_path)
+    ds, sch = _prepare(reg, SEARCH, ["user_id", "process_id"])
+    for extra in ({"validation_fraction": 0}, {"split_seed": 9}):
+        mid = reg.call(
+            "fit_model",
+            {
+                "dataset_id": ds,
+                "schema_id": sch,
+                "structure": "mixture",
+                "k": 2,
+                "restarts": 2,
+                "max_its": 20,
+                "seed": 5,
+                **extra,
+            },
+        ).data["model_id"]
+        path = reg.call("export_code", {"model_id": mid}).data["path"]
+        report = _run(path)
+        scores = store.model_entry(mid).scores
+        assert report["train_ll"] == scores["train_ll"]
+        assert report["heldout_ll"] == scores["heldout_ll"]
+        assert (report["heldout_ll"] is None) == (extra.get("validation_fraction") == 0)
+
+
+def test_script_runs_from_the_session_pickle_when_there_is_no_source_file(tmp_path):
+    store, reg = _session(tmp_path)
+    frame = pd.read_csv(SEARCH).drop(columns=["user_id", "process_id"])
+    entry = store.add_dataset(load_table(frame), name="in-memory")
+    assert entry.source is None
+    sch = reg.call("propose_schema", {"dataset_id": entry.id}).data["schema_id"]
+    mid = reg.call(
+        "fit_model",
+        {
+            "dataset_id": entry.id,
+            "schema_id": sch,
+            "structure": "mixture",
+            "k": 2,
+            "seed": 3,
+            "restarts": 1,
+            "max_its": 15,
+        },
+    ).data["model_id"]
+    out = reg.call("export_code", {"model_id": mid}).data
+    assert "pd.read_pickle" in out["code"]
+    assert _run(out["path"])["train_ll"] == store.model_entry(mid).scores["train_ll"]
+
+
+def test_export_is_deterministic_and_filename_is_confined(malware):
+    store, reg, ids = malware
+    first = reg.call("export_code", {"model_id": ids["mixture"]}).data
+    again = reg.call("export_code", {"model_id": ids["mixture"]}).data
+    assert first["sha256"] == again["sha256"] and first["code"] == again["code"]
+    assert Path(first["path"]).parent == store.exports_dir
+    named = reg.call(
+        "export_code", {"model_id": ids["mixture"], "filename": "my_fit.py"}
+    ).data
+    assert Path(named["path"]).name == "my_fit.py"
+    for bad in ("../x.py", "sub/x.py", "x.txt", ".py/.."):
+        with pytest.raises(ToolError):
+            reg.call("export_code", {"model_id": ids["mixture"], "filename": bad})
+    assert not (store.root.parent / "x.py").exists()
+
+
+def test_exported_code_passes_the_repository_lint_configuration(malware, tmp_path):
+    _, reg, ids = malware
+    checks = {
+        "black": ["-m", "black", "--check", "--config", str(ROOT / "pyproject.toml")],
+        "isort": ["-m", "isort", "--check", "--settings-path", str(ROOT)],
+        "pylint": [
+            "-m",
+            "pylint",
+            "--rcfile",
+            str(ROOT / ".pylintrc"),
+            "--fail-under=10",
+        ],
+        "mypy": ["-m", "mypy", "--config-file", str(ROOT / "pyproject.toml")],
+        "pydocstyle": ["-m", "pydocstyle", "--config", str(ROOT / "pyproject.toml")],
+    }
+    # one script per structure, copied outside the dot-directory the session uses
+    for kind in ("mixture", "dpm", "auto"):
+        code = reg.call("export_code", {"model_id": ids[kind]}).data["code"]
+        script = tmp_path / f"check_{kind}.py"
+        script.write_text(code, encoding="utf-8")
+        for name, args in checks.items():
+            done = subprocess.run(
+                [sys.executable, *args, str(script)],
+                capture_output=True,
+                text=True,
+                cwd=ROOT,
+                check=False,
+            )
+            assert (
+                done.returncode == 0
+            ), f"{name} on {kind}:\n{done.stdout}{done.stderr}"
+
+
+def test_long_data_paths_are_wrapped_under_the_line_limit(malware, tmp_path):
+    store, _, ids = malware
+    entry = store.model_entry(ids["mixture"])
+    deep = "/" + "/".join(["a_rather_long_directory_name"] * 6) + "/data.csv"
+    code = render_script(
+        entry,
+        store.load_schema(entry.schema_id),
+        store.dataset_entry(entry.dataset_id),
+        deep,
+    )
+    assert max(len(line) for line in code.splitlines()) <= 88
+    namespace = {}
+    exec(
+        compile(code.split("def split_rows")[0].split('"""', 2)[2], "x", "exec"),
+        namespace,
+    )  # noqa: S102  pylint: disable=exec-used
+    assert namespace["DATA_PATH"] == deep
+
+
+def test_errors(malware):
+    store, reg, ids = malware
+    with pytest.raises(ToolError, match="Unknown model"):
+        reg.call("export_code", {"model_id": "m_9999"})
+    manual = store.add_model(
+        store.load_model(ids["mixture"]),
+        schema_id=store.model_entry(ids["mixture"]).schema_id,
+        dataset_id=store.model_entry(ids["mixture"]).dataset_id,
+    )
+    with pytest.raises(ToolError, match="no recipe to export"):
+        reg.call("export_code", {"model_id": manual.id})
+    bare = store.add_model(store.load_model(ids["mixture"]))
+    with pytest.raises(ToolError, match="no dataset and schema"):
+        reg.call("export_code", {"model_id": bare.id})
+
+
+def test_aliased_result_shows_tokens_but_the_file_has_real_names(tmp_path):
+    store, reg = _session(tmp_path, privacy="aliased")
+    ds, sch = _prepare(reg, MALWARE, ["user_id"])
+    token = PrivacyFilter(store).aliases.columns
+    sch_id = sch
+    mid = reg.call(
+        "fit_model",
+        {
+            "dataset_id": ds,
+            "schema_id": sch_id,
+            "structure": "mixture",
+            "k": 2,
+            "seed": 1,
+            "restarts": 1,
+            "max_its": 15,
+        },
+    ).data["model_id"]
+    out = reg.call("export_code", {"model_id": mid}).data
+    assert out["privacy"] == "aliased"
+    assert "packet_size" not in out["code"] and token["packet_size"] in out["code"]
+    on_disk = Path(out["path"]).read_text(encoding="utf-8")
+    assert "packet_size" in on_disk and token["packet_size"] not in on_disk
+    # the alias map round-trips: resolving the shared code gives the file back
+    assert PrivacyFilter(store).resolve(out["code"]) == on_disk
+    # and the real-name script on disk still reproduces the model
+    assert _run(out["path"])["train_ll"] == store.model_entry(mid).scores["train_ll"]
