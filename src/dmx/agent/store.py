@@ -8,6 +8,7 @@ A :class:`SessionStore` owns one session directory::
       schemas/sch_<hash>.json Schema JSON, named by content hash
       models/m_0001/          model.pkl + entry.json
       plots/                  PNG files written by plot tools
+      exports/                scripts written by export_code
       experiment_log.jsonl    append-only record of every tool call
 
 Reopening the same directory restores everything, so a session survives a
@@ -89,6 +90,9 @@ class ModelEntry:
         notes: Free-form notes.
         created_at: UTC creation time (ISO 8601).
         dmx_version: dmx-learn version that wrote the entry.
+        fit_config: The settings the fit tools used (structure, ``k``, restarts,
+            seeds, split), enough for ``export_code`` to rebuild the fit.
+            ``None`` for models registered by hand.
     """
 
     id: str
@@ -103,6 +107,7 @@ class ModelEntry:
     notes: Optional[str] = None
     created_at: str = ""
     dmx_version: str = field(default="")
+    fit_config: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         """Return a JSON-ready dict."""
@@ -256,6 +261,28 @@ class SessionStore:
             raise StoreError(f"Plot file name must be a bare name, got {filename!r}.")
         return self.plots_dir / filename
 
+    @property
+    def exports_dir(self) -> Path:
+        """Directory for exported scripts."""
+        return self.root / "exports"
+
+    def export_path(self, filename: str) -> Path:
+        """Return a path for an exported file inside :attr:`exports_dir`.
+
+        Args:
+            filename: A bare file name (no directories).
+
+        Returns:
+            The path. The directory is created if needed.
+
+        Raises:
+            StoreError: If ``filename`` contains a directory component.
+        """
+        if not filename or Path(filename).name != filename or filename in (".", ".."):
+            raise StoreError(f"Export file name must be a bare name, got {filename!r}.")
+        self.exports_dir.mkdir(exist_ok=True)
+        return self.exports_dir / filename
+
     def _next_id(self, directory: Path, prefix: str, width: int, pattern: str) -> str:
         used = [
             int(m.group(1))
@@ -375,6 +402,7 @@ class SessionStore:
         parent_id: Optional[str] = None,
         structure: Optional[str] = None,
         notes: Optional[str] = None,
+        fit_config: Optional[Mapping[str, Any]] = None,
     ) -> ModelEntry:
         """Register a fitted model.
 
@@ -387,6 +415,7 @@ class SessionStore:
             parent_id: Id of the model this one was derived from.
             structure: Free-form structure label.
             notes: Free-form notes.
+            fit_config: JSON-compatible settings that reproduce the fit.
 
         Returns:
             The new entry, stamped with the current privacy level.
@@ -421,6 +450,7 @@ class SessionStore:
             notes=notes,
             created_at=_now(),
             dmx_version=dmx_version(),
+            fit_config=None if fit_config is None else _jsonable(dict(fit_config)),
         )
         # entry.json is written last: a model counts as registered once it exists.
         _write_json(directory / "entry.json", entry.to_dict())

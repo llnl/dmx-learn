@@ -10,8 +10,8 @@ open-weight models. There is no bundled chat application.
 
    This is the agent MVP in progress. The server serves ``ping`` and
    ``version``, keeps a session registry, enforces the privacy levels, and
-   offers the data, fit, and exploration tools (#219 to #224). The export
-   tool arrives with #225.
+   offers the data, fit, exploration, and export tools (#219 to #225). The
+   skills and the chat launcher arrive with #226 and #227.
 
 Install
 -------
@@ -103,6 +103,7 @@ with ``--privacy`` (``summaries``, ``aliased``, or ``full``; the default is
      schemas/sch_<hash>.json   schemas, named by content hash
      models/m_0001/            model.pkl and entry.json
      plots/                    PNG files written by plot tools
+     exports/                  scripts written by export_code
      experiment_log.jsonl      append-only record of every tool call
 
 Restart the server on the same directory and the session is back, with every
@@ -260,6 +261,39 @@ Plots show component numbers, ranks, and weights. Field names in a plot go
 through ``PrivacyFilter.label``, so at the ``aliased`` level they appear as
 tokens.
 
+Exporting a fit
+---------------
+
+``export_code(model_id, filename=None)``
+   Write a standalone Python script that refits a model registered by
+   ``fit_model`` or ``auto_model``. The script uses only public dmx APIs: it
+   loads the data (``dmx.tabular.load_table``), applies the schema embedded in
+   the script (``Schema.from_dict``), builds the estimator
+   (``Schema.to_estimator``), and fits with the recorded seed, restarts,
+   settings, and validation split (``best_of``, the Bayesian ``optimize``, or
+   ``get_dpm_mixture``). Running it prints the training and held-out
+   log-likelihoods as JSON, which equal the scores stored for the model
+   (``expected`` in the tool result) when run on the same machine with the same
+   package versions. The script is saved under ``exports/`` in the session
+   directory (``filename`` must be a bare name ending in ``.py``) and is also
+   returned as ``code``.
+
+   The script loads the model's source file if it still exists, otherwise the
+   session's stored copy of the table. It stops if the row count differs from
+   the session's. It also exposes ``run()``, which returns the fitted model and
+   the train and validation records, so it can be imported and extended.
+
+   The file on disk always has the real column names. At the ``aliased`` level
+   the ``code`` in the tool result shows tokens instead, and
+   ``PrivacyFilter.resolve`` maps it back to the file's text. The script is
+   formatted for black, isort, pylint, mypy, and pydocstyle with this
+   repository's settings.
+
+.. code-block:: console
+
+   $ python .dmx/exports/fit_m_0003.py
+   {"model_id": "m_0003", "seed": 1, "train_ll": -46437.59, "heldout_ll": -11711.63}
+
 Writing a tool
 --------------
 
@@ -353,6 +387,9 @@ API
    :members:
 
 .. automodule:: dmx.agent.explore_tools
+   :members:
+
+.. automodule:: dmx.agent.export_tools
    :members:
 
 .. automodule:: dmx.agent.privacy

@@ -120,6 +120,10 @@ Entry point audit
      - ``seed=None``; for ``embed`` it also sets UMAP's ``random_state``, picks
        the plotted rows, and seeds ``htsne``
      - ``seed`` in the tool result and in the saved plot's file name
+   * - ``dmx.agent`` tool ``export_code``
+     - none; the script it writes sets ``SEED`` and ``SPLIT_SEED`` from the
+       model's recorded ``fit_config``
+     - ``seed`` in the tool result and as a constant in the script
    * - Samplers: ``dist.sampler(seed)`` in ``dmx.stats``, ``dmx.bstats``, and
        ``dmx.torch_stats``
      - ``seed=None``; array-like seeds accepted by NumPy still work
