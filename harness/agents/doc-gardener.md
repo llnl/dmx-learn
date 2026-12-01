@@ -2,7 +2,7 @@
 status: active
 kind: agent-spec
 epic: untracked
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Doc gardener
@@ -20,7 +20,7 @@ harness agent follows.
 2. List what changed since the last gardener pull request (or the last 8 days):
 
    ```bash
-   git log --since="8 days ago" --name-only --format='%h %s' -- src docs examples .github pyproject.toml .codex _references
+   git log --since="8 days ago" --name-only --format='%h %s' -- src docs examples .github pyproject.toml skills _references
    ```
 
 3. For each kind of change, review the document that describes it:
@@ -29,7 +29,7 @@ harness agent follows.
    |---|---|
    | New, moved, or removed module under `src/dmx` | `ARCHITECTURE.md` layer tables and "Where new work goes". `check_imports.py` already fails on an unclaimed module |
    | New or changed CI job, test command, or `pyproject.toml` extra | The Commands block in `AGENTS.md`, `CONTRIBUTING.md`, the extras table in `ARCHITECTURE.md` |
-   | Added or removed file in `_references/`, `.codex/skills/`, or `_benchmarks/` | The lists in `AGENTS.md` |
+   | Added or removed file in `_references/`, `skills/src/`, or `_benchmarks/` | The lists in `AGENTS.md` |
    | Changed reference or skill | `python harness/check_knowledge.py`. For each rule whose quote no longer matches, re-read the source. Fix the quote if the meaning is unchanged. If the meaning changed, update the rule's `statement` and `status`, or say in the pull request body that a human should decide |
    | Changed golden principle | The short list in `AGENTS.md` still matches `harness/GOLDEN_PRINCIPLES.md` |
 
@@ -43,7 +43,7 @@ harness agent follows.
 
 `AGENTS.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `harness/*.md`,
 `harness/knowledge/*.json` (quotes, statements, statuses only),
-`_references/`, `.codex/skills/`, and plan text under `harness/exec-plans/`
+`_references/`, `skills/src/`, and plan text under `harness/exec-plans/`
 (factual fixes and `updated:` only).
 
 ## Must not change

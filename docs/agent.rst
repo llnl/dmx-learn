@@ -10,8 +10,9 @@ open-weight models. There is no bundled chat application.
 
    This is the agent MVP in progress. The server serves ``ping`` and
    ``version``, keeps a session registry, enforces the privacy levels, and
-   offers the data, fit, exploration, and export tools (#219 to #225). The
-   skills and the chat launcher arrive with #226 and #227.
+   offers the data, fit, exploration, and export tools (#219 to #225), and
+   ships the skills that drive them (#226). The chat launcher arrives with
+   #227.
 
 Install
 -------
@@ -293,6 +294,24 @@ Exporting a fit
 
    $ python .dmx/exports/fit_m_0003.py
    {"model_id": "m_0003", "seed": 1, "train_ll": -46437.59, "heldout_ll": -11711.63}
+
+Skills
+------
+
+The repository ships skills that teach an agent to use these tools. The main
+one is ``dmx-agent-workflow``: intake, profile, schema negotiation, a baseline
+plus a primary model, diagnostics, explanation, and export. Its playbooks cover
+choosing K and trusting clusters, field family selection, when to use keys, and
+when to go Bayesian (DPM). It states the privacy rules and the known limits of
+each step, so the agent tells the user when a result cannot be trusted.
+
+The single source is ``skills/src/``. ``python harness/gen_skills.py`` writes
+the copies that Claude Code reads (``.claude/skills/``) and Codex reads
+(``.codex/skills/``), plus ``skills/dist/AGENTS.md``, an agent-agnostic file you
+can copy into your own project. CI fails if a copy differs from the source, and
+a test fails if a skill names a tool, tool argument, or ``dmx`` API that does
+not exist. The repository's root ``AGENTS.md`` is a separate map for people who
+change dmx-learn.
 
 Writing a tool
 --------------

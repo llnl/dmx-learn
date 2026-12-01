@@ -38,6 +38,8 @@ PATH_ROOTS = (
     "_references/",
     "_benchmarks/",
     ".codex/",
+    ".claude/",
+    "skills/",
     ".github/",
     "src/",
     "tests/",
