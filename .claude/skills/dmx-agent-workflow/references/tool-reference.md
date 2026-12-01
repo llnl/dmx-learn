@@ -34,7 +34,7 @@ invent one. The long form is `docs/agent.rst` in the repository.
 
 | Tool | Arguments | Returns and notes |
 |---|---|---|
-| `embed(model_id*, method, representation, max_points, max_its, seed)` | `mixture` or `dpm` models. `method` is `humap` (default) or `htsne` | `points` (`row`, `x`, `y`, `component`), a PNG, and its saved path. Colors by component only. |
+| `embed(model_id*, method, representation, max_points, max_its, seed)` | `mixture` or `dpm` models. `method` is `humap` (default) or `htsne` | `points` (`row`, `x`, `y`, `component`), a PNG, its saved path, `representation` (what was used), and `fallback`. The default is Fisher features; if a family has no Fisher score the tool uses UMAP on the posterior and reports why in `fallback`. Colors by component only. |
 | `cluster_summary(model_id*)` | `mixture` or `dpm` models | Per component: `weight`, `soft_count`, `hard_count`, `mean_confidence`. For a DPM only components with weight at least `0.5 / n` are listed, with `source_component` and `n_truncated`. Also a PNG. |
 | `search_depth(model_id*, query_field*, target_field*, direction, n_queries, n_candidates, seed)` | `direction` is `both` (default) or one direction | Ranking depth of the true target among candidates, `normalized_depth` (0 perfect, 0.5 chance), and `better_direction`. |
 

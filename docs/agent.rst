@@ -294,10 +294,15 @@ PNG was saved under ``plots/`` in the session directory. Plots need matplotlib
 (``pip install "dmx-learn[viz]"``, included in the ``agent`` extra); without it
 the tool says which extra to install.
 
-``embed(model_id, method="humap", representation="posterior", max_points=1000, seed=None)``
+``embed(model_id, method="humap", representation=None, max_points=1000, seed=None)``
    Embed the rows of a ``mixture`` or ``dpm`` model in two dimensions with
-   :func:`dmx.utils.humap.humap` (posterior or Fisher features) or
-   :func:`dmx.utils.htsne.htsne` (``max_its`` sets its updates). Returns
+   :func:`dmx.utils.humap.humap` (UMAP on Fisher or posterior features) or
+   :func:`dmx.utils.htsne.htsne` (``max_its`` sets its updates). Without
+   ``representation``, ``humap`` embeds Fisher-score features. If a component
+   family has no Fisher score, the tool falls back to UMAP on the posterior
+   and says so in ``fallback`` (``representation`` always names what was
+   used). An explicit ``representation="fisher"`` that is not available is an
+   error instead. ``htsne`` uses posterior features only. Returns
    ``points`` (columns ``row``, ``x``, ``y``, ``component``, where
    ``component`` is the row's most probable component) and colors the plot by
    component. A table larger than ``max_points`` is subsampled with ``seed``,
