@@ -169,7 +169,9 @@ def test_notebook_runs_the_full_tool_chain(tmp_path, monkeypatch, ipython):
     assert namespace["board"]["leaderboard"][0]["heldout_ll_per_obs"] is not None
     assert Path(namespace["exported"]["path"]).is_file()
     assert os.path.isfile(namespace["summary"]["plot_path"])
-    assert namespace["embedding"]["n_points"] == 300
+    embedding = namespace["embedding"]
+    assert embedding["representation"] == "fisher" and embedding["fallback"] is None
+    assert embedding["n_points"] == len(embedding["points"]["x"]) == 1000
     log = (tmp_path / "nb_session" / "experiment_log.jsonl").read_text()
     assert len(log.splitlines()) >= 12
     assert namespace["session"].privacy == "summaries"
