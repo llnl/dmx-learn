@@ -19,6 +19,7 @@ file is a **map**: read it first, then open only what your task needs.
 | Recurring agents that keep the harness current | [`agents/README.md`](harness/agents/README.md) |
 | How plans, debt, and quality are tracked | [`harness/exec-plans/active/harness-engineering.md`](harness/exec-plans/active/harness-engineering.md) |
 | Fisher humap (completed epic #276) | [`harness/exec-plans/completed/humap-fisher.md`](harness/exec-plans/completed/humap-fisher.md) |
+| Agent skills (one source, generated copies) and the user-facing `AGENTS.md` | [`skills/src/`](skills/src/), [`skills/dist/AGENTS.md`](skills/dist/AGENTS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md#agent-skills) |
 | Code style, CI gates, PR process | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | Seeds and reproducibility | [`docs/seeds.rst`](docs/seeds.rst) |
 
@@ -29,14 +30,21 @@ file is a **map**: read it first, then open only what your task needs.
   data shape to model structure. Each cites a quote from the references below,
   and CI checks the quote still exists. Start here when choosing a model.
 
-- **Workflow skills:** `.codex/skills/` (Codex today; a single source for
-  Claude and Codex is #226). They're plain markdown, and any agent can read
-  them.
+- **Workflow skills:** the one source is `skills/src/`. Don't edit
+  `.codex/skills/`, `.claude/skills/`, or `skills/dist/AGENTS.md`: run
+  `python harness/gen_skills.py` after editing the source (CI runs it with
+  `--check`). They're plain markdown, and any agent can read them.
   - `dmx-expert-orchestrator`: intake, data shape, routing. Start here for
     any modeling request.
+  - `dmx-agent-workflow`: the `dmx-mcp` tool workflow (profile, schema, fit,
+    diagnose, export) with the playbooks for choosing K, field families, keys,
+    and DPM.
   - `dmx-local-modeling`: building, fitting, and diagnosing models in code.
   - `dmx-python-implementation`: editing `src/dmx`.
   - `dmx-test-and-quality`: tests and CI gates.
+  - `skills/dist/AGENTS.md` is the generated, agent-agnostic file for people
+    who *use* dmx-learn. This file, the one you're reading, stays the
+    contributor map.
 - **Evidence base:** [`_references/`](_references/) has distilled notebooks
   and concepts. Cite these instead of guessing:
   - [`keys-and-parameter-sharing.md`](_references/keys-and-parameter-sharing.md)
@@ -92,6 +100,7 @@ poetry run sphinx-build -W -b html docs/ docs/_build/html
 python harness/lint_plans.py && python harness/check_links.py   # plans, debt, links
 python harness/check_imports.py                      # layer rule (GP-06)
 python harness/check_knowledge.py                    # modeling rules and their evidence
+python harness/gen_skills.py                         # regenerate skill copies (--check in CI)
 python harness/check_issue_refs.py                   # plans and debt vs GitHub issue state
 poetry run python harness/gen_capability_matrix.py   # after adding or changing a family
 ```

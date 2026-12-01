@@ -54,14 +54,14 @@ unmeasured (TD-19). The refresher agent ([spec](agents/debt-quality-refresher.md
 | 1. `dmx.tabular` | — | Epic #211 | #212 `Schema` and `FieldSpec` |
 | 2. `dmx.search` | — | Epic #229 | #237 synthetic benchmark suite (no dependencies) |
 | 3. `dmx.explore` | — | Epic #239 | #240, #243, #246 can start now |
-| 4. `dmx.agent` | — | Epic #218 | #226 skills and #227 `dmx chat` and `Session` (#219 to #225 done) |
+| 4. `dmx.agent` | — | Epic #218 | #227 `dmx chat` and `Session` (#219 to #226 done) |
 | Distributed agent | — | Epic #249 | #250 `Engine` abstraction |
 
 ## Knowledge and process
 
 | Unit | Overall | Evidence | Gaps (debt, issues) |
 |---|---|---|---|
-| Skills (`.codex/skills/`, 4 skills, 567 lines) | **C** | Orchestrator, local modeling, implementation, and test skills exist and are specific | Codex only. Exclude distributed work (TD-10: #226, #253) |
+| Skills (`skills/src/`, 5 skills; generated Claude and Codex copies) | **B** | One source with CI-checked copies. A tool workflow skill with four playbooks, tested to name only tools, arguments, and APIs that exist | No scale-out guidance (TD-10: #253). Three playbooks missing, K rules unvalidated (TD-38). Syntactic reference check only (TD-37) |
 | References (`_references/`, 12 pages) | **B** | Distilled notebooks, keys, posterior reweighting, init and pseudo-counts, scaling | No index page. No reference covers `dmx.bstats` |
 | Benchmarks (`_benchmarks/`) | **B** | Canonical prompts, rubric, and the Fisher humap benchmark | Rubric has no schema, search, or export criteria (#228). Review issues #96, #97 open (TD-20) |
 | Harness (this directory) | **B** | `AGENTS.md`, `ARCHITECTURE.md`, plan index, issue map, debt tracker | Plan lint, link check, import layers, the capability matrix, and the modeling-rule check run in CI. No issue-state check yet. Old filenames in 12 open issue bodies (TD-15) |
