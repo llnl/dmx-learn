@@ -16,7 +16,7 @@ session directories you trust, as with any pickle.
 
 The store never prints. It records the session's privacy level on every model
 entry and log line (decision D8); enforcing the level in tool output is the
-job of the output filter (#221).
+job of :class:`dmx.agent.privacy_filter.PrivacyFilter`.
 """
 
 from __future__ import annotations

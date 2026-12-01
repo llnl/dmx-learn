@@ -5,12 +5,17 @@ package. The ``dmx-mcp`` server in :mod:`dmx.agent.server` needs the ``agent``
 extra (``pip install dmx-learn[agent]``).
 """
 
+from dmx.agent.aliases import AliasMap, Replacer
 from dmx.agent.builtin import default_registry, register_builtin_tools
 from dmx.agent.privacy import DEFAULT_PRIVACY, PRIVACY_LEVELS
+from dmx.agent.privacy_filter import PrivacyFilter
 from dmx.agent.registry import ImageContent, Tool, ToolError, ToolRegistry, ToolResult
 from dmx.agent.store import DatasetEntry, ModelEntry, SessionStore, StoreError
 
 __all__ = [
+    "AliasMap",
+    "PrivacyFilter",
+    "Replacer",
     "DEFAULT_PRIVACY",
     "DatasetEntry",
     "ModelEntry",

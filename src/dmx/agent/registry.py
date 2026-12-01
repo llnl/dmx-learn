@@ -81,7 +81,7 @@ class Tool:
 
 
 def _identity_filter(_tool: Tool, result: ToolResult) -> ToolResult:
-    """Pass a result through unchanged until the privacy filter lands (#221)."""
+    """Pass a result through unchanged (no privacy filter configured)."""
     return result
 
 
@@ -90,22 +90,28 @@ class ToolRegistry:
 
     Args:
         output_filter: Applied to the result of every tool that has
-            ``returns_data=True``. The privacy filter plugs in here (#221).
+            ``returns_data=True``. The privacy filter plugs in here
+            (:class:`dmx.agent.privacy_filter.PrivacyFilter`).
         observer: Called once per :meth:`call` with ``(name, arguments,
             result, error)``, after filtering, whether the call succeeded
             (``error`` is ``None``) or raised (``result`` is ``None``). The
             session experiment log plugs in here.
+        error_filter: If given, applied to the message of every exception a
+            call raises. The exception is re-raised as a :class:`ToolError`
+            with the filtered message, so errors cannot leak raw values.
     """
 
     def __init__(
         self,
         output_filter: OutputFilter = _identity_filter,
         observer: Optional[CallObserver] = None,
+        error_filter: Optional[Callable[[str], str]] = None,
     ) -> None:
         """Create an empty registry."""
         self._tools: Dict[str, Tool] = {}
         self._output_filter = output_filter
         self._observer = observer
+        self._error_filter = error_filter
 
     def register(self, tool: Tool) -> Tool:
         """Add a tool.
@@ -176,6 +182,12 @@ class ToolRegistry:
             if tool.returns_data:
                 result = self._output_filter(tool, result)
         except Exception as exc:
+            if self._error_filter is not None:
+                kind = "" if isinstance(exc, ToolError) else f"{type(exc).__name__}: "
+                safe = ToolError(self._error_filter(f"{kind}{exc}"))
+                if self._observer is not None:
+                    self._observer(name, args, None, f"ToolError: {safe}")
+                raise safe from None
             if self._observer is not None:
                 self._observer(name, args, None, f"{type(exc).__name__}: {exc}")
             raise

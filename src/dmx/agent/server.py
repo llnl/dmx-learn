@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Optional, Sequence
 
 from dmx.agent.builtin import default_registry, dmx_version
 from dmx.agent.privacy import PRIVACY_LEVELS
+from dmx.agent.privacy_filter import PrivacyFilter
 from dmx.agent.registry import ToolError, ToolRegistry
 from dmx.agent.store import SessionStore
 from dmx.utils.optional import require_mcp
@@ -128,4 +129,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     )
     args = parser.parse_args(argv)
     store = SessionStore(args.session_dir, privacy=args.privacy)
-    asyncio.run(serve_stdio(default_registry(observer=store.record_call)))
+    registry = default_registry(
+        observer=store.record_call, privacy=PrivacyFilter(store)
+    )
+    asyncio.run(serve_stdio(registry))

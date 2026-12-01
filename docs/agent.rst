@@ -9,8 +9,9 @@ open-weight models. There is no bundled chat application.
 .. note::
 
    This is the agent MVP in progress. The server serves ``ping`` and
-   ``version`` and keeps a session registry (#219, #220). The privacy filter,
-   data, fit, exploration, and export tools arrive with #221 to #225.
+   ``version``, keeps a session registry, and enforces the privacy levels
+   (#219 to #221). The data, fit, exploration, and export tools arrive with
+   #222 to #225.
 
 Install
 -------
@@ -97,6 +98,7 @@ with ``--privacy`` (``summaries``, ``aliased``, or ``full``; the default is
 
    .dmx/
      session.json              privacy level, session id
+     aliases.json              alias map for the aliased privacy level
      datasets/ds_001.pkl       stored tables, with ds_001.json metadata
      schemas/sch_<hash>.json   schemas, named by content hash
      models/m_0001/            model.pkl and entry.json
@@ -154,8 +156,55 @@ registry does not depend on the ``mcp`` package.
    registry.call("double", {"x": 4}).data   # {'y': 8}
 
 Every tool that returns dataset-derived values passes through the registry's
-output filter, which becomes the privacy filter in #221. A tool that returns no
-such values must say so with ``returns_data=False``.
+output filter, which is the privacy filter described below. A tool that returns
+no such values must say so with ``returns_data=False``.
+
+Privacy levels
+--------------
+
+The LLM never sees raw rows by default. The session's privacy level decides
+what every tool result contains, and the filter, not a prompt, enforces it.
+Change the level with ``--privacy`` or ``SessionStore.set_privacy``; it takes
+effect on the next call.
+
+``summaries`` (default)
+   Column names and aggregates are shared. String values of a field are
+   replaced with ``[redacted]`` if any stored schema marks the field
+   ``sensitive`` or gives it the ``id`` role, or if the field has more than 20
+   distinct values. Values of small categorical fields pass. Dict keys named
+   ``rows``, ``sample_rows``, ``sample``, ``samples``, ``records``,
+   ``raw_rows``, or ``head`` are removed, so tools must not use those keys for
+   aggregates.
+
+``aliased``
+   As ``summaries``, and column names and the remaining category values become
+   stable tokens such as ``col_3`` and ``cat_17``. The map is kept in
+   ``aliases.json`` in the session directory, so tokens survive a restart and
+   are never reused. Local code resolves them with
+   ``PrivacyFilter.resolve`` (for exported reports and code); the LLM only ever
+   sees tokens.
+
+``full``
+   Explicit opt-in. Results pass unchanged and sample rows are allowed.
+
+Every filtered result carries a ``"privacy"`` entry with the level. Error
+messages go through the same filter. Tools that draw images cannot be filtered
+after the fact, so plot tools must label axes and legends with
+``PrivacyFilter.label``.
+
+.. code-block:: python
+
+   from dmx.agent import PrivacyFilter, SessionStore, default_registry
+
+   store = SessionStore(".dmx", privacy="aliased")
+   registry = default_registry(
+       observer=store.record_call, privacy=PrivacyFilter(store)
+   )
+
+Limits: numbers are never redacted by value, because an aggregate such as a
+mean or a minimum cannot be told from a raw value, so aggregates of a
+sensitive numeric field are shared. Only string values are matched. See the
+tech-debt tracker for the open items.
 
 API
 ---
@@ -167,6 +216,12 @@ API
    :members:
 
 .. automodule:: dmx.agent.privacy
+   :members:
+
+.. automodule:: dmx.agent.privacy_filter
+   :members:
+
+.. automodule:: dmx.agent.aliases
    :members:
 
 .. automodule:: dmx.agent.builtin
