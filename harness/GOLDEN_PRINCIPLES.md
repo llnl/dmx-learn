@@ -27,7 +27,7 @@ only as strong as their checks, so a planned check is debt: the harness plan
 | GP-06 | Imports point down the layers | Enforced |
 | GP-07 | Optional dependencies stay optional | Partial |
 | GP-08 | Deterministic tools, the LLM steers | Partial |
-| GP-09 | Privacy is enforced in the tool layer | Partial (filter lands with #221) |
+| GP-09 | Privacy is enforced in the tool layer | Enforced for `returns_data` tools (#221); images and low-cardinality sensitive fields before a schema exists are open (TD-30) |
 | GP-10 | Knowledge lives in the repo, owned by an issue | Enforced; issue state checked weekly |
 | GP-11 | New modules stay small | Planned |
 
@@ -170,8 +170,10 @@ filter (`summaries`, `aliased`, `full`). Prompts are never the control
 **Check.** Partial. `ToolRegistry` runs one output filter on every tool unless
 the tool declares `returns_data=False`, and
 `tests/agent/test_registry.py::test_every_tool_is_filtered_or_declares_no_data`
-walks the registry (#219). The filter is still the identity until #221
-implements the privacy levels.
+walks the registry (#219). `dmx.agent.PrivacyFilter` (#221) implements the
+levels, and `tests/agent/test_privacy.py` asserts that no value of a sensitive,
+ID, or high-cardinality field appears in a result, error, or log line at
+`summaries` and `aliased`. `dmx-mcp` always installs it. Limits: TD-29, TD-30.
 
 **Fix message.** "Register this tool with a privacy filter, or declare it
 returns no data."

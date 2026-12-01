@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import importlib.metadata
-from typing import Any, Mapping, Optional
+from typing import TYPE_CHECKING, Any, Mapping, Optional
 
 from dmx.agent.registry import CallObserver, Tool, ToolRegistry, ToolResult
+
+if TYPE_CHECKING:
+    from dmx.agent.privacy_filter import PrivacyFilter
 
 _NO_ARGS: dict = {"type": "object", "properties": {}, "additionalProperties": False}
 
@@ -56,14 +59,25 @@ def register_builtin_tools(registry: ToolRegistry) -> ToolRegistry:
     return registry
 
 
-def default_registry(observer: Optional[CallObserver] = None) -> ToolRegistry:
+def default_registry(
+    observer: Optional[CallObserver] = None,
+    privacy: Optional["PrivacyFilter"] = None,
+) -> ToolRegistry:
     """Build a registry holding every tool shipped so far.
 
     Args:
         observer: Optional per-call observer, for example
             :meth:`dmx.agent.store.SessionStore.record_call`.
+        privacy: Optional privacy filter. It becomes the registry's output
+            filter and error filter. ``dmx-mcp`` always passes one.
 
     Returns:
         The registry.
     """
-    return register_builtin_tools(ToolRegistry(observer=observer))
+    if privacy is None:
+        return register_builtin_tools(ToolRegistry(observer=observer))
+    return register_builtin_tools(
+        ToolRegistry(
+            output_filter=privacy, observer=observer, error_filter=privacy.text
+        )
+    )

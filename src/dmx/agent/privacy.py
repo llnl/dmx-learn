@@ -1,7 +1,8 @@
 """Privacy levels for agent sessions (decision D8).
 
-This module only names the levels and validates them. The output filter that
-enforces them in every tool result is added in #221.
+This module names the levels and validates them. The output filter that
+enforces them in every tool result is :class:`dmx.agent.privacy_filter.PrivacyFilter`;
+the alias map for ``aliased`` is :class:`dmx.agent.aliases.AliasMap`.
 """
 
 from __future__ import annotations

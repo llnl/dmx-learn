@@ -2,7 +2,7 @@
 status: active
 kind: tracker
 epic: untracked
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Technical debt tracker
@@ -60,6 +60,8 @@ holds down. Evidence is dated 2026-11-30 unless noted.
 | TD-23 | Docs, tests | The Fisher support table in `docs/utils/fisher_embedding.rst` and its registry (`tests/stats/fisher_score_test.py`) have no `dmx.stats` case for `NullDistribution`, though `has_fisher_score` is True | The table understates stats support | untracked | S | stats |
 | TD-25 | Agents | The three harness agents run as local Claude Code scheduled tasks (created 2026-11-30; only the doc gardener is enabled) but can do nothing until the harness branch is merged to `origin/main`, and they only run while the desktop app is open. The first run needs tool approvals | Plans, debt rows, and quality grades stay stale until the merge and the first approved run. The weekly `harness.yml` run flags drift in the meantime | untracked | S | harness |
 | TD-24 | Layering | `dmx.torch_stats.hmm` imports `dmx.stats.markovchain`, the only import between model backends. It is allowlisted in `harness/check_imports.py` | The torch backend isn't independent of the NumPy backend, which `ARCHITECTURE.md` says it is | untracked | S | torch_stats |
+| TD-29 | `agent/privacy_filter` | Numbers are never redacted by value (D12), so min, max, and quantiles of a `sensitive` numeric field are shared as aggregates. Non-string category values (integer labels) get no `cat_N` alias. Only exact keys and whole words are matched, so a name inside a compound identifier such as `dept_counts` is not aliased, and above 2,000 protected values a multi-word value embedded in a longer string is missed | A sensitive numeric field leaks its extremes. Tool authors must build keys and messages from `PrivacyFilter.label`. Tools that return extremes of a sensitive field need an opt-out | untracked | M | agent |
+| TD-30 | `agent/privacy_filter` | The filter protects values only after a schema that marks the field `sensitive` or `id` is stored; before that, only string fields above 20 distinct values are protected. Images are not filtered at all: plot tools must label with `PrivacyFilter.label`. The filter loads every stored dataset when the dataset or schema set changes | A sensitive low-cardinality field is visible until the agent proposes a schema. A plot can leak real names or categories at `aliased`. Large sessions pay a rescan cost | #222, #224 | M | agent |
 
 ## Resolved
 
