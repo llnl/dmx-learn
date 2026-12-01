@@ -46,6 +46,7 @@ Contents
 
    scope.rst
    installation.rst
+   agent.rst
    seeds.rst
    docstring_style.rst
    stats/index.rst

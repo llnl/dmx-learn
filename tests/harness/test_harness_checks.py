@@ -142,7 +142,8 @@ def test_issue_spec_local_references(tmp_path: Path) -> None:
 
 
 def test_real_repo_plan_lint_is_clean() -> None:
-    assert not lint_plans.lint(REPO, TODAY)
+    # Use the real date: plans are edited with real `updated:` dates.
+    assert not lint_plans.lint(REPO, max(TODAY, datetime.date.today()))
 
 
 def test_link_errors(tmp_path: Path) -> None:
