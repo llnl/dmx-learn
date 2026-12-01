@@ -10,8 +10,8 @@ open-weight models. There is no bundled chat application.
 
    This is the agent MVP in progress. The server serves ``ping`` and
    ``version``, keeps a session registry, enforces the privacy levels, and
-   offers the data and fit tools (#219 to #223). The exploration and export
-   tools arrive with #224 and #225.
+   offers the data, fit, and exploration tools (#219 to #224). The export
+   tool arrives with #225.
 
 Install
 -------
@@ -220,6 +220,46 @@ names the fields, and for a DPM it registers the model with no held-out score
 and a warning. Fix it by ignoring or re-roling those fields (``update_schema``),
 choosing another ``split_seed``, or setting ``validation_fraction`` to 0.
 
+Exploration tools
+-----------------
+
+Three tools look inside a registered model. They reuse the model and never
+refit it. Each returns tidy columnar data, a PNG image, and the path where the
+PNG was saved under ``plots/`` in the session directory. Plots need matplotlib
+(``pip install "dmx-learn[viz]"``, included in the ``agent`` extra); without it
+the tool says which extra to install.
+
+``embed(model_id, method="humap", representation="posterior", max_points=1000, seed=None)``
+   Embed the rows of a ``mixture`` or ``dpm`` model in two dimensions with
+   :func:`dmx.utils.humap.humap` (posterior or Fisher features) or
+   :func:`dmx.utils.htsne.htsne` (``max_its`` sets its updates). Returns
+   ``points`` (columns ``row``, ``x``, ``y``, ``component``, where
+   ``component`` is the row's most probable component) and colors the plot by
+   component. A table larger than ``max_points`` is subsampled with ``seed``,
+   which also sets UMAP's ``random_state``, so the same seed gives the same
+   embedding.
+
+``cluster_summary(model_id)``
+   Per component: weight, soft count (sum of posteriors), hard count (rows
+   whose most probable component it is), and mean confidence. For a ``dpm``
+   model only components with weight at least ``0.5 / n`` are kept, as in
+   ``get_dpm_mixture``; ``source_component`` is the index in the registered
+   model and ``n_truncated`` its original number of components.
+
+``search_depth(model_id, query_field, target_field, direction="both", n_queries=100, n_candidates=100, seed=None)``
+   Paired retrieval, scored with :func:`dmx.utils.metrics.ranking_depth`. For
+   each sampled query row the true value of ``target_field`` is ranked among
+   the candidates' target values by the model's joint density, which is
+   proportional to the probability of the target given the query field. Depth
+   0 is a perfect first hit; ``normalized_depth`` is 0 for perfect and 0.5 for
+   chance. With ``direction="both"`` each conditioning direction is measured
+   and ``better_direction`` names the sharper one, because the two can differ
+   a lot when one side is a long sequence.
+
+Plots show component numbers, ranks, and weights. Field names in a plot go
+through ``PrivacyFilter.label``, so at the ``aliased`` level they appear as
+tokens.
+
 Writing a tool
 --------------
 
@@ -310,6 +350,9 @@ API
    :members:
 
 .. automodule:: dmx.agent.fit_tools
+   :members:
+
+.. automodule:: dmx.agent.explore_tools
    :members:
 
 .. automodule:: dmx.agent.privacy
