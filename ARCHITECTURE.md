@@ -9,7 +9,7 @@ non-goals are in [`docs/scope.rst`](docs/scope.rst).
 ## Layers
 
 ```
- Layer 4  dmx.agent     MCP server, session, registry, tools      (planned: #218)
+ Layer 4  dmx.agent     MCP server, session, registry, tools      (scaffold: #219; rest #218)
  Layer 3  dmx.explore   profiles, queries, anomalies, embeddings  (planned: #239)
  Layer 2  dmx.search    scoring + structure search, SearchReport  (planned: #229)
  Layer 1  dmx.tabular   load_table, Schema/FieldSpec, to_records  (planned: #211)
@@ -110,7 +110,7 @@ extra, imported through the guards in `dmx.utils.optional` and
 | `optional` | mpi4py, umap-learn | `mpi4py`, `humap` |
 | `spark` / `distributed` | pyspark (+ mpi4py) | `utils/spark.py`, `stats/rdd_sampler.py` |
 | `viz` | matplotlib | plotting helpers |
-| `agent` | mcp, matplotlib | `dmx.agent` (planned) |
+| `agent` | mcp, matplotlib | `dmx.agent` |
 
 Importing `dmx.stats` must never pull in an extra.
 

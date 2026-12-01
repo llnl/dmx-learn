@@ -1,0 +1,19 @@
+"""The dmx expert agent: a deterministic tool layer served over MCP.
+
+The tool registry in :mod:`dmx.agent.registry` has no dependency on the ``mcp``
+package. The ``dmx-mcp`` server in :mod:`dmx.agent.server` needs the ``agent``
+extra (``pip install dmx-learn[agent]``).
+"""
+
+from dmx.agent.builtin import default_registry, register_builtin_tools
+from dmx.agent.registry import ImageContent, Tool, ToolError, ToolRegistry, ToolResult
+
+__all__ = [
+    "ImageContent",
+    "Tool",
+    "ToolError",
+    "ToolRegistry",
+    "ToolResult",
+    "default_registry",
+    "register_builtin_tools",
+]
