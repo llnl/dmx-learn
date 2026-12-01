@@ -27,7 +27,7 @@ only as strong as their checks, so a planned check is debt: the harness plan
 | GP-06 | Imports point down the layers | Enforced |
 | GP-07 | Optional dependencies stay optional | Partial |
 | GP-08 | Deterministic tools, the LLM steers | Partial |
-| GP-09 | Privacy is enforced in the tool layer | Enforced for `returns_data` tools (#221); images and unflagged low-cardinality sensitive fields are open (TD-30) |
+| GP-09 | Privacy is enforced in the tool layer | Enforced for `returns_data` tools (#221); unflagged low-cardinality sensitive fields and future plot tools are open (TD-30) |
 | GP-10 | Knowledge lives in the repo, owned by an issue | Enforced; issue state checked weekly |
 | GP-11 | New modules stay small | Planned |
 

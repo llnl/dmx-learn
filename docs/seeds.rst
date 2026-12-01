@@ -116,6 +116,10 @@ Entry point audit
      - ``seed=None``; ``split_seed`` (default: ``seed``) for the validation split
      - ``seed`` and ``split_seed`` in the tool result, and ``seed`` in the model
        registry entry
+   * - ``dmx.agent`` tools ``embed``, ``search_depth``
+     - ``seed=None``; for ``embed`` it also sets UMAP's ``random_state``, picks
+       the plotted rows, and seeds ``htsne``
+     - ``seed`` in the tool result and in the saved plot's file name
    * - Samplers: ``dist.sampler(seed)`` in ``dmx.stats``, ``dmx.bstats``, and
        ``dmx.torch_stats``
      - ``seed=None``; array-like seeds accepted by NumPy still work

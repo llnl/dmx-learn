@@ -64,7 +64,14 @@ def guard(
     def run(args: Mapping[str, Any]) -> ToolResult:
         try:
             return fn(args)
-        except (TableError, SchemaError, StoreError, ValueError, OSError) as exc:
+        except (
+            TableError,
+            SchemaError,
+            StoreError,
+            ValueError,
+            OSError,
+            ImportError,
+        ) as exc:
             raise ToolError(str(exc)) from exc
 
     return run

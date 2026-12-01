@@ -69,8 +69,9 @@ def default_registry(
             passes one.
         store: Optional session. With a store the data tools (``load_table``,
             ``profile_table``, ``propose_schema``, ``update_schema``) and the
-            fit tools (``fit_model``, ``auto_model``, ``compare_models``) are
-            registered too.
+            fit tools (``fit_model``, ``auto_model``, ``compare_models``) and the
+            exploration tools (``embed``, ``cluster_summary``,
+            ``search_depth``) are registered too.
         data_roots: Directories ``load_table`` may read from (default: the
             working directory). Used only with ``store``.
 
@@ -96,4 +97,10 @@ def default_registry(
         from dmx.agent.fit_tools import register_fit_tools  # slow import
 
         register_fit_tools(registry, store)
+        # pylint: disable-next=import-outside-toplevel
+        from dmx.agent.explore_tools import register_explore_tools  # slow import
+
+        register_explore_tools(
+            registry, store, None if privacy is None else privacy.label
+        )
     return registry
