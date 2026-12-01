@@ -319,8 +319,11 @@ the tool says which extra to install.
 ``search_depth(model_id, query_field, target_field, direction="both", n_queries=100, n_candidates=100, seed=None)``
    Paired retrieval, scored with :func:`dmx.utils.metrics.ranking_depth`. For
    each sampled query row the true value of ``target_field`` is ranked among
-   the candidates' target values by the model's joint density, which is
-   proportional to the probability of the target given the query field. Depth
+   the candidates' target values by the model's joint density of the row with
+   the target replaced, which is proportional to the probability of the target
+   given **all the other fields** of the row. ``query_field`` names the
+   direction; it does not restrict what is conditioned on, so two different
+   query fields give the same forward ranks (issue #336). Depth
    0 is a perfect first hit; ``normalized_depth`` is 0 for perfect and 0.5 for
    chance. With ``direction="both"`` each conditioning direction is measured
    and ``better_direction`` names the sharper one, because the two can differ

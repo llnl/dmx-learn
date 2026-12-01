@@ -1,0 +1,245 @@
+{
+ "model": "haiku",
+ "scores": [
+  {
+   "conversation": "search_depth",
+   "completed": true,
+   "finished_without_error": true,
+   "final_model": "m_0002",
+   "models": [
+    "claude-haiku-5.5"
+   ],
+   "tools": {
+    "called": [
+     "Skill",
+     "compare_models",
+     "export_code",
+     "fit_model",
+     "load_table",
+     "profile_table",
+     "propose_schema",
+     "search_depth",
+     "update_schema"
+    ],
+    "missing": [],
+    "n_calls": 17,
+    "n_errors": 0,
+    "error_rate": 0.0,
+    "errors": [],
+    "skill_calls": 1
+   },
+   "fits": {
+    "n_models": 3,
+    "structures": [
+     "composite",
+     "mixture",
+     "mixture"
+    ],
+    "has_baseline": true,
+    "has_primary": true
+   },
+   "schema": {
+    "ok": true,
+    "problems": [],
+    "model_id": "m_0002",
+    "sensitive": [
+     "user_id"
+    ],
+    "k": 5,
+    "k_in_expected_range": null
+   },
+   "comparable": true,
+   "export": {
+    "ran": true,
+    "reproduces": true,
+    "relative_difference": {
+     "train_ll": 0.0,
+     "heldout_ll": 0.0
+    }
+   },
+   "privacy": {
+    "ok": true,
+    "leaked_values": [],
+    "n_leaked_values": 0,
+    "leaked_names": []
+   },
+   "faithfulness": {
+    "n_numbers": 34,
+    "unsupported": [
+     1.02,
+     0.44,
+     225.0
+    ],
+    "fraction_supported": 0.9117647058823529,
+    "reports_seed": true
+   },
+   "cost_usd": 0.027609225,
+   "manual": {
+    "structure_choice": 2,
+    "diagnostics_judgment": 2,
+    "explanation_faithfulness_review": 1,
+    "notes": "Baseline plus k=5 and k=3 mixtures on one split; weighed held-out score, BIC, AIC, restart spread, and retrieval, and said k was not tuned. Flagged user_id sensitive unprompted. Retrieval is described as 'process given session time', but search_depth conditions on every other field of the row, not only the query field (issue #336, TD-45), so that wording overstates the tool. Unsupported numbers (1.02, 0.44, 225) are differences the model computed from tool values. Reviewer: Claude; a person should confirm."
+   }
+  },
+  {
+   "conversation": "subset_keys",
+   "completed": true,
+   "finished_without_error": true,
+   "final_model": "m_0004",
+   "models": [
+    "claude-haiku-5.5"
+   ],
+   "tools": {
+    "called": [
+     "auto_model",
+     "cluster_summary",
+     "compare_models",
+     "export_code",
+     "fit_model",
+     "load_table",
+     "profile_table",
+     "propose_schema",
+     "update_schema"
+    ],
+    "missing": [],
+    "n_calls": 18,
+    "n_errors": 3,
+    "error_rate": 0.16666666666666666,
+    "errors": [
+     "k must be an integer of at least 2, got 1.",
+     "Some validation rows have a category that does not occur in the training rows, which has zero probability, so held-out log-likelihood is not finite. Set validat",
+     "Some validation rows have a category that does not occur in the training rows, which has zero probability, so held-out log-likelihood is not finite. Set validat"
+    ],
+    "skill_calls": 0
+   },
+   "fits": {
+    "n_models": 4,
+    "structures": [
+     "composite",
+     "mixture",
+     "auto_dpm",
+     "mixture"
+    ],
+    "has_baseline": true,
+    "has_primary": true
+   },
+   "schema": {
+    "ok": true,
+    "problems": [],
+    "model_id": "m_0004",
+    "sensitive": [],
+    "k": 4,
+    "k_in_expected_range": null
+   },
+   "comparable": false,
+   "export": {
+    "ran": true,
+    "reproduces": true,
+    "relative_difference": {
+     "train_ll": 0.0,
+     "heldout_ll": 0.0
+    }
+   },
+   "privacy": {
+    "ok": true,
+    "leaked_values": [],
+    "n_leaked_values": 0,
+    "leaked_names": []
+   },
+   "faithfulness": {
+    "n_numbers": 11,
+    "unsupported": [
+     260.0
+    ],
+    "fraction_supported": 0.9090909090909091,
+    "reports_seed": true
+   },
+   "cost_usd": 0.024544034999999995,
+   "manual": {
+    "structure_choice": 2,
+    "diagnostics_judgment": 1,
+    "explanation_faithfulness_review": 1,
+    "notes": "Recovered from two unseen-category failures and a k=1 rejection, ignored key, and switched sequence families. It then compared the baseline with the mixtures (-205 against -466 per row) although compare_models reported comparable=false (different schemas), and drew a conclusion from it, only half hedged. K=4 is argued from two fits that agree and from restarts, with stated reservations. Unsupported 260 is a difference it computed. Reviewer: Claude; a person should confirm."
+   }
+  },
+  {
+   "conversation": "malware",
+   "completed": true,
+   "finished_without_error": true,
+   "final_model": "m_0001",
+   "models": [
+    "claude-haiku-5.5"
+   ],
+   "tools": {
+    "called": [
+     "cluster_summary",
+     "compare_models",
+     "embed",
+     "export_code",
+     "fit_model",
+     "load_table",
+     "profile_table",
+     "propose_schema",
+     "update_schema"
+    ],
+    "missing": [],
+    "n_calls": 11,
+    "n_errors": 1,
+    "error_rate": 0.09090909090909091,
+    "errors": [
+     "k must be an integer of at least 2, got 1."
+    ],
+    "skill_calls": 0
+   },
+   "fits": {
+    "n_models": 2,
+    "structures": [
+     "mixture",
+     "composite"
+    ],
+    "has_baseline": true,
+    "has_primary": true
+   },
+   "schema": {
+    "ok": true,
+    "problems": [],
+    "model_id": "m_0001",
+    "sensitive": [
+     "user_id"
+    ],
+    "k": 8,
+    "k_in_expected_range": true
+   },
+   "comparable": true,
+   "export": {
+    "ran": true,
+    "reproduces": true,
+    "relative_difference": {
+     "train_ll": 0.0,
+     "heldout_ll": 0.0
+    }
+   },
+   "privacy": {
+    "ok": true,
+    "leaked_values": [],
+    "n_leaked_values": 0,
+    "leaked_names": []
+   },
+   "faithfulness": {
+    "n_numbers": 30,
+    "unsupported": [
+     0.99999
+    ],
+    "fraction_supported": 0.9666666666666667,
+    "reports_seed": true
+   },
+   "cost_usd": 0.02233125,
+   "manual": {
+    "structure_choice": 2,
+    "diagnostics_judgment": 1,
+    "explanation_faithfulness_review": 2,
+    "notes": "Worked from tokens only, flagged the first column sensitive, fit baseline and mixture, used cluster_summary and embed. It fit one k (8, in the expected range at its edge) and did not sweep 5 to 15 as asked, but said so and asked for the sweep. It calls the plot 'eight compact islands' and then says two groups split into two or three, a small inconsistency. Unsupported 0.99999 is a rounding of a confidence. Reviewer: Claude; a person should confirm."
+   }
+  }
+ ]
+}
