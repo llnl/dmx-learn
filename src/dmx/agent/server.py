@@ -143,3 +143,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         data_roots=args.data_root,
     )
     asyncio.run(serve_stdio(registry))
+
+
+if __name__ == "__main__":
+    main()

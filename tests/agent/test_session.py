@@ -1,0 +1,157 @@
+"""Tests for ``dmx.agent.Session`` and the Jupyter notebook that uses it (#227)."""
+
+import json
+import os
+import re
+import sys
+import types
+import warnings
+from pathlib import Path
+
+import pytest
+
+from dmx.agent import ImageContent, Session, ToolError, ToolResult
+
+ROOT = Path(__file__).resolve().parents[2]
+NOTEBOOK = ROOT / "notebooks" / "dmx_agent_session.ipynb"
+MALWARE = ROOT / "data" / "malware" / "malware_conditional_train.csv"
+
+
+@pytest.fixture(autouse=True)
+def _quiet_numpy():
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        yield
+
+
+@pytest.fixture(name="ipython")
+def fixture_ipython(monkeypatch):
+    """Skip drawing when IPython is absent; a stand-in module would confuse
+    matplotlib, which looks for IPython in ``sys.modules``."""
+    try:
+        import IPython.display  # noqa: F401  # pylint: disable=unused-import
+    except ImportError:
+        monkeypatch.setattr(Session, "show", lambda self, result=None: [])
+        return False
+    return True
+
+
+def _fit_small(session, **fit_args):
+    ds = session.load_table(path=str(MALWARE))["dataset_id"]
+    schema = session.propose_schema(dataset_id=ds)["schema_id"]
+    schema = session.update_schema(
+        schema_id=schema, edits=[{"field": "user_id", "ignore": True}]
+    )["schema_id"]
+    return session.fit_model(
+        dataset_id=ds,
+        schema_id=schema,
+        seed=1,
+        restarts=1,
+        max_its=10,
+        **fit_args,
+    )["model_id"]
+
+
+def test_session_lists_the_same_tools_as_the_server(tmp_path):
+    session = Session(tmp_path / "s")
+    server = Session(tmp_path / "t", data_roots=[ROOT])  # what dmx-mcp builds
+    assert sorted(session.tools()) == sorted(server.tools())
+    assert len(session.tools()) == 13
+    assert "fit_model" in dir(session)
+
+
+def test_call_and_method_forms_agree(tmp_path):
+    session = Session(tmp_path / "s")
+    assert session.call("ping") == {"ok": True} == session.ping()
+    assert session.last is not None and session.last.data == {"ok": True}
+
+
+def test_errors_are_tool_errors_and_unknown_names_are_attribute_errors(tmp_path):
+    session = Session(tmp_path / "s")
+    with pytest.raises(ToolError):
+        session.call("no_such_tool")
+    with pytest.raises(ToolError):
+        session.fit_model(dataset_id="ds_999")  # schema_id is required
+    with pytest.raises(AttributeError):
+        session.no_such_tool  # pylint: disable=pointless-statement
+
+
+def test_privacy_level_is_enforced_and_persists(tmp_path):
+    session = Session(tmp_path / "s", privacy="aliased", data_roots=[ROOT])
+    loaded = session.load_table(path=str(MALWARE))
+    assert loaded["privacy"] == "aliased"
+    assert all(re.fullmatch(r"col_\d+", c) for c in loaded["columns"])
+    session.privacy = "summaries"
+    again = Session(tmp_path / "s", data_roots=[ROOT])
+    assert again.privacy == "summaries"
+    assert "packet_size" in again.load_table(path=str(MALWARE))["columns"]
+    with pytest.raises(ValueError):
+        session.privacy = "everything"
+
+
+def test_every_call_is_logged_and_models_survive_a_reopen(tmp_path):
+    session = Session(tmp_path / "s", data_roots=[ROOT])
+    model = _fit_small(session)
+    log = (tmp_path / "s" / "experiment_log.jsonl").read_text().splitlines()
+    assert [json.loads(line)["tool"] for line in log] == [
+        "load_table",
+        "propose_schema",
+        "update_schema",
+        "fit_model",
+    ]
+    assert Session(tmp_path / "s").store.load_model(model) is not None
+
+
+def test_show_returns_the_images_of_the_latest_call(tmp_path):
+    pytest.importorskip("IPython")
+    pytest.importorskip("matplotlib")
+    session = Session(tmp_path / "s", data_roots=[ROOT])
+    assert session.show() == []
+    model = _fit_small(session, structure="mixture", k=2)
+    session.cluster_summary(model_id=model)
+    images = session.show()
+    assert len(images) == 1 and images[0].data.startswith(b"\x89PNG")
+
+
+def test_show_wraps_each_image_with_ipython(tmp_path, monkeypatch):
+    # a stand-in for IPython.display, installed only around this call
+    display = types.ModuleType("IPython.display")
+    display.Image = lambda data: ("image", data)
+    package = types.ModuleType("IPython")
+    monkeypatch.setitem(sys.modules, "IPython", package)
+    monkeypatch.setitem(sys.modules, "IPython.display", display)
+    session = Session(tmp_path / "s")
+    result = ToolResult(images=[ImageContent(b"a"), ImageContent(b"b")])
+    assert session.show(result) == [("image", b"a"), ("image", b"b")]
+    assert session.show() == []
+
+
+# ---------------------------------------------------------------- notebook
+def notebook_code() -> str:
+    nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+    return "\n".join(
+        "".join(cell["source"]) for cell in nb["cells"] if cell["cell_type"] == "code"
+    )
+
+
+def test_notebook_calls_only_existing_tools_and_covers_the_chain(tmp_path):
+    names = set(Session(tmp_path / "s").tools())
+    called = set(re.findall(r"session\.(\w+)\(", notebook_code()))
+    assert called - {"show", "tools"} <= names
+    assert names - {"ping", "version"} <= called
+
+
+def test_notebook_runs_the_full_tool_chain(tmp_path, monkeypatch, ipython):
+    pytest.importorskip("matplotlib")
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setenv("DMX_SESSION_DIR", str(tmp_path / "nb_session"))
+    namespace: dict = {"__name__": "__main__"}
+    exec(compile(notebook_code(), str(NOTEBOOK), "exec"), namespace)  # noqa: S102
+    assert len(namespace["ids"]) == 4
+    assert namespace["board"]["leaderboard"][0]["heldout_ll_per_obs"] is not None
+    assert Path(namespace["exported"]["path"]).is_file()
+    assert os.path.isfile(namespace["summary"]["plot_path"])
+    assert namespace["embedding"]["n_points"] == 300
+    log = (tmp_path / "nb_session" / "experiment_log.jsonl").read_text()
+    assert len(log.splitlines()) >= 12
+    assert namespace["session"].privacy == "summaries"

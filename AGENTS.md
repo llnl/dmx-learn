@@ -14,6 +14,7 @@ file is a **map**: read it first, then open only what your task needs.
 | Product roadmap and decisions D1–D11 | [`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) |
 | Detailed issue specs for the roadmap | [`harness/exec-plans/active/expert-agent-issues.md`](harness/exec-plans/active/expert-agent-issues.md) (headings use local numbers; dependencies use `#NNN`; map: [`issue-map.md`](harness/generated/issue-map.md)) |
 | Plan index and plan rules | [`harness/PLANS.md`](harness/PLANS.md) |
+| Running the tools: `dmx chat`, `Session`, and the `dmx-mcp` server | [`docs/agent.rst`](docs/agent.rst), [`notebooks/dmx_agent_session.ipynb`](notebooks/dmx_agent_session.ipynb) |
 | Which distributions support what (Fisher, posterior, keys, docs) | [`capability-matrix.md`](harness/generated/capability-matrix.md) (generated) |
 | Tech debt, quality grades, golden principles | [`tech-debt-tracker.md`](harness/exec-plans/tech-debt-tracker.md), [`QUALITY_SCORE.md`](harness/QUALITY_SCORE.md), [`GOLDEN_PRINCIPLES.md`](harness/GOLDEN_PRINCIPLES.md) |
 | Recurring agents that keep the harness current | [`agents/README.md`](harness/agents/README.md) |

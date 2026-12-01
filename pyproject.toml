@@ -29,6 +29,7 @@ keywords = [
 ]
 
 [project.scripts]
+dmx = "dmx.agent.cli:main"
 dmx-mcp = "dmx.agent.server:main"
 
 [project.optional-dependencies]
