@@ -28,14 +28,14 @@ small, deterministic tool API:
 #. Explain the result: clusters, dependencies, anomalies, search depth, and
    embeddings.
 #. Export plain dmx Python code that reproduces the fit exactly.
-#. Scale the same model to MPI or Spark when the data grows.
+#. Scale the same model to MPI or Spark when the data grows (in code today; the
+   agent does not drive scale-out yet).
 
-.. note::
-
-   The agent (``dmx-mcp``) is in development for the 1.2 release. The modeling
-   engine documented below (``dmx.stats``, ``dmx.bstats``, ``dmx.torch_stats``,
-   ``dmx.utils``, and ``dmx.mpi4py``) is available today and can be used
-   directly from Python.
+The agent is available in 1.2: install ``dmx-learn[agent]`` and run
+``dmx chat my_table.csv`` (:doc:`cli`), or call the same tools from Python with
+``dmx.agent.Session`` (:doc:`agent`). The modeling engine underneath it
+(``dmx.stats``, ``dmx.bstats``, ``dmx.torch_stats``, ``dmx.utils``, and
+``dmx.mpi4py``) can also be used directly from Python.
 
 Contents
 --------
@@ -47,6 +47,7 @@ Contents
    scope.rst
    installation.rst
    agent.rst
+   cli.rst
    seeds.rst
    docstring_style.rst
    stats/index.rst

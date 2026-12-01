@@ -30,6 +30,55 @@ All notable changes to dmx-learn are recorded here.
 
 ### Added
 
+- **The expert agent** (`dmx.agent`, extra `agent`). `pip install
+  "dmx-learn[agent]"` installs everything it needs: the MCP SDK, matplotlib, and
+  umap-learn. See `docs/agent.rst` and `docs/cli.rst`.
+  - `dmx-mcp`, an MCP server on stdio that works with any MCP client, including
+    clients for on-premises and open-weight models. It serves thirteen
+    deterministic tools: `ping`, `version`, `load_table`, `profile_table`,
+    `propose_schema`, `update_schema`, `fit_model`, `auto_model`,
+    `compare_models`, `embed`, `cluster_summary`, `search_depth`, and
+    `export_code`. The model chooses structure and explains; the tools run the
+    fits, report seeds, and compute every number.
+  - A session directory (`.dmx/` by default) with a dataset, schema (stored by
+    content hash), and model registry, model lineage, and an append-only
+    experiment log. A server restart reloads every model identically.
+  - Tiered privacy enforced in the tool layer: `summaries` (default),
+    `aliased` (column names and category values become stable tokens), and
+    `full`. Fields marked `sensitive` or `id` have their string values redacted.
+  - Seeded, held-out scoring in `fit_model` and `auto_model` (BIC, AIC, ICL, and
+    held-out log-likelihood per observation), a `compare_models` leaderboard,
+    and `embed` (Fisher-feature `humap` by default, UMAP on the posterior when a
+    family has no Fisher score, or `htsne`), `cluster_summary`, and
+    `search_depth`, each with a PNG and its saved path.
+  - `export_code` writes a standalone script that refits a registered model and
+    prints log-likelihoods equal to its stored scores (same machine and package
+    versions).
+  - `dmx chat TABLE`, a thin launcher that starts Claude Code, Codex, or
+    `mcphost` with `dmx-mcp` attached and a first message that names your table;
+    `--print-config` prints the configuration for any other client. Installs the
+    `dmx` console script.
+  - `dmx.agent.Session`, the same tools as methods for Python and Jupyter, with
+    the same privacy filter and experiment log.
+  - Agent skills with one source in `skills/src/`, generated for Claude Code
+    (`.claude/skills/`) and Codex (`.codex/skills/`) by
+    `python harness/gen_skills.py`, and an agent-agnostic
+    `skills/dist/AGENTS.md`. `dmx-agent-workflow` drives the tools; its playbooks
+    cover choosing K, field families, keys, and when to use a Dirichlet-process
+    mixture.
+  - An evaluation in `_benchmarks/mvp_eval/`: three scripted conversations,
+    scored by code. All three completed on Claude Haiku 5.5, and every exported
+    script reproduced its registered scores. No open-weight model has been
+    evaluated yet.
+  - Known limits are listed in `docs/agent.rst` (unseen categories in the
+    validation split, no keys in the tools, nested sequence fields, and
+    `search_depth` conditioning on every other field).
+- **`dmx.tabular`**: typed tables without one-hot encoding. `Schema` and
+  `FieldSpec` with roles and a versioned JSON round trip; `infer_schema` with a
+  reason for every field and `InferenceConfig` thresholds; candidate families
+  per role (`build_estimator` for `dmx.stats` and `dmx.bstats`); `load_table`
+  and `Table.to_records(schema)`; and `Schema.to_estimator` for composite,
+  mixture, and Dirichlet-process structures.
 - **Fisher-geometry `humap`.** `humap(..., representation="fisher")` embeds
   each record by its posteriors plus its whitened Fisher score under its most
   probable components, so records are spread out by where they sit inside a
@@ -58,10 +107,10 @@ All notable changes to dmx-learn are recorded here.
   - Docs: user guide in `docs/utils/fisher_embedding.rst`, example
     `examples/utils_examples/humap_fisher_example.py`, and the benchmark
     `_benchmarks/fisher-humap.md`.
-- New optional extras for upcoming features:
+- New optional extras:
   - `viz`: matplotlib, for plotting helpers
-  - `agent`: the official MCP Python SDK (`mcp`) plus everything in `viz`,
-    for the `dmx-mcp` expert agent server
+  - `agent`: the official MCP Python SDK (`mcp`), everything in `viz`, and
+    `umap-learn` (the `embed` tool), for the `dmx-mcp` expert agent server
   - `all`: now also includes matplotlib and mcp
 
   The core installation still has no matplotlib or mcp dependency.

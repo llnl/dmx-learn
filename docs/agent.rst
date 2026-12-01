@@ -1,18 +1,37 @@
-The ``dmx-mcp`` Agent Server
-============================
+The Expert Agent and ``dmx-mcp``
+================================
 
-``dmx-mcp`` serves dmx-learn's deterministic tools over the
-`Model Context Protocol <https://modelcontextprotocol.io>`_ (MCP) on stdio.
-Any MCP client can use it, including clients backed by on-premises or
-open-weight models. There is no bundled chat application.
+The expert agent is a conversation with a language model that works through a
+small set of deterministic tools. You bring a table. The model profiles it,
+agrees a typed schema with you, fits a baseline and a latent-variable model,
+compares and diagnoses them, explains the result, and exports plain dmx Python
+that reproduces the fit. The model chooses the structure and explains. The tools
+run the fits, compute every number, and enforce the privacy level.
 
-.. note::
+``dmx-mcp`` serves the tools over the `Model Context Protocol
+<https://modelcontextprotocol.io>`_ (MCP) on stdio. Any MCP client can use it,
+including clients backed by on-premises or open-weight models. There is no
+bundled chat application. The commands are in :doc:`cli`.
 
-   This is the agent MVP in progress. The server serves ``ping`` and
-   ``version``, keeps a session registry, enforces the privacy levels, and
-   offers the data, fit, exploration, and export tools (#219 to #225), and
-   ships the skills that drive them (#226), the ``dmx chat`` launcher, and
-   the ``Session`` class for Python and Jupyter (#227).
+Quick start
+-----------
+
+#. Install the extra: ``pip install "dmx-learn[agent]"``.
+#. Start a client with the tools attached and your table loaded:
+
+   .. code-block:: console
+
+      $ dmx chat my_table.csv --client claude
+
+   (:doc:`cli` lists the other clients and how to attach any MCP client by
+   hand.)
+#. Talk to it. A typical session profiles the table, proposes roles
+   (``id``, ``count``, ``categorical``, ...) that you confirm or change, fits a
+   ``composite`` baseline and a ``mixture`` or ``dpm`` model, compares them on
+   held-out data, shows the clusters, and ends with ``export_code``.
+
+Without a model, call the same tools from Python or Jupyter with
+:class:`~dmx.agent.Session` (see below).
 
 Install
 -------
@@ -39,8 +58,9 @@ Python:
 
    asyncio.run(main())
 
-Stdout is the protocol channel. Tools never print to it, and ``dmx-mcp`` logs
-only to stderr.
+The ``agent`` extra installs the MCP SDK, matplotlib (the plot tools), and
+umap-learn (the ``embed`` tool). Stdout is the protocol channel. Tools never
+print to it, and ``dmx-mcp`` logs only to stderr.
 
 Claude Code
 -----------
@@ -71,6 +91,12 @@ Add the server to ``claude_desktop_config.json`` and restart the app:
 Local models
 ------------
 
+.. note::
+
+   The evaluation of this release ran with Claude (Haiku 5.5). No open-weight
+   model has been evaluated yet (see :ref:`agent-limits`), so treat this route as
+   untested.
+
 Any MCP client that can launch a stdio server works. For example,
 `mcphost <https://github.com/mark3labs/mcphost>`_ connects Ollama models to MCP
 servers. Its config file uses the same shape as the Claude Desktop entry above:
@@ -86,42 +112,6 @@ servers. Its config file uses the same shape as the Claude Desktop entry above:
 Then run it with a model that supports tool calling, for example
 ``mcphost --config dmx.json -m ollama:qwen2.5``. Check your client's
 documentation for the current flags.
-
-Starting a chat with ``dmx chat``
----------------------------------
-
-``dmx chat`` is a thin launcher. It talks to no model itself: it writes the MCP
-configuration that attaches ``dmx-mcp`` to a client you already have, then
-starts that client with a first message that points at your table.
-
-.. code-block:: console
-
-   $ dmx chat data/malware/malware_conditional_train.csv --client claude
-   $ dmx chat data/malware/malware_conditional_train.csv --client codex
-   $ dmx chat my_table.csv --client mcphost -- -m ollama:qwen2.5
-
-``claude`` (Claude Code)
-   ``claude "<first message>" --mcp-config <session>/mcp_config.json``
-
-``codex`` (Codex CLI)
-   ``codex -c mcp_servers.dmx.command=... -c mcp_servers.dmx.args=...
-   "<first message>"``
-
-``mcphost`` (Ollama models)
-   ``mcphost --config <session>/mcp_config.json``. It has no first-message
-   option here, so the launcher prints the message for you to paste.
-
-Without ``--client`` the first of ``claude``, ``codex``, and ``mcphost`` found on
-``PATH`` is used. Arguments after ``--`` go to the client. Options: ``--session-dir``
-(default ``.dmx``), ``--privacy``, and ``--data-root`` (repeatable; default is the
-table's folder, and the table must be inside one). ``--print-config`` prints the
-``mcpServers`` JSON and the command and starts nothing. Use it to attach
-``dmx-mcp`` to any other MCP client by hand.
-
-The server runs with the interpreter that runs ``dmx``, so the ``agent`` extra
-must be installed in it. The ``dmx-agent-workflow`` skill loads in Claude Code
-and Codex when you start them inside a dmx-learn checkout; the first message
-works without it.
 
 ``Session`` in Python and Jupyter
 ---------------------------------
@@ -414,6 +404,8 @@ Every tool that returns dataset-derived values passes through the registry's
 output filter, which is the privacy filter described below. A tool that returns
 no such values must say so with ``returns_data=False``.
 
+.. _privacy-levels:
+
 Privacy levels
 --------------
 
@@ -460,6 +452,50 @@ Limits: numbers are never redacted by value, because an aggregate such as a
 mean or a minimum cannot be told from a raw value, so aggregates of a
 sensitive numeric field are shared. Only string values are matched. See the
 tech-debt tracker for the open items.
+
+.. _agent-limits:
+
+Limits in 1.2
+-------------
+
+These are the limits a user is most likely to meet. The full list, with owners, is
+the technical-debt tracker in the repository.
+
+- **Unseen categories break the default validation split.** A category (or a
+  sequence item) that appears only in the held-out rows has zero probability, so
+  the held-out score is not finite. ``fit_model`` stops and names the fields;
+  ignore or re-role them, pick another ``split_seed``, or set
+  ``validation_fraction=0``.
+- **High-cardinality fields** (names, ids) should be ignored or re-roled before a
+  fit. ``propose_schema`` flags ``id`` fields but not ``sensitive`` ones; flag
+  those yourself with ``update_schema`` before profiling.
+- **Numbers are never redacted.** An aggregate of a ``sensitive`` numeric field is
+  shared at every level below ``full``.
+- **Keys are not available in the tools.** ``fit_model`` cannot share parameters
+  across groups. Use ``export_code`` and extend the script by hand.
+- **Nested sequence fields** (lists of ``[time, item]`` pairs) are ignored by
+  schema inference, so such a field cannot be modeled through the tools.
+- **``search_depth`` conditions on every other field** of the row, not only
+  ``query_field``, so two different query fields give the same forward ranks.
+- **``compare_models`` ranks stored scores.** It marks models fit under different
+  schemas or splits as not comparable, and an answer should not rank them anyway.
+- **Fits run to completion in one call**, with no streamed progress or cancel.
+- **Only Claude has been evaluated.** The three scripted conversations of the
+  evaluation completed on Claude Haiku 5.5, and every exported script reproduced
+  its registered scores. No open-weight local model has been run, and the
+  ``mcphost`` route has not been tried against a live session.
+- **Models and datasets are pickled** in the session directory. Only open session
+  directories you trust.
+
+Evaluation
+----------
+
+The scripted conversations, the scorer, the stored transcripts, and the findings
+are in ``_benchmarks/mvp_eval/`` in the repository (see ``results.md`` there).
+Each run is scored by code from the session directory: schema correctness,
+whether the exported script reproduces the registered scores, whether any
+protected value leaked, and whether every number in the final answer came from a
+tool. Re-run it with ``python _benchmarks/mvp_eval/run_eval.py`` from a checkout.
 
 API
 ---

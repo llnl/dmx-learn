@@ -34,14 +34,63 @@ your table (CSV / DataFrame)
   -> compare, diagnose, and refine the structure        (leaderboard + lineage)
   -> explain it: clusters, dependencies, anomalies, search depth, embeddings
   -> export plain dmx Python code that reproduces the fit exactly
-  -> scale the same model to MPI or Spark when the data grows
+  -> scale the same model to MPI or Spark when the data grows   (in code; the agent
+                                                                   does not drive scale-out yet)
 ```
 
-> **Status:** the agent (`dmx-mcp`, an MCP server installed through a future
-> `dmx-learn[agent]` extra) is in development for the 1.2 release. The
-> modeling engine underneath it is available today.
+### The agent in two minutes
 
-### Today: the same models in plain Python
+Install the agent extra and start a chat with your table. `dmx chat` is a thin
+launcher: it attaches the `dmx-mcp` server to an MCP client you already use
+(Claude Code, Codex, or `mcphost` for local models) and starts it with a first
+message that points at your table.
+
+```bash
+pip install "dmx-learn[agent]"
+dmx chat my_table.csv --client claude
+```
+
+The model works through thirteen deterministic tools (`load_table`,
+`profile_table`, `propose_schema`, `update_schema`, `fit_model`, `auto_model`,
+`compare_models`, `embed`, `cluster_summary`, `search_depth`, `export_code`, and
+two server tools). The tools run every fit and compute every number. By default
+the model sees column names and aggregates, never raw rows (`summaries`); use
+`--privacy aliased` to hide the names too.
+
+The same tools run from Python or a Jupyter notebook with no model at all:
+
+```python
+from dmx.agent import Session
+
+s = Session(".dmx", data_roots=["data"])
+table = s.load_table(path="data/malware/malware_conditional_train.csv")
+schema = s.propose_schema(dataset_id=table["dataset_id"])   # a role + reason per column
+schema = s.update_schema(                                    # ids are not modeled
+    schema_id=schema["schema_id"],
+    edits=[{"field": "user_id", "ignore": True, "sensitive": True}],
+)
+common = dict(dataset_id=table["dataset_id"], schema_id=schema["schema_id"], seed=1)
+baseline = s.fit_model(structure="composite", **common)     # independent fields
+model = s.fit_model(structure="mixture", k=8, **common)     # eight latent groups
+board = s.compare_models(model_ids=[baseline["model_id"], model["model_id"]])
+for row in board["leaderboard"]:
+    print(row["rank"], row["structure"], row["k"], round(row["heldout_ll_per_obs"], 2))
+# 1 mixture 8 -16.91
+# 2 composite 1 -79.41
+s.export_code(model_id=model["model_id"])   # a script that refits it and matches these scores
+```
+
+Every fit reports its seed, every model is saved in the session directory, and
+`export_code` writes a standalone script that reproduces the fit.
+
+- **Command line and MCP use:** [`docs/cli.rst`](docs/cli.rst) covers `dmx chat`
+  and `dmx-mcp`, the clients, and how to attach any MCP client.
+- **The agent, its tools, privacy levels, skills, `Session`, and limits:**
+  [`docs/agent.rst`](docs/agent.rst).
+- **How well it works:** [`_benchmarks/mvp_eval/results.md`](_benchmarks/mvp_eval/results.md)
+  (three scripted conversations on Claude Haiku 5.5; no open-weight model yet).
+
+### The same models in plain Python
 
 ```python
 import numpy as np
@@ -165,7 +214,7 @@ dmx-learn supports several optional dependency extras and groups:
 | **optional** | `pip install .[optional]` or `poetry install -E optional` | mpi4py, umap-learn | MPI estimation and UMAP embeddings |
 | **distributed** | `pip install .[distributed]` or `poetry install -E distributed` | pyspark, mpi4py | Spark and MPI scale-out |
 | **viz** | `pip install .[viz]` or `poetry install -E viz` | matplotlib | Plotting helpers for explore results |
-| **agent** | `pip install .[agent]` or `poetry install -E agent` | mcp (official MCP Python SDK), matplotlib | The `dmx-mcp` expert agent server (in development) |
+| **agent** | `pip install .[agent]` or `poetry install -E agent` | mcp (official MCP Python SDK), matplotlib, umap-learn | The `dmx-mcp` expert agent server, `dmx chat`, and `dmx.agent.Session` |
 | **all** | `pip install .[all]` or `poetry install -E all` | All above | Everything |
 
 > **Changed in 1.2:** pyspark is no longer a core dependency. Install the
@@ -416,7 +465,7 @@ poetry run make html
 
 - **Python**: >= 3.10
 - **Core Dependencies**: numpy, scipy, numba, pandas, mpmath
-- **Optional**: torch (for GPU acceleration), pyspark (for Spark), mpi4py (for MPI), umap-learn (for UMAP embeddings), matplotlib (for plotting), mcp (for the expert agent)
+- **Optional**: torch (for GPU acceleration), pyspark (for Spark), mpi4py (for MPI), umap-learn (for UMAP embeddings), matplotlib (for plotting), mcp and umap-learn (for the expert agent)
 
 ---
 

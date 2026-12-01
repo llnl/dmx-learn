@@ -38,7 +38,7 @@ optional = ["mpi4py (>=4.0.0,<5.0.0)", "umap-learn (>=0.5.0,<0.6.0)"]
 spark = ["pyspark (>=4.0.0,<5.0.0)"]
 distributed = ["pyspark (>=4.0.0,<5.0.0)", "mpi4py (>=4.0.0,<5.0.0)"]
 viz = ["matplotlib (>=3.8.0,<4.0.0)"]
-agent = ["mcp (>=2.0.0,<3.0.0)", "matplotlib (>=3.8.0,<4.0.0)"]
+agent = ["mcp (>=2.0.0,<3.0.0)", "matplotlib (>=3.8.0,<4.0.0)", "umap-learn (>=0.5.0,<0.6.0)"]
 ci = ["torch (>=2.0.0,<3.0.0)", "umap-learn (>=0.5.0,<0.6.0)"]
 all = [
     "torch (>=2.0.0,<3.0.0)",

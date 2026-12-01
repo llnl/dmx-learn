@@ -11,7 +11,7 @@ file is a **map**: read it first, then open only what your task needs.
 |---|---|
 | Package layers, import rules, the distribution protocol | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | What's in and out of scope | [`docs/scope.rst`](docs/scope.rst) |
-| Product roadmap and decisions D1–D11 | [`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) |
+| Product roadmap and decisions D1–D22 | [`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) |
 | Detailed issue specs for the roadmap | [`harness/exec-plans/active/expert-agent-issues.md`](harness/exec-plans/active/expert-agent-issues.md) (headings use local numbers; dependencies use `#NNN`; map: [`issue-map.md`](harness/generated/issue-map.md)) |
 | Plan index and plan rules | [`harness/PLANS.md`](harness/PLANS.md) |
 | Running the tools: `dmx chat`, `Session`, and the `dmx-mcp` server | [`docs/agent.rst`](docs/agent.rst), [`notebooks/dmx_agent_session.ipynb`](notebooks/dmx_agent_session.ipynb) |
@@ -116,13 +116,14 @@ edit a plan, the tracker, or a doc under `harness/`, also run the two
 ## Work tracking
 
 - Work is tracked in **GitHub issues**: `gh issue list --label agentic-dmx`.
-  Open epics: #218 (agent MVP), #229 (search), #239 (explore),
-  #249 (distributed), #255 (2.0), #260 (research). Done: #200, #205, #211
-  (tabular).
+  Open epics: #229 (search), #239 (explore), #249 (distributed), #255 (2.0),
+  #260 (research). Done: #200, #205, #211 (tabular), #218 (agent MVP; record in
+  `harness/exec-plans/completed/agent-mvp.md`).
 - Refer to an issue as `#NNN` in plans, commits, and PRs. Name a branch with
   the issue's "Suggested branch slug".
-- When an epic finishes, update the roadmap's Progress table and move its
-  plan to `harness/exec-plans/completed/` (rules: `harness/PLANS.md`).
+- When an epic finishes, update the roadmap's Progress table and give it a
+  record in `harness/exec-plans/completed/`. The roadmap itself moves when its
+  last epic closes (rules: `harness/PLANS.md`).
 
 ## Layout cheat sheet
 
