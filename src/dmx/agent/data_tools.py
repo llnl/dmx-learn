@@ -49,10 +49,17 @@ def _native(value: Any) -> Any:
     return value
 
 
-def _guard(
+def guard(
     fn: Callable[[Mapping[str, Any]], ToolResult]
 ) -> Callable[[Mapping[str, Any]], ToolResult]:
-    """Turn library errors into :class:`ToolError`."""
+    """Wrap a handler so library errors become :class:`ToolError`.
+
+    Args:
+        fn: Tool handler.
+
+    Returns:
+        The wrapped handler.
+    """
 
     def run(args: Mapping[str, Any]) -> ToolResult:
         try:
@@ -285,7 +292,7 @@ def register_data_tools(
                 "required": ["path"],
                 "additionalProperties": False,
             },
-            _guard(load),
+            guard(load),
         )
     )
     registry.register(
@@ -301,7 +308,7 @@ def register_data_tools(
                 "required": ["dataset_id"],
                 "additionalProperties": False,
             },
-            _guard(profile),
+            guard(profile),
         )
     )
     registry.register(
@@ -316,7 +323,7 @@ def register_data_tools(
                 "required": ["dataset_id"],
                 "additionalProperties": False,
             },
-            _guard(propose),
+            guard(propose),
         )
     )
     registry.register(
@@ -352,7 +359,7 @@ def register_data_tools(
                 "required": ["schema_id", "edits"],
                 "additionalProperties": False,
             },
-            _guard(update),
+            guard(update),
         )
     )
     return registry
