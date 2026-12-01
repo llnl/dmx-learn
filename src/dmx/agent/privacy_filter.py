@@ -187,6 +187,18 @@ class PrivacyFilter:
         self._refresh()
         return self.aliases.resolve(obj)
 
+    def resolve_arguments(self, arguments: Dict[str, Any]) -> Dict[str, Any]:
+        """Turn alias tokens in tool arguments back into real names.
+
+        At the ``aliased`` level the client only ever sees tokens, so it sends
+        tokens back. The registry calls this before a handler runs. At other
+        levels the arguments pass unchanged.
+        """
+        if check_privacy(self.store.privacy) != "aliased":
+            return arguments
+        resolved: Dict[str, Any] = self.resolve(arguments)
+        return resolved
+
     def __call__(self, _tool: Tool, result: ToolResult) -> ToolResult:
         """Filter one tool result and stamp the privacy level on it."""
         level = check_privacy(self.store.privacy)

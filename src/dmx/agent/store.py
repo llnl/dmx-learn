@@ -35,9 +35,9 @@ from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Union
 import numpy as np
 import pandas as pd
 
-from dmx.agent.builtin import dmx_version
 from dmx.agent.privacy import DEFAULT_PRIVACY, check_privacy
 from dmx.agent.registry import ToolResult
+from dmx.agent.version import dmx_version
 
 if TYPE_CHECKING:  # dmx.tabular imports dmx.stats, which is slow to import
     from dmx.tabular import Schema, Table

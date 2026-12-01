@@ -168,3 +168,14 @@ def test_add_and_misc():
         schema.add("a")  # type: ignore[arg-type]
     with pytest.raises(SchemaError):
         allowed_families("nope")
+
+
+def test_set_sensitive_and_optional_flags():
+    schema = Schema([FieldSpec("a", Role.CATEGORICAL), FieldSpec("b", Role.CONTINUOUS)])
+    assert schema.set_sensitive("a") is schema
+    assert schema["a"].sensitive and not schema["b"].sensitive
+    schema.set_sensitive("a", False).set_optional("b")
+    assert not schema["a"].sensitive and schema["b"].optional
+    assert schema.names == ("a", "b")
+    with pytest.raises(SchemaError):
+        schema.set_sensitive("missing")

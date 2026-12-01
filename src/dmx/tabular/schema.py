@@ -327,6 +327,38 @@ class Schema:
         """
         return self._replace(name, candidates=tuple(candidates))
 
+    def set_sensitive(self, name: str, sensitive: bool = True) -> "Schema":
+        """Flag a field as sensitive (or clear the flag).
+
+        The privacy layer never shows the values of a sensitive field.
+
+        Args:
+            name: Field name.
+            sensitive: The new flag.
+
+        Returns:
+            ``self``.
+
+        Raises:
+            SchemaError: If the field is unknown.
+        """
+        return self._replace(name, sensitive=bool(sensitive))
+
+    def set_optional(self, name: str, optional: bool = True) -> "Schema":
+        """Mark a field as possibly missing (or clear the flag).
+
+        Args:
+            name: Field name.
+            optional: The new flag.
+
+        Returns:
+            ``self``.
+
+        Raises:
+            SchemaError: If the field is unknown.
+        """
+        return self._replace(name, optional=bool(optional))
+
     def ignore(self, name: str) -> "Schema":
         """Mark a field as ignored (kept in the schema, not modeled).
 

@@ -9,9 +9,9 @@ open-weight models. There is no bundled chat application.
 .. note::
 
    This is the agent MVP in progress. The server serves ``ping`` and
-   ``version``, keeps a session registry, and enforces the privacy levels
-   (#219 to #221). The data, fit, exploration, and export tools arrive with
-   #222 to #225.
+   ``version``, keeps a session registry, enforces the privacy levels, and
+   offers the data tools (#219 to #222). The fit, exploration, and export
+   tools arrive with #223 to #225.
 
 Install
 -------
@@ -129,6 +129,58 @@ From Python:
    store.lineage(entry.id)      # ancestors first
    store.load_model(entry.id)   # the same model after a restart
 
+Data tools
+----------
+
+With a session (``dmx-mcp`` always has one) the server also registers four
+tools for getting data in and a schema out. They work on ids the session
+hands back, and every result passes through the privacy filter.
+
+``load_table(path, name=None)``
+   Read a CSV, TSV, or parquet file into the session; returns ``dataset_id``
+   and the column names. It reads only inside the allowed data roots: the
+   working directory by default, or the directories given with
+   ``dmx-mcp --data-root DIR`` (repeatable).
+
+``profile_table(dataset_id, schema_id=None)``
+   Per column: missing count and rate, distinct count, numeric summaries
+   (mean, std, quartiles, extremes), category counts, and item counts for
+   list-like columns. Category counts appear only for fields with at most 20
+   distinct values that are not ``sensitive`` or ``id``, and extremes of a
+   ``sensitive`` numeric field are left out. Pass ``schema_id`` so the profile
+   knows each field's role and sensitivity.
+
+``propose_schema(dataset_id)``
+   Infer a role for every column, with the reason and the candidate model
+   families (:func:`dmx.tabular.infer_schema`). The schema is stored and its
+   ``schema_id`` returned.
+
+``update_schema(schema_id, edits)``
+   Each edit names a ``field`` and any of ``role``, ``family`` (``null``
+   clears it), ``candidates``, ``sensitive``, ``optional``, ``ignore``, and
+   ``drop``. Either every edit applies or none does. Schemas are stored by
+   content hash, so the result has a new ``schema_id`` and the old one stays
+   valid (``parent_schema_id`` links them). Edits persist with the session.
+
+At the ``aliased`` level the client sees ``col_N`` tokens and passes them back
+as field names; the server turns them into real names before a tool runs.
+
+.. code-block:: python
+
+   from dmx.agent import PrivacyFilter, SessionStore, default_registry
+
+   store = SessionStore(".dmx")
+   registry = default_registry(
+       observer=store.record_call, privacy=PrivacyFilter(store), store=store
+   )
+   ds = registry.call("load_table", {"path": "data.csv"}).data["dataset_id"]
+   schema = registry.call("propose_schema", {"dataset_id": ds}).data
+   registry.call(
+       "update_schema",
+       {"schema_id": schema["schema_id"],
+        "edits": [{"field": "patient", "sensitive": True}]},
+   )
+
 Writing a tool
 --------------
 
@@ -213,6 +265,9 @@ API
    :members:
 
 .. automodule:: dmx.agent.store
+   :members:
+
+.. automodule:: dmx.agent.data_tools
    :members:
 
 .. automodule:: dmx.agent.privacy
