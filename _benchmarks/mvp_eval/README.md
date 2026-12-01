@@ -62,6 +62,10 @@ the read of the final answer). `tests/harness/test_mvp_eval.py` checks the score
 on real tool results with a scripted stand-in for the model, including runs that
 should fail.
 
+Local paths in the stored files (the repository, the home directory, and the user
+name) are replaced after scoring, so results can be committed. The scorer runs
+the exported script before that, with the real paths.
+
 ## Results
 
 See [`results.md`](results.md) for the Haiku 5.5 run and its findings.

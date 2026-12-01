@@ -394,3 +394,49 @@ def test_the_stored_run_is_complete_and_scored():
         assert stored == next(
             s for s in summary["scores"] if s["conversation"] == "search_depth"
         )
+
+
+def test_redaction_removes_the_repository_home_and_user_name(tmp_path):
+    repo, home = tmp_path / "work" / "dmx-learn", tmp_path / "home" / "ada"
+    encoded = str(repo).replace("/", "-").replace("_", "-")
+    text = f"{repo}/data/x.csv {home}/.claude/projects/{encoded}--a/b ada"
+    out = run_eval.redact(text, repo, home)
+    assert (
+        out == "<repo>/data/x.csv <home>/.claude/projects/<claude-project>--a/b <user>"
+    )
+
+
+def test_finish_redacts_what_it_stores_but_scores_with_real_paths(tmp_path):
+    run = play_search_depth(tmp_path / "work")
+    out = tmp_path / "search_depth"
+    out.mkdir()
+    (out / "session").symlink_to(run["session"])
+    score = run_eval.finish(CONVS["search_depth"], out, run["lines"])
+    assert score["export"]["reproduces"] is True  # the script ran with real paths
+    stored = [f for f in out.rglob("*") if f.is_file() and "session" not in f.parts]
+    assert stored
+    for path in stored:
+        assert str(ROOT) not in path.read_text(encoding="utf-8"), path
+    script = next((out / "artifacts").glob("fit_*.py")).read_text()
+    assert "<repo>/data/search_depth" in script
+
+
+def test_rescoring_keeps_the_manual_scores(tmp_path):
+    run = play_search_depth(tmp_path / "work")
+    out = tmp_path / "search_depth"
+    out.mkdir()
+    (out / "session").symlink_to(run["session"])
+    first = run_eval.finish(CONVS["search_depth"], out, run["lines"])
+    first["manual"]["structure_choice"] = 2
+    (out / "score.json").write_text(json.dumps(first))
+    again = run_eval.finish(CONVS["search_depth"], out, run["lines"])
+    assert again["manual"]["structure_choice"] == 2
+
+
+def test_the_stored_results_contain_no_local_paths():
+    for path in (KIT / "results").rglob("*"):
+        if path.is_file() and not {"session", "work"} & set(path.parts):
+            if path.name == "mcp.json":
+                continue
+            text = path.read_text(encoding="utf-8")
+            assert "/Users/" not in text and Path.home().name not in text, path

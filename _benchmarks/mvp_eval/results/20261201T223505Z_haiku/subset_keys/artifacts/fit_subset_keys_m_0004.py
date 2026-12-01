@@ -17,9 +17,7 @@ from dmx.utils.estimation import best_of
 from dmx.utils.scores import heldout_log_likelihood
 
 MODEL_ID = "m_0004"
-DATA_PATH = (
-    "/Users/walder2/dmx_github_llnl/dmx-learn/data/subset_keys/subset_keys_train.cs" "v"
-)
+DATA_PATH = "<repo>/data/subset_keys/subset_keys_train.cs" "v"
 EXPECTED_ROWS = 4140
 SEED = 1
 SPLIT_SEED = 1

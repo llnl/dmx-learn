@@ -204,6 +204,30 @@ def run_conversation(
     return finish(conv, run, lines)
 
 
+def redact(text: str, repo: Path = REPO, home: Path = Path.home()) -> str:
+    """Replace local paths with placeholders so results can be committed.
+
+    The repository root becomes ``<repo>``, Claude Code's per-project folder
+    name (the path with ``-`` for ``/``) becomes ``<claude-project>``, and any
+    other path under the home directory becomes ``<home>``.
+    """
+    encoded = str(repo).replace("/", "-").replace("_", "-")
+    text = text.replace(str(repo), "<repo>").replace(str(repo.resolve()), "<repo>")
+    text = text.replace(encoded, "<claude-project>")
+    return text.replace(str(home), "<home>").replace(home.name, "<user>")
+
+
+def redact_run(run: Path) -> None:
+    """Redact the stored text files of one conversation in place."""
+    names = ["transcript.json", "score.json"]
+    files = [run / n for n in names]
+    files += list(run.glob("raw_turn_*.jsonl")) + list(run.glob("stderr_turn_*.txt"))
+    files += list((run / "artifacts").glob("*"))
+    for path in files:
+        if path.is_file():
+            path.write_text(redact(path.read_text(encoding="utf-8")), encoding="utf-8")
+
+
 def finish(conv: Dict[str, Any], run: Path, lines: List[str]) -> Dict[str, Any]:
     """Normalize the transcript, score it, and keep the artifacts."""
     transcript = evalkit.parse_stream(lines)
@@ -211,6 +235,9 @@ def finish(conv: Dict[str, Any], run: Path, lines: List[str]) -> Dict[str, Any]:
         json.dumps(transcript, indent=1) + "\n", encoding="utf-8"
     )
     score = evalkit.score_run(conv, transcript, run / "session", REPO)
+    previous = run / "score.json"
+    if previous.exists():  # keep a person's manual scores when re-scoring
+        score["manual"] = json.loads(previous.read_text(encoding="utf-8"))["manual"]
     (run / "score.json").write_text(
         json.dumps(score, indent=1) + "\n", encoding="utf-8"
     )
@@ -222,7 +249,8 @@ def finish(conv: Dict[str, Any], run: Path, lines: List[str]) -> Dict[str, Any]:
     log = session / "experiment_log.jsonl"
     if log.exists():
         shutil.copy(log, artifacts / log.name)
-    return score
+    redact_run(run)  # after scoring: the export check needs the real paths
+    return json.loads((run / "score.json").read_text(encoding="utf-8"))
 
 
 def main(argv: Optional[List[str]] = None) -> int:

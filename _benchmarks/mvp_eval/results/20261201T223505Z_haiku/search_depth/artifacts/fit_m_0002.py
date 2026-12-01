@@ -17,10 +17,7 @@ from dmx.utils.estimation import best_of
 from dmx.utils.scores import heldout_log_likelihood
 
 MODEL_ID = "m_0002"
-DATA_PATH = (
-    "/Users/walder2/dmx_github_llnl/dmx-learn/data/search_depth/search_depth_train_"
-    "data.csv"
-)
+DATA_PATH = "<repo>/data/search_depth/search_depth_train_" "data.csv"
 EXPECTED_ROWS = 1100
 SEED = 2
 SPLIT_SEED = 17

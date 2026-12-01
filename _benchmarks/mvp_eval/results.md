@@ -54,5 +54,6 @@ should confirm them. The notes are in each `score.json`.
 
 One model, one run per conversation, a fixed three-turn script, and a scorer
 that cannot judge the substance of an explanation. Completion shows the chain
-works; it is not a ranking of models. Paths in the stored transcripts contain the
-author's home directory.
+works; it is not a ranking of models. Local paths in the stored files are
+replaced by `<repo>`, `<home>`, and `<user>`, so the exported scripts do not run
+as stored: put your own checkout path back, or regenerate them with `run_eval.py`.
