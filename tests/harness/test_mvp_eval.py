@@ -66,7 +66,9 @@ class FakeAgent:
         )
         try:
             data = self.session.call(name, **args)
-            text, error = json.dumps(data), False
+            text, error = json.dumps(data, separators=(",", ":")), False
+            if name in ("cluster_summary", "embed", "search_depth"):
+                text = "\n[Image: source: /tmp/x.png]\n" + text
         except ToolError as exc:
             data, text, error = {}, str(exc), True
         self._emit(
@@ -177,8 +179,8 @@ def test_conversations_are_consistent_with_the_data_and_the_tools(tmp_path):
 
 
 def test_the_claude_command_confines_the_model_and_keeps_the_prompt_off_argv():
-    cmd = run_eval.claude_command("claude-haiku-5-5", Path("m.json"), 1.5, None)
-    assert cmd[cmd.index("--model") + 1] == "claude-haiku-5-5"
+    cmd = run_eval.claude_command("haiku", Path("m.json"), 1.5, None)
+    assert cmd[cmd.index("--model") + 1] == "haiku"
     assert "--strict-mcp-config" in cmd and "--tools" in cmd
     assert cmd[cmd.index("--tools") + 1] == "Skill"
     assert cmd[cmd.index("--allowedTools") + 1] == "Skill,mcp__dmx__*"
@@ -296,3 +298,99 @@ def test_real_column_names_are_a_leak_at_the_aliased_level():
     assert evalkit.check_privacy(conv, clean, csv)["ok"] is True
     out = evalkit.check_privacy(conv, dirty, csv)
     assert out["ok"] is False and out["leaked_names"] == ["packet_size"]
+
+
+def test_an_api_rejection_stops_the_run_with_the_cause(tmp_path):
+    lines = [
+        json.dumps({"type": "system", "subtype": "init"}),
+        json.dumps(
+            {
+                "type": "system",
+                "subtype": "api_retry",
+                "error_status": 403,
+                "error": "authentication_failed",
+            }
+        ),
+        json.dumps({"type": "result", "is_error": True, "result": "AWS auth failed"}),
+    ]
+    parsed = evalkit.parse_stream(lines)
+    message = run_eval.api_failure(parsed, lines)
+    assert "403" in message and "authentication_failed" in message
+    assert run_eval.api_failure(evalkit.parse_stream([]), []) is None
+
+
+def test_setting_sources_and_extra_arguments_reach_the_command():
+    cmd = run_eval.claude_command(
+        "m", Path("m.json"), 1.0, None, "user,project", ["--foo", "1"]
+    )
+    assert cmd[cmd.index("--setting-sources") + 1] == "user,project"
+    assert cmd[-2:] == ["--foo", "1"]
+
+
+def test_a_haiku_request_served_by_another_model_is_stopped():
+    lines = [
+        json.dumps({"type": "system", "subtype": "init", "model": "claude-opus-5.5"})
+    ]
+    parsed = evalkit.parse_stream(lines)
+    assert parsed["models"] == ["claude-opus-5.5"]
+    assert "claude-opus-5.5" in run_eval.wrong_model(parsed, "haiku")
+    ok = evalkit.parse_stream(
+        [json.dumps({"type": "system", "subtype": "init", "model": "claude-haiku-5.5"})]
+    )
+    assert run_eval.wrong_model(ok, "haiku") is None
+    assert run_eval.wrong_model(parsed, "claude-opus-5.5") is None
+
+
+def test_the_scorer_reads_real_world_formatting():
+    tool = json.dumps({"scores": {"bic": 21445.3, "heldout": -11.64}, "seed": 11})
+    use = {"type": "tool_use", "id": "a", "name": "mcp__dmx__fit_model", "input": {}}
+    text = "\n[Image: x.png]\n" + tool
+    answer = "It scored \u221211.64 with BIC 21,445 (seed 11), and a made-up 987.65."
+    lines = [
+        json.dumps({"type": "system", "subtype": "init", "model": "m"}),
+        json.dumps({"type": "assistant", "message": {"content": [use]}}),
+        json.dumps(
+            {
+                "type": "user",
+                "message": {
+                    "content": [
+                        {
+                            "type": "tool_result",
+                            "tool_use_id": "a",
+                            "content": [{"type": "text", "text": text}],
+                        }
+                    ]
+                },
+            }
+        ),
+        json.dumps({"type": "result", "is_error": False, "result": answer}),
+    ]
+    out = evalkit.check_faithfulness(evalkit.parse_stream(lines))
+    assert out["unsupported"] == [987.65]
+    assert out["reports_seed"] is True
+
+
+def test_the_stored_run_is_complete_and_scored():
+    runs = sorted((KIT / "results").glob("*/summary.json"))
+    assert runs, "no stored results"
+    for path in runs:
+        summary = json.loads(path.read_text(encoding="utf-8"))
+        assert {s["conversation"] for s in summary["scores"]} == set(CONVS)
+        for score in summary["scores"]:
+            run = path.parent / score["conversation"]
+            assert (run / "transcript.json").is_file() and (run / "artifacts").is_dir()
+            assert score["completed"] is True and score["models"]
+            assert score["export"]["reproduces"] is True
+            assert score["privacy"]["ok"] is True and score["schema"]["ok"] is True
+            assert all(
+                score["manual"][k] in (0, 1, 2)
+                for k in (
+                    "structure_choice",
+                    "diagnostics_judgment",
+                    "explanation_faithfulness_review",
+                )
+            )
+        stored = json.loads((path.parent / "search_depth" / "score.json").read_text())
+        assert stored == next(
+            s for s in summary["scores"] if s["conversation"] == "search_depth"
+        )

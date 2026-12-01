@@ -423,10 +423,11 @@ def register_explore_tools(
         Tool(
             "search_depth",
             "Measure paired retrieval: for sampled rows, rank the true value of "
-            "target_field among candidates by the model's joint density given "
-            "query_field (dmx.utils.metrics.ranking_depth). direction 'both' "
-            "checks each conditioning direction. Returns rank statistics, a PNG, "
-            "and its saved path.",
+            "target_field among candidates by the model's joint density of the "
+            "row with the target replaced (dmx.utils.metrics.ranking_depth). "
+            "Every other field of the row conditions the score, not only "
+            "query_field. direction 'both' checks each direction. Returns rank "
+            "statistics, a PNG, and its saved path.",
             {
                 "type": "object",
                 "properties": {

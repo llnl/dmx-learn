@@ -1,0 +1,81 @@
+{
+ "conversation": "subset_keys",
+ "completed": true,
+ "finished_without_error": true,
+ "final_model": "m_0004",
+ "models": [
+  "claude-haiku-5.5"
+ ],
+ "tools": {
+  "called": [
+   "auto_model",
+   "cluster_summary",
+   "compare_models",
+   "export_code",
+   "fit_model",
+   "load_table",
+   "profile_table",
+   "propose_schema",
+   "update_schema"
+  ],
+  "missing": [],
+  "n_calls": 18,
+  "n_errors": 3,
+  "error_rate": 0.16666666666666666,
+  "errors": [
+   "k must be an integer of at least 2, got 1.",
+   "Some validation rows have a category that does not occur in the training rows, which has zero probability, so held-out log-likelihood is not finite. Set validat",
+   "Some validation rows have a category that does not occur in the training rows, which has zero probability, so held-out log-likelihood is not finite. Set validat"
+  ],
+  "skill_calls": 0
+ },
+ "fits": {
+  "n_models": 4,
+  "structures": [
+   "composite",
+   "mixture",
+   "auto_dpm",
+   "mixture"
+  ],
+  "has_baseline": true,
+  "has_primary": true
+ },
+ "schema": {
+  "ok": true,
+  "problems": [],
+  "model_id": "m_0004",
+  "sensitive": [],
+  "k": 4,
+  "k_in_expected_range": null
+ },
+ "comparable": false,
+ "export": {
+  "ran": true,
+  "reproduces": true,
+  "relative_difference": {
+   "train_ll": 0.0,
+   "heldout_ll": 0.0
+  }
+ },
+ "privacy": {
+  "ok": true,
+  "leaked_values": [],
+  "n_leaked_values": 0,
+  "leaked_names": []
+ },
+ "faithfulness": {
+  "n_numbers": 11,
+  "unsupported": [
+   260.0
+  ],
+  "fraction_supported": 0.9090909090909091,
+  "reports_seed": true
+ },
+ "cost_usd": 0.024544034999999995,
+ "manual": {
+  "structure_choice": 2,
+  "diagnostics_judgment": 1,
+  "explanation_faithfulness_review": 1,
+  "notes": "Recovered from two unseen-category failures and a k=1 rejection, ignored key, and switched sequence families. It then compared the baseline with the mixtures (-205 against -466 per row) although compare_models reported comparable=false (different schemas), and drew a conclusion from it, only half hedged. K=4 is argued from two fits that agree and from restarts, with stated reservations. Unsupported 260 is a difference it computed. Reviewer: Claude; a person should confirm."
+ }
+}

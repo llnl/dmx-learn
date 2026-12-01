@@ -25,7 +25,7 @@ invent one. The long form is `docs/agent.rst` in the repository.
 
 | Tool | Arguments | Returns and notes |
 |---|---|---|
-| `fit_model(dataset_id*, schema_id*, structure, k, restarts, max_its, delta, init_p, seed, split_seed, validation_fraction, parent_id, notes)` | `structure` is `composite` (default), `mixture` (needs `k`), or `dpm` (at most `k` components). `restarts` defaults to 3, `validation_fraction` to 0.2 | `model_id`, `seed`, `split_seed`, `scores` (`heldout_ll_per_obs`, `train_ll_per_obs`, `bic`, `aic`, `icl`, `k`, `num_params`, `n_train`, `n_val`), a progress summary, warnings. Never the model's text. |
+| `fit_model(dataset_id*, schema_id*, structure, k, restarts, max_its, delta, init_p, seed, split_seed, validation_fraction, parent_id, notes)` | `structure` is `composite` (default), `mixture` (needs `k` of at least 2; use `composite` for one component), or `dpm` (at most `k` components). `restarts` defaults to 3, `validation_fraction` to 0.2 | `model_id`, `seed`, `split_seed`, `scores` (`heldout_ll_per_obs`, `train_ll_per_obs`, `bic`, `aic`, `icl`, `k`, `num_params`, `n_train`, `n_val`), a progress summary, warnings. Never the model's text. |
 | `auto_model(dataset_id*, schema_id, max_components, max_its, pseudo_count, mix_threshold_count, seed, split_seed, validation_fraction, parent_id, notes)` | `max_components` defaults to 20. Without `schema_id` a schema is inferred and stored | A registered pruned DPM, with the same kind of result as `fit_model`. |
 | `compare_models(model_ids*, sort_by)` | `sort_by` is `auto`, `heldout_ll_per_obs`, `bic`, `aic`, `icl`, or `k` | Leaderboard from stored scores. Nothing is refitted. `comparable` is false, with a warning, if the models differ in dataset, schema, training size, or split. |
 

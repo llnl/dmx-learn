@@ -18,7 +18,7 @@ allowed.
 
 Usage (from the repository root, with the ``agent`` extra installed)::
 
-    python _benchmarks/mvp_eval/run_eval.py --model claude-haiku-5-5
+    python _benchmarks/mvp_eval/run_eval.py --model haiku
     python _benchmarks/mvp_eval/run_eval.py --conversation malware --budget 1
     python _benchmarks/mvp_eval/run_eval.py --score-only results/<run>/<id>
 
@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -82,7 +83,12 @@ def write_mcp_config(run: Path, privacy: str) -> Path:
 
 
 def claude_command(
-    model: str, mcp: Path, budget: float, resume: Optional[str]
+    model: str,
+    mcp: Path,
+    budget: float,
+    resume: Optional[str],
+    setting_sources: str = "user,project",
+    extra: Optional[List[str]] = None,
 ) -> List[str]:
     """Return the ``claude`` argv for one turn. The prompt goes on stdin."""
     cmd = [
@@ -94,7 +100,7 @@ def claude_command(
         str(mcp),
         "--strict-mcp-config",
         "--setting-sources",
-        "project",
+        setting_sources,
         "--tools",
         "Skill",
         "--allowedTools",
@@ -109,11 +115,53 @@ def claude_command(
     ]
     if resume:
         cmd += ["--resume", resume]
-    return cmd
+    return cmd + list(extra or [])
+
+
+class RunFailed(RuntimeError):
+    """The model could not run (authentication, model access, or the CLI)."""
+
+
+def wrong_model(parsed: Dict[str, Any], requested: str) -> Optional[str]:
+    """Return a message if a Haiku run was served by another model.
+
+    The user's environment may set ``ANTHROPIC_MODEL`` to a larger model; the
+    ``--model`` flag should win, and this stops the run if it did not, because
+    the evaluation is meant to run on the cheapest model.
+    """
+    if "haiku" not in requested.lower():
+        return None
+    served = [m for m in parsed.get("models", []) if m]
+    bad = [m for m in served if "haiku" not in m.lower()]
+    return f"asked for {requested} but the session ran {bad}" if bad else None
+
+
+def api_failure(parsed: Dict[str, Any], lines: List[str]) -> Optional[str]:
+    """Return a message if the API rejected the turn, else ``None``.
+
+    A turn that never reached the model has no tool calls and no cost; scoring
+    it would only report ``completed=False`` and hide the cause.
+    """
+    for line in lines:
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        if item.get("type") == "system" and item.get("subtype") == "api_retry":
+            reason = item.get("error", "unknown error")
+            status = item.get("error_status")
+            result = parsed["results"][-1].get("result") if parsed["results"] else ""
+            return f"API error {status} ({reason}). {str(result)[:300]}"
+    return None
 
 
 def run_conversation(
-    conv: Dict[str, Any], model: str, out: Path, budget: float
+    conv: Dict[str, Any],
+    model: str,
+    out: Path,
+    budget: float,
+    setting_sources: str = "user,project",
+    extra: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Play one conversation and return its score."""
     run = out / conv["id"]
@@ -128,11 +176,12 @@ def run_conversation(
     for number, turn in enumerate(conv["turns"], start=1):
         prompt = turn.replace("{path}", path)
         done = subprocess.run(
-            claude_command(model, mcp, budget, session_id),
+            claude_command(model, mcp, budget, session_id, setting_sources, extra),
             input=prompt,
             capture_output=True,
             text=True,
             cwd=work,
+            env={**os.environ, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"},
             timeout=TURN_TIMEOUT_S,
             check=False,
         )
@@ -143,6 +192,11 @@ def run_conversation(
             )
         lines += done.stdout.splitlines()
         parsed = evalkit.parse_stream(done.stdout.splitlines())
+        failure = api_failure(parsed, done.stdout.splitlines()) or wrong_model(
+            parsed, model
+        )
+        if failure:
+            raise RunFailed(failure)
         if parsed["results"]:
             session_id = parsed["results"][-1]["session_id"] or session_id
         if done.returncode != 0 or not parsed["results"]:
@@ -154,10 +208,12 @@ def finish(conv: Dict[str, Any], run: Path, lines: List[str]) -> Dict[str, Any]:
     """Normalize the transcript, score it, and keep the artifacts."""
     transcript = evalkit.parse_stream(lines)
     (run / "transcript.json").write_text(
-        json.dumps(transcript, indent=1), encoding="utf-8"
+        json.dumps(transcript, indent=1) + "\n", encoding="utf-8"
     )
     score = evalkit.score_run(conv, transcript, run / "session", REPO)
-    (run / "score.json").write_text(json.dumps(score, indent=1), encoding="utf-8")
+    (run / "score.json").write_text(
+        json.dumps(score, indent=1) + "\n", encoding="utf-8"
+    )
     artifacts = run / "artifacts"
     artifacts.mkdir(exist_ok=True)
     session = run / "session"
@@ -172,10 +228,26 @@ def finish(conv: Dict[str, Any], run: Path, lines: List[str]) -> Dict[str, Any]:
 def main(argv: Optional[List[str]] = None) -> int:
     """Run or re-score conversations."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n", maxsplit=1)[0])
-    parser.add_argument("--model", default="claude-haiku-5-5")
+    parser.add_argument(
+        "--model",
+        default="haiku",
+        help="model alias or id; the default alias resolves to your provider's Haiku",
+    )
     parser.add_argument("--conversation", default="all")
     parser.add_argument("--budget", type=float, default=None, help="USD cap per turn")
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument(
+        "--setting-sources",
+        default="user,project",
+        help="Claude Code settings to load. 'user' carries a Bedrock or Vertex "
+        "provider configured in your user settings; use 'project' to drop it",
+    )
+    parser.add_argument(
+        "--claude-arg",
+        action="append",
+        default=None,
+        help="extra argument passed to claude; repeatable",
+    )
     parser.add_argument("--score-only", type=Path, default=None, help="re-score a run")
     args = parser.parse_args(argv)
     config = load_conversations()
@@ -199,13 +271,25 @@ def main(argv: Optional[List[str]] = None) -> int:
     budget = args.budget if args.budget is not None else config["turn_budget_usd"]
     scores = []
     for name in chosen:
-        score = run_conversation(by_id[name], args.model, out, budget)
+        try:
+            score = run_conversation(
+                by_id[name],
+                args.model,
+                out,
+                budget,
+                args.setting_sources,
+                args.claude_arg,
+            )
+        except RunFailed as exc:
+            sys.stderr.write(f"{name}: the model could not run: {exc}\n")
+            return 2
         scores.append(score)
         sys.stdout.write(
             f"{name}: completed={score['completed']} cost=${score['cost_usd']:.2f}\n"
         )
     (out / "summary.json").write_text(
-        json.dumps({"model": args.model, "scores": scores}, indent=1), encoding="utf-8"
+        json.dumps({"model": args.model, "scores": scores}, indent=1) + "\n",
+        encoding="utf-8",
     )
     return 0 if all(s["completed"] for s in scores) else 1
 

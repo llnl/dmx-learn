@@ -21,7 +21,6 @@ Checks (see ``_benchmarks/evaluation-rubric.md``, dimensions 7 to 10):
 from __future__ import annotations
 
 import json
-import math
 import re
 import subprocess
 import sys
@@ -32,11 +31,12 @@ from dmx.agent import SessionStore
 
 TOOL_PREFIX = "mcp__dmx__"
 NOT_MODELED_ROLES = {"ignored", "id", "group_key"}
-NUMBER_RE = re.compile(r"(?<![\w.])-?\d+\.\d+(?![\w.])|(?<![\w.])-?\d{3,}(?![\w.])")
+NUMBER_RE = re.compile(r"(?<![\w.])-?\d+\.\d+(?!\w|\.\d)|(?<![\w.])-?\d{3,}(?!\w|\.\d)")
 IDENT_RE = re.compile(r"\b\w*_\w*\b")
 SEED_RE = re.compile(r"seed\D{0,12}(\d+)", re.IGNORECASE)
-REL_TOL = 0.02
-ABS_TOL = 0.011
+RESULT_SEED_RE = re.compile(r'"seed":\s*(\d+)')
+THOUSANDS_RE = re.compile(r"(?<=\d),(?=\d{3}\b)")
+MINUS = "\u2212"
 
 
 # ---------------------------------------------------------------- transcript
@@ -54,6 +54,7 @@ def parse_stream(lines: Iterable[str]) -> Dict[str, Any]:
     """
     events: List[Dict[str, Any]] = []
     results: List[Dict[str, Any]] = []
+    models: List[str] = []
     turn = 0
     names: Dict[str, str] = {}
     for line in lines:
@@ -67,6 +68,7 @@ def parse_stream(lines: Iterable[str]) -> Dict[str, Any]:
         kind = item.get("type")
         if kind == "system" and item.get("subtype") == "init":
             turn += 1
+            models.append(str(item.get("model", "")))
         elif kind == "assistant":
             for block in item.get("message", {}).get("content", []):
                 if block.get("type") == "text":
@@ -116,6 +118,7 @@ def parse_stream(lines: Iterable[str]) -> Dict[str, Any]:
     return {
         "events": events,
         "results": results,
+        "models": models,
         "final_text": (
             final if isinstance(final, str) and final else (texts[-1] if texts else "")
         ),
@@ -135,10 +138,13 @@ def _flatten(content: Any) -> str:
 
 def _json_numbers(text: str) -> List[float]:
     """Return every number inside a JSON text (or the numbers of a plain text)."""
+    body = "\n".join(
+        line for line in text.splitlines() if not line.startswith("[Image:")
+    )
     try:
-        value = json.loads(text)
+        value = json.loads(body)
     except ValueError:
-        return [float(m) for m in NUMBER_RE.findall(text)]
+        return [float(m) for m in NUMBER_RE.findall(body)]
     found: List[float] = []
 
     def walk(node: Any) -> None:
@@ -340,14 +346,16 @@ def check_faithfulness(tr: Dict[str, Any]) -> Dict[str, Any]:
             sources += _json_numbers(event["text"])
         elif event["kind"] == "tool_use":
             sources += _json_numbers(json.dumps(event["input"]))
-    final = IDENT_RE.sub(" ", tr["final_text"])
-    claimed = [float(m) for m in NUMBER_RE.findall(final)]
-    unsupported = [x for x in claimed if not _supported(x, sources)]
+    final = THOUSANDS_RE.sub("", tr["final_text"].replace(MINUS, "-"))
+    final = IDENT_RE.sub(" ", final)
+    quoted = NUMBER_RE.findall(final)
+    claimed = [float(m) for m in quoted]
+    unsupported = [float(m) for m in quoted if not _supported(m, sources)]
     seeds = {
         int(s)
         for e in tr["events"]
         if e["kind"] == "tool_result"
-        for s in re.findall(r'"seed": (\d+)', e["text"])
+        for s in RESULT_SEED_RE.findall(e["text"])
     }
     said = {int(s) for s in SEED_RE.findall(tr["final_text"])}
     return {
@@ -360,12 +368,20 @@ def check_faithfulness(tr: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _supported(value: float, sources: Iterable[float]) -> bool:
-    """True if some tool number matches ``value`` up to rounding."""
+def _supported(quoted: str, sources: Iterable[float]) -> bool:
+    """True if some tool number rounds to the quoted number.
+
+    The tolerance is the rounding of the quoted text: half a unit in its last
+    digit (``11.64`` allows 0.005, ``445`` allows 0.5). The sign is ignored (an
+    answer may say "11.64 lower"), and a fraction may be quoted as a percentage.
+    A number the answer derives itself, such as a difference of two scores, is
+    not supported and is left for the manual read.
+    """
+    decimals = len(quoted.split(".")[1]) if "." in quoted else 0
+    tol = 0.5 * 10 ** (-decimals) + 1e-9
+    value = abs(float(quoted))
     return any(
-        math.isclose(value, s, rel_tol=REL_TOL, abs_tol=ABS_TOL)
-        or math.isclose(value, 100 * s, rel_tol=REL_TOL, abs_tol=ABS_TOL)
-        for s in sources
+        abs(value - abs(s)) <= tol or abs(value - 100 * abs(s)) <= tol for s in sources
     )
 
 
@@ -417,6 +433,7 @@ def score_run(
         "completed": completed,
         "finished_without_error": finished,
         "final_model": model_id,
+        "models": sorted(set(transcript.get("models", [])) - {""}),
         "tools": tools,
         "fits": fits,
         "schema": schema,

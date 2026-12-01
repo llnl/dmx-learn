@@ -20,7 +20,7 @@ Needs the `agent` extra and the `claude` CLI, logged in. Each turn is capped in
 USD (`turn_budget_usd` in `conversations.json`; `--budget` overrides it).
 
 ```bash
-poetry run python _benchmarks/mvp_eval/run_eval.py --model claude-haiku-5-5
+poetry run python _benchmarks/mvp_eval/run_eval.py
 poetry run python _benchmarks/mvp_eval/run_eval.py --conversation search_depth
 poetry run python _benchmarks/mvp_eval/run_eval.py --score-only \
     _benchmarks/mvp_eval/results/<run>/search_depth    # re-score stored events
@@ -31,6 +31,14 @@ The model runs in a scratch directory that holds only the repository's
 the `Skill` built-in tool, and the dmx tools. Each conversation starts a fresh
 `dmx-mcp` session directory under `results/<run>/<conversation>/session/`
 (git-ignored; it holds pickles).
+
+The default model is the alias `haiku`, which your Claude Code resolves to its
+Haiku (for example `claude-haiku-5.5` on a Bedrock proxy). User settings are
+loaded (`--setting-sources user,project`) because a Bedrock or Vertex provider
+is usually configured there. Auto-memory is switched off for the run. The runner
+stops if the session reports a non-Haiku model for a Haiku request (an
+`ANTHROPIC_MODEL` in your environment should lose to `--model`), and stops with
+the error if the API rejects a turn, so nothing unscorable is stored.
 
 ## What is stored
 
@@ -54,10 +62,16 @@ the read of the final answer). `tests/harness/test_mvp_eval.py` checks the score
 on real tool results with a scripted stand-in for the model, including runs that
 should fail.
 
+## Results
+
+See [`results.md`](results.md) for the Haiku 5.5 run and its findings.
+
 ## Limits
 
 - Only the `claude` CLI is supported. A local open-weight model needs a driver
   for an OpenAI-compatible endpoint (TD-42).
-- The `stream-json` parser follows the documented event shape. The tests build
-  events in that shape; a live run is the first check against real output
-  (TD-44).
+- One run per conversation on one model; completion is not a model ranking.
+- The faithfulness check cannot tell a correct derived number (a difference of two
+  scores) from a made-up one; those are listed for the manual read.
+- The "search and diagnostic reasoning" and the read of the explanation are
+  manual, and the stored scores are one reviewer's.

@@ -118,7 +118,9 @@ For when to prefer a DPM, read
   by default (posterior features if a family has no Fisher score; check
   `fallback`). Use it to see overlap, not as proof of clusters.
 - `search_depth(model_id, query_field, target_field)`: only when the task is
-  retrieval between two fields.
+  retrieval between two fields. It conditions on every other field of the row,
+  not only `query_field`, so say "given the other fields", and expect the same
+  forward ranks for different query fields.
 
 Whether to trust the clusters is a judgment from several of these together; the
 playbook says how.
