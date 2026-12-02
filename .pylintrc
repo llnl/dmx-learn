@@ -151,6 +151,9 @@ contextmanager-decorators=contextlib.contextmanager
 # List of members which are set dynamically and missed by pylint inference
 generated-members=numpy.*,torch.*,scipy.*
 
+# Optional packages that CI's lint jobs do not install (the agent extra)
+ignored-modules=mcp
+
 # Tells whether missing members accessed in mixin class should be ignored
 ignore-mixin-members=yes
 

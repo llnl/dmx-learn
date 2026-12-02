@@ -180,6 +180,7 @@ module = [
   "mpmath.*",
   "pandas.*",
   "pyspark.*",
+  "mcp.*",
 ]
 ignore_missing_imports = true
 
