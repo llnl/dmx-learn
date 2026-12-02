@@ -68,13 +68,49 @@ def skill_texts(root: Path) -> Dict[Path, str]:
     return {p: p.read_text(encoding="utf-8") for p in sorted(root.rglob("*.md"))}
 
 
+def module_names(path: Path) -> Set[str]:
+    """Return the names a module defines, imports, or lists in ``__all__``."""
+    names: Set[str] = set()
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            names.update((a.asname or a.name).split(".")[0] for a in node.names)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names.update(t.id for t in targets if isinstance(t, ast.Name))
+    return names
+
+
+def resolve_static(token: str) -> bool:
+    """Check a dotted ``dmx.`` name in the source, without importing it.
+
+    Used when importing fails because an optional third-party package, such as
+    ``mpi4py``, is not installed: the skills may still name that API.
+    """
+    parts = token.split(".")
+    for cut in range(len(parts), 0, -1):
+        base = REPO.joinpath("src", *parts[:cut])
+        module = next(
+            (p for p in (base.with_suffix(".py"), base / "__init__.py") if p.is_file()),
+            None,
+        )
+        if module is None:
+            continue
+        rest = parts[cut:]
+        return not rest or rest[0] in module_names(module)
+    return False
+
+
 def resolve_dotted(token: str) -> bool:
     """Return True if a dotted ``dmx.`` name imports or resolves."""
     parts = token.split(".")
     for cut in range(len(parts), 0, -1):
         try:
             obj: Any = importlib.import_module(".".join(parts[:cut]))
-        except ImportError:
+        except ImportError as exc:
+            if exc.name and not exc.name.startswith("dmx"):
+                return resolve_static(token)  # an optional package is missing
             continue
         for attr in parts[cut:]:
             if not hasattr(obj, attr):
@@ -266,6 +302,29 @@ def test_relative_links_in_generated_skills_resolve() -> None:
 
 
 # ------------------------------------------------------ references that exist
+def test_static_resolution_checks_names_without_importing() -> None:
+    assert resolve_static("dmx.mpi4py.bstats")  # a package
+    assert resolve_static("dmx.utils.automatic.get_dpm_mixture")  # a function
+    assert resolve_static("dmx.stats.GaussianEstimator")  # re-exported name
+    assert not resolve_static("dmx.stats.NoSuchEstimator")
+    assert not resolve_static("dmx.mpi4py.no_such_module")
+
+
+def test_a_missing_optional_package_does_not_hide_a_real_api(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    real = importlib.import_module
+
+    def without_mpi4py(name: str, *args: Any) -> Any:
+        if name.startswith("dmx.mpi4py"):
+            raise ModuleNotFoundError("No module named 'mpi4py'", name="mpi4py")
+        return real(name, *args)
+
+    monkeypatch.setattr(importlib, "import_module", without_mpi4py)
+    assert resolve_dotted("dmx.mpi4py.bstats")
+    assert not resolve_dotted("dmx.mpi4py.not_a_module")
+
+
 def test_the_registry_has_the_thirteen_documented_tools(tools: Dict[str, Any]) -> None:
     assert len(tools) == 13
 

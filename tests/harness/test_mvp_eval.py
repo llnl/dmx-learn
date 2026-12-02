@@ -115,6 +115,8 @@ def play_search_depth(
     leak: str = "",
 ) -> Dict[str, Any]:
     """Run a good search_depth conversation, with optional defects."""
+    if do_search:
+        pytest.importorskip("matplotlib")  # search_depth draws a plot
     session = Session(tmp_path / "session", data_roots=[ROOT / "data"])
     agent = FakeAgent(session)
     path = str(ROOT / CONVS["search_depth"]["dataset"])
