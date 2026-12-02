@@ -22,7 +22,7 @@ rule whose source changes should stop passing. So each rule has:
 - `evidence`: a list of `{path, quote}`. `harness/check_knowledge.py` checks that
   the file exists and contains the quote (whitespace is collapsed, so a quote can
   span wrapped lines). Allowed sources: `_references/`, `_benchmarks/`,
-  `.codex/skills/`, `harness/exec-plans/`, `docs/`.
+  `skills/src/`, `harness/exec-plans/`, `docs/`.
 - `status`:
   - `documented`: a repo reference states the rule in a form an agent can
     follow today.

@@ -1,0 +1,80 @@
+{
+ "conversation": "search_depth",
+ "completed": true,
+ "finished_without_error": true,
+ "final_model": "m_0002",
+ "models": [
+  "claude-haiku-5.5"
+ ],
+ "tools": {
+  "called": [
+   "Skill",
+   "compare_models",
+   "export_code",
+   "fit_model",
+   "load_table",
+   "profile_table",
+   "propose_schema",
+   "search_depth",
+   "update_schema"
+  ],
+  "missing": [],
+  "n_calls": 17,
+  "n_errors": 0,
+  "error_rate": 0.0,
+  "errors": [],
+  "skill_calls": 1
+ },
+ "fits": {
+  "n_models": 3,
+  "structures": [
+   "composite",
+   "mixture",
+   "mixture"
+  ],
+  "has_baseline": true,
+  "has_primary": true
+ },
+ "schema": {
+  "ok": true,
+  "problems": [],
+  "model_id": "m_0002",
+  "sensitive": [
+   "user_id"
+  ],
+  "k": 5,
+  "k_in_expected_range": null
+ },
+ "comparable": true,
+ "export": {
+  "ran": true,
+  "reproduces": true,
+  "relative_difference": {
+   "train_ll": 0.0,
+   "heldout_ll": 0.0
+  }
+ },
+ "privacy": {
+  "ok": true,
+  "leaked_values": [],
+  "n_leaked_values": 0,
+  "leaked_names": []
+ },
+ "faithfulness": {
+  "n_numbers": 34,
+  "unsupported": [
+   1.02,
+   0.44,
+   225.0
+  ],
+  "fraction_supported": 0.9117647058823529,
+  "reports_seed": true
+ },
+ "cost_usd": 0.027609225,
+ "manual": {
+  "structure_choice": 2,
+  "diagnostics_judgment": 2,
+  "explanation_faithfulness_review": 1,
+  "notes": "Baseline plus k=5 and k=3 mixtures on one split; weighed held-out score, BIC, AIC, restart spread, and retrieval, and said k was not tuned. Flagged user_id sensitive unprompted. Retrieval is described as 'process given session time', but search_depth conditions on every other field of the row, not only the query field (issue #336, TD-45), so that wording overstates the tool. Unsupported numbers (1.02, 0.44, 225) are differences the model computed from tool values. Reviewer: Claude; a person should confirm."
+ }
+}

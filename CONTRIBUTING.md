@@ -352,6 +352,22 @@ xdg-open docs/_build/html/index.html  # Linux
 - Include code examples where appropriate
 - Use proper cross-references (`:class:`, `:func:`, `:meth:`)
 
+### Agent Skills
+
+The skills for coding agents have one source, `skills/src/`. Never edit the
+copies in `.codex/skills/`, `.claude/skills/`, or `skills/dist/AGENTS.md`. After
+you edit a skill, its references, or `skills/manifest.json`, regenerate them and
+commit the result:
+
+```bash
+python harness/gen_skills.py          # write the copies
+python harness/gen_skills.py --check  # what CI runs
+poetry run pytest tests/harness/test_skills.py
+```
+
+The test fails if a skill names a tool, a tool argument, or a `dmx` API that does
+not exist, so write tools as calls, for example `fit_model(structure="dpm")`.
+
 ## IDE Configuration
 
 ### VS Code

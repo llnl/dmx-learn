@@ -41,7 +41,7 @@ BACKENDS = {"stats", "bstats", "torch_stats"}
 EVIDENCE_FOLDERS = (
     "_references/",
     "_benchmarks/",
-    ".codex/skills/",
+    "skills/src/",
     "harness/exec-plans/",
     "docs/",
 )

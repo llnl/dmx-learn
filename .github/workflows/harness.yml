@@ -44,6 +44,9 @@ jobs:
       - name: Check modeling rules and their evidence
         run: python harness/check_knowledge.py
 
+      - name: Check that the skill copies match skills/src
+        run: python harness/gen_skills.py --check
+
   issue-map:
     # Compares harness/generated/issue-map.md with live GitHub issue titles, and
     # plans, the debt tracker, and the Progress table with live issue state.

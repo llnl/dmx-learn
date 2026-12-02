@@ -3,7 +3,7 @@ status: active
 kind: exec-plan
 epic: untracked
 issues: []
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Harness engineering plan for `dmx-agent`
@@ -196,8 +196,8 @@ Carries over the roadmap, with a status table generated from GitHub:
 
 | Epic | Release | Issue | Sub-issues (open) | Next unblocked |
 |---|---|---|---|---|
-| 3. Tabular and Schema | 1.2 | #211 | #212 #213 #214 #215 #216 #217 | **#212** `Schema`/`FieldSpec` (blocks the rest of 3 and 4) |
-| 4. Agent MVP (`dmx-mcp`) | 1.2 | #218 | #219 #220 #221 #222 #223 #224 #225 #226 #227 #228 | **#219** scaffold (only needs `[agent]`, done in #204) |
+| 3. Tabular and Schema | 1.2 | #211 | none (complete) | done |
+| 4. Agent MVP (`dmx-mcp`) | 1.2 | #218 | none (complete; follow-ups #330 #333 #334 #336 #337 #338) | done |
 | 5. Diagnostics and search | 1.3 | #229 | #230–#238 | #237 synthetic suite (no deps) |
 | 6. Queries and explore | 1.4 | #239 | #240–#248 | #240 posterior parity, #243 `to_spec`, #246 anomalies |
 | 7. Distributed | 1.5 | #249 | #250–#254 | #250 engine abstraction |
@@ -244,11 +244,11 @@ filled in the capability matrix). Start with these rows:
 | `dmx.utils.humap` / `htsne` | 0/3 | NaN bug, scaling guidance missing | #312 #318 #319 |
 | `dmx.mpi4py` | 0 | Not bit-identical for MVN | #313 #250 |
 | `dmx.torch_stats` | 0 | Coverage unknown; should come from the capability matrix | — |
-| `dmx.tabular` | 1 | Doesn't exist yet | #211 |
+| `dmx.tabular` | 1 | Exists (Epic #211 done); graded B | TD-47 |
 | `dmx.search` | 2 | Doesn't exist yet | #229 |
 | `dmx.explore` | 3 | Doesn't exist yet | #239 |
-| `dmx.agent` | 4 | Doesn't exist yet | #218 |
-| Skills and references | — | Codex only | #226 |
+| `dmx.agent` | 4 | Exists (Epic #218 done); graded B | TD-36, TD-42 |
+| Skills and references | — | One source, Claude and Codex copies generated | TD-37, TD-38 |
 
 As much of the grading as possible should come from scripts (coverage report,
 mypy, capability matrix). The gardening agent (§6) refreshes the grades.

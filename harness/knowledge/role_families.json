@@ -122,7 +122,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "default first pass for roughly symmetric real-valued data"
         }
       ],
@@ -140,7 +140,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "positive data that look log-normal"
         }
       ],
@@ -158,7 +158,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "positive skewed data when"
         }
       ],
@@ -176,7 +176,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "positive values with strong right tail and memoryless assumptions"
         }
       ],
@@ -194,7 +194,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "event counts with rate-like behavior"
         }
       ],
@@ -212,7 +212,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "counts until first success"
         }
       ],
@@ -230,7 +230,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "bounded integer successes out of fixed trials"
         }
       ],
@@ -248,7 +248,7 @@
       "status": "proposed",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "integer-coded categories"
         }
       ],
@@ -269,7 +269,7 @@
       "status": "proposed",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "bounded integer successes out of fixed trials"
         }
       ],
@@ -290,7 +290,7 @@
       "status": "proposed",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "string-like or hashable labels"
         }
       ],
@@ -311,7 +311,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "string-like or hashable labels"
         }
       ],
@@ -329,7 +329,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "integer-coded categories"
         }
       ],
@@ -347,7 +347,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "bag or count-vector observations"
         }
       ],
@@ -365,7 +365,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "integer-indexed bag or count-vector observations"
         }
       ],
@@ -383,7 +383,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "wrap a base estimator when the observation is a sequence of iid-like items"
         }
       ],
@@ -401,7 +401,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "discrete first-order transitions with explicit length modeling"
         }
       ],
@@ -419,7 +419,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "latent state sequences over emissions"
         }
       ],
@@ -437,7 +437,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "integer-coded HMM data"
         }
       ],
@@ -455,7 +455,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "sequence dependence that needs more history"
         }
       ],
@@ -473,7 +473,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "unordered set membership"
         }
       ],
@@ -491,7 +491,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "integer-coded set membership"
         }
       ],
@@ -509,7 +509,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "edit-style set differences"
         }
       ],
@@ -527,7 +527,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "step-aware edit behavior"
         }
       ],
@@ -545,7 +545,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "dense continuous vectors with full covariance"
         }
       ],
@@ -563,7 +563,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "continuous vectors with approximately independent dimensions"
         }
       ],
@@ -581,7 +581,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "ranked permutations and order data"
         }
       ],
@@ -599,7 +599,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "leave a field in place but exclude it from modeling"
         }
       ],
@@ -617,7 +617,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "model label-conditioned observations"
         }
       ],
@@ -635,7 +635,7 @@
       "status": "proposed",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "leave a field in place but exclude it from modeling"
         }
       ],

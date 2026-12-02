@@ -9,10 +9,10 @@ non-goals are in [`docs/scope.rst`](docs/scope.rst).
 ## Layers
 
 ```
- Layer 4  dmx.agent     MCP server, session, registry, tools      (planned: #218)
+ Layer 4  dmx.agent     MCP server, session, registry, tools      (done: #218)
  Layer 3  dmx.explore   profiles, queries, anomalies, embeddings  (planned: #239)
  Layer 2  dmx.search    scoring + structure search, SearchReport  (planned: #229)
- Layer 1  dmx.tabular   load_table, Schema/FieldSpec, to_records  (planned: #211)
+ Layer 1  dmx.tabular   load_table, Schema/FieldSpec, to_records  (done: #211)
  ───────────────────────────────────────────────────────────────────────────────
  Layer 0  engine (exists)
    0c  drivers     dmx.utils.{estimation, automatic, scores, metrics, htsne, humap}
@@ -110,7 +110,7 @@ extra, imported through the guards in `dmx.utils.optional` and
 | `optional` | mpi4py, umap-learn | `mpi4py`, `humap` |
 | `spark` / `distributed` | pyspark (+ mpi4py) | `utils/spark.py`, `stats/rdd_sampler.py` |
 | `viz` | matplotlib | plotting helpers |
-| `agent` | mcp, matplotlib | `dmx.agent` (planned) |
+| `agent` | mcp, matplotlib | `dmx.agent` |
 
 Importing `dmx.stats` must never pull in an extra.
 
@@ -135,5 +135,5 @@ run two ways:
 | A fitting or scoring helper | `dmx/utils/` now, `dmx/search/` once #229 lands | `docs/utils/` |
 | CSV/DataFrame handling | `dmx/tabular/` (#211) | — |
 | A query or explore function | `dmx/explore/` (#239) | — |
-| An agent tool | `dmx/agent/` (#218), with a privacy filter (D8) | skills |
-| Modeling knowledge for agents | `_references/` (evidence), `.codex/skills/` (workflow), `harness/knowledge/` (rules as data, each citing evidence) | `AGENTS.md` if it's a new entry point |
+| An agent tool | `dmx/agent/`, with a privacy filter (D8) | `docs/agent.rst`, `skills/src/dmx-agent-workflow/` |
+| Modeling knowledge for agents | `_references/` (evidence), `skills/src/` (workflow skills, one source; `.codex/skills/` and `.claude/skills/` are generated), `harness/knowledge/` (rules as data, each citing evidence) | `AGENTS.md` if it's a new entry point; run `python harness/gen_skills.py` after a skill edit |

@@ -4,7 +4,7 @@
 `torch_stats` just because PyTorch exists, because the user mentioned speed in
 the abstract, or because GPU acceleration sounds attractive in principle.
 
-The routing rule from [the `dmx-expert-orchestrator` skill](../.codex/skills/dmx-expert-orchestrator/SKILL.md) is
+The routing rule from [the `dmx-expert-orchestrator` skill](../skills/src/dmx-expert-orchestrator/SKILL.md) is
 stricter:
 
 - start with `dmx.stats`
@@ -136,7 +136,7 @@ For routine agent testing, prefer disabling Numba JIT.
 
 That repo stance is already visible in:
 
-- [the `dmx-expert-orchestrator` skill](../.codex/skills/dmx-expert-orchestrator/SKILL.md)
+- [the `dmx-expert-orchestrator` skill](../skills/src/dmx-expert-orchestrator/SKILL.md)
 - [../tests/examples/__init__.py](../tests/examples/__init__.py)
 - [../tests/torch_stats/conftest.py](../tests/torch_stats/conftest.py)
 - [../test_runner.sh](../test_runner.sh)

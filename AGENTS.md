@@ -11,14 +11,16 @@ file is a **map**: read it first, then open only what your task needs.
 |---|---|
 | Package layers, import rules, the distribution protocol | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | What's in and out of scope | [`docs/scope.rst`](docs/scope.rst) |
-| Product roadmap and decisions D1–D11 | [`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) |
+| Product roadmap and decisions D1–D22 | [`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) |
 | Detailed issue specs for the roadmap | [`harness/exec-plans/active/expert-agent-issues.md`](harness/exec-plans/active/expert-agent-issues.md) (headings use local numbers; dependencies use `#NNN`; map: [`issue-map.md`](harness/generated/issue-map.md)) |
 | Plan index and plan rules | [`harness/PLANS.md`](harness/PLANS.md) |
+| Running the tools: `dmx chat`, `Session`, and the `dmx-mcp` server | [`docs/agent.rst`](docs/agent.rst), [`notebooks/dmx_agent_session.ipynb`](notebooks/dmx_agent_session.ipynb) |
 | Which distributions support what (Fisher, posterior, keys, docs) | [`capability-matrix.md`](harness/generated/capability-matrix.md) (generated) |
 | Tech debt, quality grades, golden principles | [`tech-debt-tracker.md`](harness/exec-plans/tech-debt-tracker.md), [`QUALITY_SCORE.md`](harness/QUALITY_SCORE.md), [`GOLDEN_PRINCIPLES.md`](harness/GOLDEN_PRINCIPLES.md) |
 | Recurring agents that keep the harness current | [`agents/README.md`](harness/agents/README.md) |
 | How plans, debt, and quality are tracked | [`harness/exec-plans/active/harness-engineering.md`](harness/exec-plans/active/harness-engineering.md) |
 | Fisher humap (completed epic #276) | [`harness/exec-plans/completed/humap-fisher.md`](harness/exec-plans/completed/humap-fisher.md) |
+| Agent skills (one source, generated copies) and the user-facing `AGENTS.md` | [`skills/src/`](skills/src/), [`skills/dist/AGENTS.md`](skills/dist/AGENTS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md#agent-skills) |
 | Code style, CI gates, PR process | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | Seeds and reproducibility | [`docs/seeds.rst`](docs/seeds.rst) |
 
@@ -29,14 +31,21 @@ file is a **map**: read it first, then open only what your task needs.
   data shape to model structure. Each cites a quote from the references below,
   and CI checks the quote still exists. Start here when choosing a model.
 
-- **Workflow skills:** `.codex/skills/` (Codex today; a single source for
-  Claude and Codex is #226). They're plain markdown, and any agent can read
-  them.
+- **Workflow skills:** the one source is `skills/src/`. Don't edit
+  `.codex/skills/`, `.claude/skills/`, or `skills/dist/AGENTS.md`: run
+  `python harness/gen_skills.py` after editing the source (CI runs it with
+  `--check`). They're plain markdown, and any agent can read them.
   - `dmx-expert-orchestrator`: intake, data shape, routing. Start here for
     any modeling request.
+  - `dmx-agent-workflow`: the `dmx-mcp` tool workflow (profile, schema, fit,
+    diagnose, export) with the playbooks for choosing K, field families, keys,
+    and DPM.
   - `dmx-local-modeling`: building, fitting, and diagnosing models in code.
   - `dmx-python-implementation`: editing `src/dmx`.
   - `dmx-test-and-quality`: tests and CI gates.
+  - `skills/dist/AGENTS.md` is the generated, agent-agnostic file for people
+    who *use* dmx-learn. This file, the one you're reading, stays the
+    contributor map.
 - **Evidence base:** [`_references/`](_references/) has distilled notebooks
   and concepts. Cite these instead of guessing:
   - [`keys-and-parameter-sharing.md`](_references/keys-and-parameter-sharing.md)
@@ -47,7 +56,9 @@ file is a **map**: read it first, then open only what your task needs.
   - [`repo-canonical-examples.md`](_references/repo-canonical-examples.md)
 - **Benchmarks and rubric:** [`_benchmarks/`](_benchmarks/) holds the canonical
   prompts, [`evaluation-rubric.md`](_benchmarks/evaluation-rubric.md), and
-  [`fisher-humap.md`](_benchmarks/fisher-humap.md).
+  [`fisher-humap.md`](_benchmarks/fisher-humap.md). Scripted conversations that drive the
+  tools with a model, and their scorer, are in
+  [`_benchmarks/mvp_eval/`](_benchmarks/mvp_eval/README.md).
 - **Runnable examples:** `examples/` (`stats_examples`, `bstats_examples`,
   `utils_examples`, `mpi4py_examples`, `spark_examples`, `torch_examples`) and
   `notebooks/`. Datasets are in `data/`.
@@ -92,6 +103,7 @@ poetry run sphinx-build -W -b html docs/ docs/_build/html
 python harness/lint_plans.py && python harness/check_links.py   # plans, debt, links
 python harness/check_imports.py                      # layer rule (GP-06)
 python harness/check_knowledge.py                    # modeling rules and their evidence
+python harness/gen_skills.py                         # regenerate skill copies (--check in CI)
 python harness/check_issue_refs.py                   # plans and debt vs GitHub issue state
 poetry run python harness/gen_capability_matrix.py   # after adding or changing a family
 ```
@@ -104,13 +116,14 @@ edit a plan, the tracker, or a doc under `harness/`, also run the two
 ## Work tracking
 
 - Work is tracked in **GitHub issues**: `gh issue list --label agentic-dmx`.
-  Open epics: #218 (agent MVP), #229 (search), #239 (explore),
-  #249 (distributed), #255 (2.0), #260 (research). Done: #200, #205, #211
-  (tabular).
+  Open epics: #229 (search), #239 (explore), #249 (distributed), #255 (2.0),
+  #260 (research). Done: #200, #205, #211 (tabular), #218 (agent MVP; record in
+  `harness/exec-plans/completed/agent-mvp.md`).
 - Refer to an issue as `#NNN` in plans, commits, and PRs. Name a branch with
   the issue's "Suggested branch slug".
-- When an epic finishes, update the roadmap's Progress table and move its
-  plan to `harness/exec-plans/completed/` (rules: `harness/PLANS.md`).
+- When an epic finishes, update the roadmap's Progress table and give it a
+  record in `harness/exec-plans/completed/`. The roadmap itself moves when its
+  last epic closes (rules: `harness/PLANS.md`).
 
 ## Layout cheat sheet
 

@@ -16,13 +16,13 @@ CORPUS = Path(__file__).parent / "corpus"
 NAMES = sorted(p.name[: -len(".schema.json")] for p in CORPUS.glob("*.schema.json"))
 
 
-def test_corpus_has_ten_tables():
+def test_corpus_has_ten_tables() -> None:
     assert len(NAMES) == 10
     assert all((CORPUS / f"{n}.csv").is_file() for n in NAMES)
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_inference_matches_expected_schema(name):
+def test_inference_matches_expected_schema(name: str) -> None:
     expected = json.loads((CORPUS / f"{name}.schema.json").read_text())
     table = load_table(CORPUS / f"{name}.csv")
     inferred = infer_schema(table.df)
@@ -39,7 +39,7 @@ def test_inference_matches_expected_schema(name):
 
 
 @pytest.mark.parametrize("name", NAMES)
-def test_group_key_is_assigned_not_inferred(name):
+def test_group_key_is_assigned_not_inferred(name: str) -> None:
     expected = json.loads((CORPUS / f"{name}.schema.json").read_text())
     key = expected["group_key"]
     if key is None:

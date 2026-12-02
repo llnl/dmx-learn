@@ -101,7 +101,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "Build one field-level estimator per attribute"
         },
         {
@@ -134,7 +134,7 @@
           "quote": "Use keyed inner mixtures only for \"same latent components, different outer weights\" claims, and keep the key off the weight slot."
         },
         {
-          "path": ".codex/skills/dmx-expert-orchestrator/references/hierarchy-and-data-structure.md",
+          "path": "skills/src/dmx-expert-orchestrator/references/hierarchy-and-data-structure.md",
           "quote": "Grouping is a sharing decision layered on top of structure choice, not a replacement for structure choice."
         }
       ],
@@ -394,11 +394,11 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-expert-orchestrator/references/hierarchy-and-data-structure.md",
+          "path": "skills/src/dmx-expert-orchestrator/references/hierarchy-and-data-structure.md",
           "quote": "If the downstream task is underspecified, partially specified, or likely to evolve, fit a reusable shared model first."
         },
         {
-          "path": ".codex/skills/dmx-expert-orchestrator/references/hierarchy-and-data-structure.md",
+          "path": "skills/src/dmx-expert-orchestrator/references/hierarchy-and-data-structure.md",
           "quote": "the user states one fixed target and one fixed prediction or ranking task"
         }
       ],
@@ -424,7 +424,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "OptionalEstimator`: handle missing or optional values"
         }
       ],
@@ -447,7 +447,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "Do not force `SpearmanRankingEstimator` onto these problems unless the observation itself is a ranking or permutation."
         }
       ],
@@ -474,7 +474,7 @@
       "status": "documented",
       "evidence": [
         {
-          "path": ".codex/skills/dmx-local-modeling/references/model-routing.md",
+          "path": "skills/src/dmx-local-modeling/references/model-routing.md",
           "quote": "The main high-value route is a DPM over composite distributions for heterogeneous observations"
         }
       ],

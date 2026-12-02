@@ -2,7 +2,7 @@
 status: active
 kind: quality
 epic: untracked
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Quality score
@@ -51,19 +51,19 @@ unmeasured (TD-19). The refresher agent ([spec](agents/debt-quality-refresher.md
 
 | Layer | Overall | Tracking | Next step |
 |---|---|---|---|
-| 1. `dmx.tabular` | — | Epic #211 | #212 `Schema` and `FieldSpec` |
+| 1. `dmx.tabular` | **B** | Epic #211 (done) | Tested against a 10-table corpus. No user docs page (TD-47) |
 | 2. `dmx.search` | — | Epic #229 | #237 synthetic benchmark suite (no dependencies) |
 | 3. `dmx.explore` | — | Epic #239 | #240, #243, #246 can start now |
-| 4. `dmx.agent` | — | Epic #218 | #219 scaffold (`[agent]` extra exists) |
+| 4. `dmx.agent` | **B** | Epic #218 (done) | Thirteen tools tested, documented, and evaluated on Claude Haiku 5.5. No open-weight run (TD-42: #337), no keys in the tools (TD-36: #330), nested sequences unsupported (TD-43: #334). Limits in `docs/agent.rst` |
 | Distributed agent | — | Epic #249 | #250 `Engine` abstraction |
 
 ## Knowledge and process
 
 | Unit | Overall | Evidence | Gaps (debt, issues) |
 |---|---|---|---|
-| Skills (`.codex/skills/`, 4 skills, 567 lines) | **C** | Orchestrator, local modeling, implementation, and test skills exist and are specific | Codex only. Exclude distributed work (TD-10: #226, #253) |
+| Skills (`skills/src/`, 5 skills; generated Claude and Codex copies) | **B** | One source with CI-checked copies. A tool workflow skill with four playbooks, tested to name only tools, arguments, and APIs that exist | No scale-out guidance (TD-10: #253). Three playbooks missing, K rules unvalidated (TD-38). Syntactic reference check only (TD-37) |
 | References (`_references/`, 12 pages) | **B** | Distilled notebooks, keys, posterior reweighting, init and pseudo-counts, scaling | No index page. No reference covers `dmx.bstats` |
-| Benchmarks (`_benchmarks/`) | **B** | Canonical prompts, rubric, and the Fisher humap benchmark | Rubric has no schema, search, or export criteria (#228). Review issues #96, #97 open (TD-20) |
+| Benchmarks (`_benchmarks/`) | **B** | Canonical prompts, rubric, and the Fisher humap benchmark | One live Claude Haiku run is scored, no local model (TD-42). Review issues #96, #97 open (TD-20) |
 | Harness (this directory) | **B** | `AGENTS.md`, `ARCHITECTURE.md`, plan index, issue map, debt tracker | Plan lint, link check, import layers, the capability matrix, and the modeling-rule check run in CI. No issue-state check yet. Old filenames in 12 open issue bodies (TD-15) |
 | CI and contributor docs | **C** | Format, types, lint, docstring, docs build, and tests run in CI | Python 3.10 job added in H7 but not yet run on GitHub (TD-13). No coverage gate (TD-19) |
 

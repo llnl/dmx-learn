@@ -29,6 +29,8 @@ coverage.xml
 build/
 develop-eggs/
 dist/
+# the generated, agent-agnostic AGENTS.md is a tracked file (harness/gen_skills.py)
+!skills/dist/
 downloads/
 eggs/
 .eggs/
@@ -64,3 +66,6 @@ generate_prompt.sh
 _notes_on_epics.md
 fisher_humap_comparison.html
 run_tests.sh
+
+# dmx-mcp session directory
+.dmx/

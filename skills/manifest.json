@@ -1,0 +1,9 @@
+{
+  "skills": {
+    "dmx-expert-orchestrator": {"audience": "modeler"},
+    "dmx-agent-workflow": {"audience": "modeler"},
+    "dmx-local-modeling": {"audience": "modeler"},
+    "dmx-python-implementation": {"audience": "contributor"},
+    "dmx-test-and-quality": {"audience": "contributor"}
+  }
+}

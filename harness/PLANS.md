@@ -10,7 +10,7 @@ why, and what's left.
 
 | Plan | What it covers | Epics |
 |---|---|---|
-| [`expert-agent.md`](exec-plans/active/expert-agent.md) | Product roadmap: tabular → agent MVP → search → explore → distributed → 2.0. Decision log D1–D11 | #211 #218 #229 #239 #249 #255 #260 |
+| [`expert-agent.md`](exec-plans/active/expert-agent.md) | Product roadmap: tabular → agent MVP → search → explore → distributed → 2.0. Decision log D1–D22. Epics #211 and #218 are complete; open: #229 #239 #249 #255 #260 | #229 #239 #249 #255 #260 |
 | [`expert-agent-issues.md`](exec-plans/active/expert-agent-issues.md) | Issue specs used to create the epics above (local "Issue N" numbers) | same |
 | [`harness-engineering.md`](exec-plans/active/harness-engineering.md) | This harness: plans, debt, quality, CI checks, knowledge rules (H1–H10) | untracked |
 
@@ -20,6 +20,7 @@ why, and what's left.
 |---|---|---|
 | [`humap-fisher.md`](exec-plans/completed/humap-fisher.md) | Fisher-geometry `humap(representation="fisher")`, closed 2026-11-04. Follow-ups #312–#319 | #276 |
 | [`humap-fisher-issues.md`](exec-plans/completed/humap-fisher-issues.md) | Issue specs for #277–#292 | #276 |
+| [`agent-mvp.md`](exec-plans/completed/agent-mvp.md) | Agent MVP: `dmx-mcp`, `dmx chat`, `Session`, skills, and the Haiku 5.5 evaluation, closed 2026-12-01. Follow-ups #330 #333 #334 #336 #337 #338 | #218 |
 
 Also in `harness/`: [`exec-plans/tech-debt-tracker.md`](exec-plans/tech-debt-tracker.md)
 (known debt, one row each, owned by an issue), [`QUALITY_SCORE.md`](QUALITY_SCORE.md)
@@ -34,8 +35,10 @@ Each spec has front matter with `kind: agent-spec`.
 issue numbers. Regenerate it with `python harness/gen_issue_map.py` (needs
 `gh`); `--check` fails if it is stale.
 
-Epics 1 (#200) and 2 (#205) were planned and delivered inside
-`expert-agent.md`. Their record is that file's Progress table.
+Epics 1 (#200), 2 (#205), and 3 (#211) were planned and delivered inside
+`expert-agent.md`. Their record is that file's Progress table. Epic 4 (#218) has
+its own record, `exec-plans/completed/agent-mvp.md`; the roadmap stays active
+because Epics 5 to 9 are still open.
 
 ## Kinds of plan
 

@@ -1,6 +1,7 @@
 """Tests for ``dmx.tabular.schema`` (#212)."""
 
 import json
+from typing import Any
 
 import pytest
 
@@ -28,7 +29,7 @@ def _spec_for(role: Role) -> FieldSpec:
 
 
 @pytest.mark.parametrize("role", list(Role))
-def test_json_round_trip_every_role(role):
+def test_json_round_trip_every_role(role: Any) -> None:
     schema = Schema([_spec_for(role), FieldSpec("other", Role.CATEGORICAL)])
     again = Schema.from_json(schema.to_json())
     assert again == schema
@@ -36,7 +37,7 @@ def test_json_round_trip_every_role(role):
     assert Schema.from_json(schema.to_json(indent=None)) == schema
 
 
-def test_all_spec_roles_exist():
+def test_all_spec_roles_exist() -> None:
     expected = {
         "continuous", "positive_continuous", "count", "binary", "categorical",
         "id", "text_bag", "text_sequence", "set", "sequence", "datetime",
@@ -45,38 +46,38 @@ def test_all_spec_roles_exist():
     assert {r.value for r in Role} == expected
 
 
-def test_json_has_version():
+def test_json_has_version() -> None:
     assert json.loads(Schema().to_json())["version"] == SCHEMA_VERSION
 
 
-def test_string_role_is_converted():
-    assert FieldSpec("a", "count").role is Role.COUNT
+def test_string_role_is_converted() -> None:
+    assert FieldSpec("a", "count").role is Role.COUNT  # type: ignore[arg-type]
 
 
-def test_invalid_role():
+def test_invalid_role() -> None:
     with pytest.raises(SchemaError, match="Unknown role 'nope'"):
-        FieldSpec("a", "nope")
+        FieldSpec("a", "nope")  # type: ignore[arg-type]
 
 
-def test_invalid_family_for_role():
+def test_invalid_family_for_role() -> None:
     with pytest.raises(SchemaError, match="not valid for role 'text_bag'"):
         FieldSpec("a", Role.TEXT_BAG, family="Gaussian")
     with pytest.raises(SchemaError, match="Allowed families"):
         FieldSpec("a", Role.COUNT, family="Gaussian")
 
 
-def test_invalid_candidate():
+def test_invalid_candidate() -> None:
     with pytest.raises(SchemaError, match="candidate 'Poisson'"):
         FieldSpec("a", Role.CONTINUOUS, candidates=("Gaussian", "Poisson"))
 
 
-def test_group_key_is_carried_not_modeled():
+def test_group_key_is_carried_not_modeled() -> None:
     assert allowed_families(Role.GROUP_KEY) == ("Ignored",)
     with pytest.raises(SchemaError, match="not valid for role 'group_key'"):
         FieldSpec("g", Role.GROUP_KEY, family="Categorical")
 
 
-def test_bad_field_inputs():
+def test_bad_field_inputs() -> None:
     with pytest.raises(SchemaError, match="non-empty"):
         FieldSpec("", Role.COUNT)
     with pytest.raises(SchemaError, match="not the string"):
@@ -87,12 +88,12 @@ def test_bad_field_inputs():
         FieldSpec("a", Role.COUNT, options={"x": object()})
 
 
-def test_duplicate_names_rejected():
+def test_duplicate_names_rejected() -> None:
     with pytest.raises(SchemaError, match="Duplicate"):
         Schema([FieldSpec("a", Role.COUNT), FieldSpec("a", Role.BINARY)])
 
 
-def test_from_json_errors():
+def test_from_json_errors() -> None:
     with pytest.raises(SchemaError, match="not valid JSON"):
         Schema.from_json("{")
     with pytest.raises(SchemaError, match="'version'"):
@@ -107,12 +108,15 @@ def test_from_json_errors():
         Schema.from_json(
             '{"version": 1, "fields": [{"name": "a", "role": "count", "x": 1}]}'
         )
-    bad = '{"version": 1, "fields": [{"name": "a", "role": "count", "family": "Gaussian"}]}'
+    bad = (
+        '{"version": 1, "fields": '
+        '[{"name": "a", "role": "count", "family": "Gaussian"}]}'
+    )
     with pytest.raises(SchemaError, match="not valid for role"):
         Schema.from_json(bad)
 
 
-def test_edit_helpers():
+def test_edit_helpers() -> None:
     schema = Schema(
         [
             FieldSpec("zip", Role.POSITIVE_CONTINUOUS, family="Gamma",
@@ -137,7 +141,7 @@ def test_edit_helpers():
     assert len(schema) == 1 and "n" in schema and "zip" not in schema
 
 
-def test_set_role_keeps_valid_family():
+def test_set_role_keeps_valid_family() -> None:
     schema = Schema([FieldSpec("a", Role.POSITIVE_CONTINUOUS, family="Gamma")])
     schema.set_role("a", Role.POSITIVE_CONTINUOUS)
     assert schema["a"].family == "Gamma"
@@ -145,7 +149,7 @@ def test_set_role_keeps_valid_family():
     assert schema["a"].family is None
 
 
-def test_failed_edit_leaves_schema_unchanged():
+def test_failed_edit_leaves_schema_unchanged() -> None:
     schema = Schema([FieldSpec("a", Role.COUNT, family="Poisson")])
     before = Schema.from_json(schema.to_json())
     with pytest.raises(SchemaError):
@@ -159,7 +163,7 @@ def test_failed_edit_leaves_schema_unchanged():
     assert schema == before
 
 
-def test_add_and_misc():
+def test_add_and_misc() -> None:
     schema = Schema().add(FieldSpec("a", Role.BINARY))
     assert [f.name for f in schema] == ["a"]
     assert "Schema(" in repr(schema)
@@ -168,3 +172,14 @@ def test_add_and_misc():
         schema.add("a")  # type: ignore[arg-type]
     with pytest.raises(SchemaError):
         allowed_families("nope")
+
+
+def test_set_sensitive_and_optional_flags() -> None:
+    schema = Schema([FieldSpec("a", Role.CATEGORICAL), FieldSpec("b", Role.CONTINUOUS)])
+    assert schema.set_sensitive("a") is schema
+    assert schema["a"].sensitive and not schema["b"].sensitive
+    schema.set_sensitive("a", False).set_optional("b")
+    assert not schema["a"].sensitive and schema["b"].optional
+    assert schema.names == ("a", "b")
+    with pytest.raises(SchemaError):
+        schema.set_sensitive("missing")

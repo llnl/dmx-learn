@@ -97,8 +97,8 @@ The available extras and Poetry groups are summarized below.
      - Plotting helpers for explore results
    * - ``agent``
      - ``pip install .[agent]`` or ``poetry install -E agent``
-     - mcp (official MCP Python SDK), matplotlib
-     - The ``dmx-mcp`` expert agent server (in development)
+     - mcp (official MCP Python SDK), matplotlib, umap-learn
+     - The ``dmx-mcp`` expert agent server, ``dmx chat``, and ``dmx.agent.Session`` (see :doc:`agent` and :doc:`cli`)
    * - ``all``
      - ``pip install .[all]`` or ``poetry install -E all``
      - All optional dependencies
