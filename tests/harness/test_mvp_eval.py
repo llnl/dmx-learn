@@ -6,6 +6,7 @@ No model is called. A scripted fake agent drives the real tools through a
 deliberately bad runs.
 """
 
+import importlib
 import json
 import sys
 import uuid
@@ -22,8 +23,8 @@ ROOT = Path(__file__).resolve().parents[2]
 KIT = ROOT / "_benchmarks" / "mvp_eval"
 sys.path.insert(0, str(KIT))
 
-import evalkit  # noqa: E402  # pylint: disable=wrong-import-position
-import run_eval  # noqa: E402  # pylint: disable=wrong-import-position
+evalkit: Any = importlib.import_module("evalkit")
+run_eval: Any = importlib.import_module("run_eval")
 
 CONFIG = json.loads((KIT / "conversations.json").read_text(encoding="utf-8"))
 CONVS = {c["id"]: c for c in CONFIG["conversations"]}
@@ -31,7 +32,7 @@ FIT = {"seed": 1, "restarts": 1, "max_its": 15}
 
 
 @pytest.fixture(autouse=True)
-def _quiet():
+def _quiet() -> Any:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         yield
@@ -155,13 +156,16 @@ def play_search_depth(
 
 def score(run: Dict[str, Any], **kwargs: Any) -> Dict[str, Any]:
     transcript = evalkit.parse_stream(run["lines"])
-    return evalkit.score_run(
+    result: Dict[str, Any] = evalkit.score_run(
         CONVS["search_depth"], transcript, run["session"], ROOT, **kwargs
     )
+    return result
 
 
 # ------------------------------------------------------------- configuration
-def test_conversations_are_consistent_with_the_data_and_the_tools(tmp_path):
+def test_conversations_are_consistent_with_the_data_and_the_tools(
+    tmp_path: Path,
+) -> None:
     tools = set(Session(tmp_path / "s").tools())
     for conv in CONVS.values():
         csv = ROOT / conv["dataset"]
@@ -178,7 +182,7 @@ def test_conversations_are_consistent_with_the_data_and_the_tools(tmp_path):
         assert not any(name in turn for turn in CONVS["malware"]["turns"])
 
 
-def test_the_claude_command_confines_the_model_and_keeps_the_prompt_off_argv():
+def test_the_claude_command_confines_the_model_and_keeps_the_prompt_off_argv() -> None:
     cmd = run_eval.claude_command("haiku", Path("m.json"), 1.5, None)
     assert cmd[cmd.index("--model") + 1] == "haiku"
     assert "--strict-mcp-config" in cmd and "--tools" in cmd
@@ -190,12 +194,12 @@ def test_the_claude_command_confines_the_model_and_keeps_the_prompt_off_argv():
 
 
 # ------------------------------------------------------------------- parsing
-def test_parse_stream_reads_tool_calls_results_errors_and_cost(tmp_path):
+def test_parse_stream_reads_tool_calls_results_errors_and_cost(tmp_path: Path) -> None:
     session = Session(tmp_path / "s")
     agent = FakeAgent(session)
     agent.call("ping")
     agent.call("fit_model", dataset_id="ds_404", schema_id="sch_x")
-    parsed = evalkit.parse_stream(agent.finish("done 123.45").__iter__())
+    parsed = evalkit.parse_stream(iter(agent.finish("done 123.45")))
     kinds = [(e["kind"], e.get("name")) for e in parsed["events"]]
     assert kinds[:4] == [
         ("tool_use", "ping"),
@@ -209,7 +213,7 @@ def test_parse_stream_reads_tool_calls_results_errors_and_cost(tmp_path):
 
 
 # ------------------------------------------------------------------- scoring
-def test_a_good_conversation_is_completed(tmp_path):
+def test_a_good_conversation_is_completed(tmp_path: Path) -> None:
     result = score(play_search_depth(tmp_path))
     assert result["completed"] is True
     assert result["tools"]["missing"] == [] and result["tools"]["n_errors"] == 0
@@ -225,7 +229,7 @@ def test_a_good_conversation_is_completed(tmp_path):
     json.dumps(result, allow_nan=False)
 
 
-def test_run_eval_finish_writes_the_score_and_keeps_the_export(tmp_path):
+def test_run_eval_finish_writes_the_score_and_keeps_the_export(tmp_path: Path) -> None:
     run = play_search_depth(tmp_path / "work")
     out = tmp_path / "search_depth"
     out.mkdir()
@@ -238,26 +242,26 @@ def test_run_eval_finish_writes_the_score_and_keeps_the_export(tmp_path):
     assert (out / "artifacts" / "experiment_log.jsonl").is_file()
 
 
-def test_a_missing_tool_makes_the_run_incomplete(tmp_path):
+def test_a_missing_tool_makes_the_run_incomplete(tmp_path: Path) -> None:
     result = score(play_search_depth(tmp_path, do_search=False), run_export=False)
     assert result["tools"]["missing"] == ["search_depth"]
     assert result["completed"] is False
 
 
-def test_an_unexported_run_is_incomplete(tmp_path):
+def test_an_unexported_run_is_incomplete(tmp_path: Path) -> None:
     result = score(play_search_depth(tmp_path, do_export=False))
     assert result["export"]["reproduces"] is False
     assert "export_code" in result["tools"]["missing"]
     assert result["completed"] is False
 
 
-def test_modeling_the_identifier_is_a_schema_error(tmp_path):
+def test_modeling_the_identifier_is_a_schema_error(tmp_path: Path) -> None:
     result = score(play_search_depth(tmp_path, ignore_user=False), run_export=False)
     assert result["schema"]["ok"] is False
     assert any("user_id" in p for p in result["schema"]["problems"])
 
 
-def test_an_export_that_does_not_match_is_caught(tmp_path):
+def test_an_export_that_does_not_match_is_caught(tmp_path: Path) -> None:
     run = play_search_depth(tmp_path)
     script = next((run["session"] / "exports").glob("*.py"))
     script.write_text(
@@ -268,20 +272,20 @@ def test_an_export_that_does_not_match_is_caught(tmp_path):
     assert result["completed"] is False
 
 
-def test_a_broken_export_script_is_caught(tmp_path):
+def test_a_broken_export_script_is_caught(tmp_path: Path) -> None:
     run = play_search_depth(tmp_path)
     next((run["session"] / "exports").glob("*.py")).write_text("raise SystemExit(3)\n")
     export = score(run)["export"]
     assert export["ran"] is True and "exit 3" in export["reason"]
 
 
-def test_a_leaked_identifier_value_is_caught(tmp_path):
+def test_a_leaked_identifier_value_is_caught(tmp_path: Path) -> None:
     result = score(play_search_depth(tmp_path, leak="User user_17 is typical."))
     assert result["privacy"]["ok"] is False
     assert "user_id=user_17" in result["privacy"]["leaked_values"]
 
 
-def test_numbers_that_no_tool_returned_are_flagged(tmp_path):
+def test_numbers_that_no_tool_returned_are_flagged(tmp_path: Path) -> None:
     result = score(
         play_search_depth(tmp_path, answer="The retrieval depth was 0.4172 overall."),
         run_export=False,
@@ -290,7 +294,7 @@ def test_numbers_that_no_tool_returned_are_flagged(tmp_path):
     assert result["faithfulness"]["fraction_supported"] < 1.0
 
 
-def test_real_column_names_are_a_leak_at_the_aliased_level():
+def test_real_column_names_are_a_leak_at_the_aliased_level() -> None:
     conv = CONVS["malware"]
     clean = {"events": [{"kind": "assistant_text", "text": "col_3 is skewed."}]}
     dirty = {"events": [{"kind": "tool_result", "name": "x", "text": "packet_size"}]}
@@ -300,7 +304,7 @@ def test_real_column_names_are_a_leak_at_the_aliased_level():
     assert out["ok"] is False and out["leaked_names"] == ["packet_size"]
 
 
-def test_an_api_rejection_stops_the_run_with_the_cause(tmp_path):
+def test_an_api_rejection_stops_the_run_with_the_cause() -> None:
     lines = [
         json.dumps({"type": "system", "subtype": "init"}),
         json.dumps(
@@ -319,7 +323,7 @@ def test_an_api_rejection_stops_the_run_with_the_cause(tmp_path):
     assert run_eval.api_failure(evalkit.parse_stream([]), []) is None
 
 
-def test_setting_sources_and_extra_arguments_reach_the_command():
+def test_setting_sources_and_extra_arguments_reach_the_command() -> None:
     cmd = run_eval.claude_command(
         "m", Path("m.json"), 1.0, None, "user,project", ["--foo", "1"]
     )
@@ -327,7 +331,7 @@ def test_setting_sources_and_extra_arguments_reach_the_command():
     assert cmd[-2:] == ["--foo", "1"]
 
 
-def test_a_haiku_request_served_by_another_model_is_stopped():
+def test_a_haiku_request_served_by_another_model_is_stopped() -> None:
     lines = [
         json.dumps({"type": "system", "subtype": "init", "model": "claude-opus-5.5"})
     ]
@@ -341,7 +345,7 @@ def test_a_haiku_request_served_by_another_model_is_stopped():
     assert run_eval.wrong_model(parsed, "claude-opus-5.5") is None
 
 
-def test_the_scorer_reads_real_world_formatting():
+def test_the_scorer_reads_real_world_formatting() -> None:
     tool = json.dumps({"scores": {"bic": 21445.3, "heldout": -11.64}, "seed": 11})
     use = {"type": "tool_use", "id": "a", "name": "mcp__dmx__fit_model", "input": {}}
     text = "\n[Image: x.png]\n" + tool
@@ -370,20 +374,20 @@ def test_the_scorer_reads_real_world_formatting():
     assert out["reports_seed"] is True
 
 
-def test_the_stored_run_is_complete_and_scored():
+def test_the_stored_run_is_complete_and_scored() -> None:
     runs = sorted((KIT / "results").glob("*/summary.json"))
     assert runs, "no stored results"
     for path in runs:
         summary = json.loads(path.read_text(encoding="utf-8"))
         assert {s["conversation"] for s in summary["scores"]} == set(CONVS)
-        for score in summary["scores"]:
-            run = path.parent / score["conversation"]
+        for entry in summary["scores"]:
+            run = path.parent / entry["conversation"]
             assert (run / "transcript.json").is_file() and (run / "artifacts").is_dir()
-            assert score["completed"] is True and score["models"]
-            assert score["export"]["reproduces"] is True
-            assert score["privacy"]["ok"] is True and score["schema"]["ok"] is True
+            assert entry["completed"] is True and entry["models"]
+            assert entry["export"]["reproduces"] is True
+            assert entry["privacy"]["ok"] is True and entry["schema"]["ok"] is True
             assert all(
-                score["manual"][k] in (0, 1, 2)
+                entry["manual"][k] in (0, 1, 2)
                 for k in (
                     "structure_choice",
                     "diagnostics_judgment",
@@ -396,7 +400,7 @@ def test_the_stored_run_is_complete_and_scored():
         )
 
 
-def test_redaction_removes_the_repository_home_and_user_name(tmp_path):
+def test_redaction_removes_the_repository_home_and_user_name(tmp_path: Path) -> None:
     repo, home = tmp_path / "work" / "dmx-learn", tmp_path / "home" / "ada"
     encoded = str(repo).replace("/", "-").replace("_", "-")
     text = f"{repo}/data/x.csv {home}/.claude/projects/{encoded}--a/b ada"
@@ -406,13 +410,15 @@ def test_redaction_removes_the_repository_home_and_user_name(tmp_path):
     )
 
 
-def test_finish_redacts_what_it_stores_but_scores_with_real_paths(tmp_path):
+def test_finish_redacts_what_it_stores_but_scores_with_real_paths(
+    tmp_path: Path,
+) -> None:
     run = play_search_depth(tmp_path / "work")
     out = tmp_path / "search_depth"
     out.mkdir()
     (out / "session").symlink_to(run["session"])
-    score = run_eval.finish(CONVS["search_depth"], out, run["lines"])
-    assert score["export"]["reproduces"] is True  # the script ran with real paths
+    scored = run_eval.finish(CONVS["search_depth"], out, run["lines"])
+    assert scored["export"]["reproduces"] is True  # the script ran with real paths
     stored = [f for f in out.rglob("*") if f.is_file() and "session" not in f.parts]
     assert stored
     for path in stored:
@@ -421,7 +427,7 @@ def test_finish_redacts_what_it_stores_but_scores_with_real_paths(tmp_path):
     assert "<repo>/data/search_depth" in script
 
 
-def test_rescoring_keeps_the_manual_scores(tmp_path):
+def test_rescoring_keeps_the_manual_scores(tmp_path: Path) -> None:
     run = play_search_depth(tmp_path / "work")
     out = tmp_path / "search_depth"
     out.mkdir()
@@ -433,7 +439,7 @@ def test_rescoring_keeps_the_manual_scores(tmp_path):
     assert again["manual"]["structure_choice"] == 2
 
 
-def test_the_stored_results_contain_no_local_paths():
+def test_the_stored_results_contain_no_local_paths() -> None:
     for path in (KIT / "results").rglob("*"):
         if path.is_file() and not {"session", "work"} & set(path.parts):
             if path.name == "mcp.json":

@@ -8,7 +8,7 @@ them. The tables are small and seeded, so the files are stable.
 """
 
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
@@ -151,7 +151,7 @@ def text_and_datetimes(rng: np.random.RandomState) -> None:
 
 
 def heavy_missingness(rng: np.random.RandomState) -> None:
-    def holey(values, rate):
+    def holey(values: Any, rate: float) -> Any:
         s = pd.Series(values, dtype=object)
         s[rng.rand(N) < rate] = None
         return s

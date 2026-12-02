@@ -5,6 +5,8 @@ import json
 import pathlib
 import shutil
 import sys
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -16,7 +18,6 @@ from dmx.agent import (
     StoreError,
     Tool,
     ToolError,
-    ToolRegistry,
     ToolResult,
     default_registry,
 )
@@ -25,7 +26,7 @@ from dmx.utils.estimation import best_of
 
 
 @pytest.fixture(name="table")
-def fixture_table():
+def fixture_table() -> Any:
     rng = np.random.RandomState(0)
     z = rng.randint(0, 2, 200)
     df = pd.DataFrame(
@@ -37,7 +38,7 @@ def fixture_table():
     return load_table(df)
 
 
-def _fit(table, schema, seed=3):
+def _fit(table: Any, schema: Any, seed: int = 3) -> Any:
     records = table.to_records(schema)
     rng = np.random.RandomState(seed)
     est = schema.to_estimator("mixture", 2)
@@ -45,12 +46,12 @@ def _fit(table, schema, seed=3):
     return model, records
 
 
-def _loglik(model, records):
+def _loglik(model: Any, records: Any) -> Any:
     enc = model.dist_to_encoder().seq_encode(records)
     return float(np.sum(model.seq_log_density(enc)))
 
 
-def test_new_session_layout_and_default_privacy(tmp_path):
+def test_new_session_layout_and_default_privacy(tmp_path: Path) -> None:
     store = SessionStore(tmp_path / ".dmx")
     for sub in ("datasets", "schemas", "models", "plots"):
         assert (store.root / sub).is_dir()
@@ -59,7 +60,9 @@ def test_new_session_layout_and_default_privacy(tmp_path):
         store.set_privacy("public")
 
 
-def test_session_survives_restart_and_models_reload_identically(tmp_path, table):
+def test_session_survives_restart_and_models_reload_identically(
+    tmp_path: Path, table: Any
+) -> None:
     store = SessionStore(tmp_path, privacy="aliased")
     schema = table.infer_schema()
     schema_id = store.add_schema(schema)
@@ -90,7 +93,7 @@ def test_session_survives_restart_and_models_reload_identically(tmp_path, table)
     assert [d.name for d in again.list_datasets()] == ["toy"]
 
 
-def test_ids_are_sequential_and_schema_ids_are_content_hashes(tmp_path):
+def test_ids_are_sequential_and_schema_ids_are_content_hashes(tmp_path: Path) -> None:
     store = SessionStore(tmp_path)
     a = Schema([FieldSpec("x", Role.CONTINUOUS)])
     b = Schema([FieldSpec("y", Role.CONTINUOUS)])
@@ -103,7 +106,7 @@ def test_ids_are_sequential_and_schema_ids_are_content_hashes(tmp_path):
     assert SessionStore(tmp_path).add_model("three").id == "m_0003"
 
 
-def test_lineage_and_reference_checks(tmp_path):
+def test_lineage_and_reference_checks(tmp_path: Path) -> None:
     store = SessionStore(tmp_path)
     root = store.add_model("a")
     child = store.add_model("b", parent_id=root.id)
@@ -121,7 +124,7 @@ def test_lineage_and_reference_checks(tmp_path):
     assert len(store.list_models()) == 3  # failed adds leave nothing behind
 
 
-def test_plot_path_rejects_directories(tmp_path):
+def test_plot_path_rejects_directories(tmp_path: Path) -> None:
     store = SessionStore(tmp_path)
     assert store.plot_path("embed.png") == tmp_path / "plots" / "embed.png"
     for bad in ("../x.png", "a/b.png", "", ".."):
@@ -129,11 +132,11 @@ def test_plot_path_rejects_directories(tmp_path):
             store.plot_path(bad)
 
 
-def test_experiment_log_records_every_call_append_only(tmp_path):
+def test_experiment_log_records_every_call_append_only(tmp_path: Path) -> None:
     store = SessionStore(tmp_path)
     reg = default_registry(observer=store.record_call)
 
-    def boom(_args):
+    def boom(_args: Any) -> ToolResult:
         raise RuntimeError("bad fit")
 
     reg.register(Tool("boom", "d", {"type": "object"}, boom))
@@ -164,14 +167,14 @@ def test_experiment_log_records_every_call_append_only(tmp_path):
     assert "RuntimeError: bad fit" in log[2]["error"]
     assert all(r["privacy"] == "summaries" for r in log)
 
-    first = pathlib.Path(tmp_path, "experiment_log.jsonl").read_text()
+    first = pathlib.Path(tmp_path, "experiment_log.jsonl").read_text(encoding="utf-8")
     reg.call("ping")  # a reopened store appends rather than rewrites
     SessionStore(tmp_path).log_call("later", {})
-    text = pathlib.Path(tmp_path, "experiment_log.jsonl").read_text()
+    text = pathlib.Path(tmp_path, "experiment_log.jsonl").read_text(encoding="utf-8")
     assert text.startswith(first) and len(text.splitlines()) == 6
 
 
-def test_read_log_skips_a_truncated_last_line(tmp_path):
+def test_read_log_skips_a_truncated_last_line(tmp_path: Path) -> None:
     store = SessionStore(tmp_path)
     store.log_call("ping", {})
     with open(tmp_path / "experiment_log.jsonl", "a", encoding="utf-8") as handle:
@@ -179,7 +182,7 @@ def test_read_log_skips_a_truncated_last_line(tmp_path):
     assert [r["tool"] for r in store.read_log()] == ["ping"]
 
 
-def test_newer_format_is_rejected(tmp_path):
+def test_newer_format_is_rejected(tmp_path: Path) -> None:
     SessionStore(tmp_path)
     meta = tmp_path / "session.json"
     data = json.loads(meta.read_text())
@@ -189,14 +192,17 @@ def test_newer_format_is_rejected(tmp_path):
         SessionStore(tmp_path)
 
 
-def test_dmx_mcp_process_logs_calls_to_the_session_dir(tmp_path):
+def test_dmx_mcp_process_logs_calls_to_the_session_dir(tmp_path: Path) -> None:
     pytest.importorskip("mcp")
-    from mcp import Client, StdioServerParameters
+    from mcp import (  # pylint: disable=import-outside-toplevel
+        Client,
+        StdioServerParameters,
+    )
 
     exe = shutil.which("dmx-mcp", path=str(pathlib.Path(sys.executable).parent))
     assert exe is not None
 
-    async def run():
+    async def run() -> None:
         params = StdioServerParameters(
             command=exe, args=["--session-dir", str(tmp_path), "--privacy", "aliased"]
         )

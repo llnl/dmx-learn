@@ -38,21 +38,21 @@ BUILTINS = {"eval", "str", "len", "print", "range", "int", "float", "dict", "lis
 
 
 # ------------------------------------------------------------------ helpers
-@pytest.fixture(scope="module")
-def registry(tmp_path_factory: pytest.TempPathFactory) -> Any:
+@pytest.fixture(scope="module", name="registry")
+def fixture_registry(tmp_path_factory: pytest.TempPathFactory) -> Any:
     """Return the registry the server builds, with a session store."""
     store = SessionStore(tmp_path_factory.mktemp("session"))
     return default_registry(store=store)
 
 
-@pytest.fixture(scope="module")
-def tools(registry: Any) -> Dict[str, Any]:
+@pytest.fixture(scope="module", name="tools")
+def fixture_tools(registry: Any) -> Dict[str, Any]:
     """Map tool names to tools."""
     return {tool.name: tool for tool in registry.tools()}
 
 
-@pytest.fixture(scope="module")
-def defined_names() -> Set[str]:
+@pytest.fixture(scope="module", name="defined_names")
+def fixture_defined_names() -> Set[str]:
     """Names of every function and class defined in ``src/dmx``."""
     names: Set[str] = set()
     for path in (REPO / "src" / "dmx").rglob("*.py"):
@@ -194,8 +194,8 @@ def test_dist_agents_md_lists_only_modeler_skills() -> None:
     assert "`dmx-test-and-quality`" not in text
 
 
-@pytest.fixture
-def sandbox(tmp_path: Path) -> Path:
+@pytest.fixture(name="sandbox")
+def fixture_sandbox(tmp_path: Path) -> Path:
     """Copy the sources and the generated files to a scratch repository."""
     shutil.copytree(REPO / "skills", tmp_path / "skills")
     for folder in (".codex", ".claude"):
@@ -262,7 +262,7 @@ def test_relative_links_in_generated_skills_resolve() -> None:
                     continue
                 if not (path.parent / target).resolve().exists():
                     broken.append(f"{path.relative_to(REPO)}: {target}")
-    assert broken == []
+    assert not broken
 
 
 # ------------------------------------------------------ references that exist
@@ -307,7 +307,7 @@ def test_skills_reference_only_things_that_exist(
     for path, text in skill_texts(REPO / gen_skills.TARGETS[folder]).items():
         for problem in reference_problems(text, tools, defined_names):
             problems.append(f"{path.relative_to(REPO)}: {problem}")
-    assert problems == []
+    assert not problems
 
 
 # -------------------------------------- the checker itself must be able to fail

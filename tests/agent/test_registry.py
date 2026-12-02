@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+from typing import Any, List
 
 import pytest
 
@@ -15,7 +16,7 @@ SCHEMA = {
 }
 
 
-def _tool(name="double", **kw):
+def _tool(name: str = "double", **kw: Any) -> Any:
     return Tool(
         name=name,
         description="Double x.",
@@ -25,14 +26,14 @@ def _tool(name="double", **kw):
     )
 
 
-def test_register_and_call():
+def test_register_and_call() -> None:
     reg = ToolRegistry()
     reg.register(_tool())
     assert reg.call("double", {"x": 4}).data == {"y": 8}
     assert [t.name for t in reg.tools()] == ["double"]
 
 
-def test_duplicate_and_bad_schema_rejected():
+def test_duplicate_and_bad_schema_rejected() -> None:
     reg = ToolRegistry()
     reg.register(_tool())
     with pytest.raises(ValueError, match="already registered"):
@@ -42,7 +43,7 @@ def test_duplicate_and_bad_schema_rejected():
         reg.register(bad)
 
 
-def test_unknown_tool_missing_and_extra_arguments():
+def test_unknown_tool_missing_and_extra_arguments() -> None:
     reg = ToolRegistry()
     reg.register(_tool())
     with pytest.raises(ToolError, match="Unknown tool"):
@@ -53,8 +54,8 @@ def test_unknown_tool_missing_and_extra_arguments():
         reg.call("double", {"x": 1, "z": 2})
 
 
-def test_handler_stdout_is_redirected(capsys):
-    def noisy(args):
+def test_handler_stdout_is_redirected(capsys: pytest.CaptureFixture[str]) -> None:
+    def noisy(_args: Any) -> Any:
         print("this must not reach stdout")
         return ToolResult(data={"ok": True})
 
@@ -66,10 +67,10 @@ def test_handler_stdout_is_redirected(capsys):
     assert "must not reach stdout" in captured.err
 
 
-def test_output_filter_applies_only_to_data_tools():
+def test_output_filter_applies_only_to_data_tools() -> None:
     seen = []
 
-    def flt(tool, result):
+    def flt(tool: Any, _result: Any) -> Any:
         seen.append(tool.name)
         return ToolResult(data={"filtered": True})
 
@@ -81,17 +82,22 @@ def test_output_filter_applies_only_to_data_tools():
     assert seen == ["with_data"]
 
 
-def test_every_tool_is_filtered_or_declares_no_data():
+def test_every_tool_is_filtered_or_declares_no_data() -> None:
     """GP-09: tools either go through the filter or declare returns_data=False."""
-    calls = []
+    calls: List[str] = []
+
+    def record(tool: Any, result: Any) -> Any:
+        calls.append(tool.name)
+        return result
+
     reg = default_registry()
-    reg._output_filter = lambda tool, result: calls.append(tool.name) or result
+    reg._output_filter = record  # pylint: disable=protected-access
     for tool in reg.tools():
         reg.call(tool.name)
         assert tool.returns_data == (tool.name in calls)
 
 
-def test_import_agent_stays_light():
+def test_import_agent_stays_light() -> None:
     code = (
         "import sys, dmx.agent; "
         "assert not {'mcp', 'matplotlib', 'dmx.stats'} & set(sys.modules)"

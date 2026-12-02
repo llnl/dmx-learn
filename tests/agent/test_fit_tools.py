@@ -3,6 +3,7 @@
 import json
 import warnings
 from pathlib import Path
+from typing import Any, Optional
 
 import pytest
 
@@ -16,14 +17,14 @@ FAST = {"restarts": 2, "max_its": 25}
 
 
 @pytest.fixture(autouse=True)
-def _quiet_numpy():
+def _quiet_numpy() -> Any:
     # the Bayesian code warns on rows with zero density; not what is tested
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         yield
 
 
-def _session(tmp_path, privacy=None):
+def _session(tmp_path: Path, privacy: Optional[str] = None) -> Any:
     store = SessionStore(tmp_path / ".dmx", privacy=privacy)
     reg = default_registry(
         observer=store.record_call,
@@ -34,7 +35,7 @@ def _session(tmp_path, privacy=None):
     return store, reg
 
 
-def _prepared(reg, path, ignore):
+def _prepared(reg: Any, path: Path, ignore: Any) -> Any:
     """Load a file, propose a schema, and ignore ``ignore`` fields."""
     ds = reg.call("load_table", {"path": str(path)}).data["dataset_id"]
     sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]
@@ -44,13 +45,13 @@ def _prepared(reg, path, ignore):
 
 
 @pytest.fixture(name="search")
-def fixture_search(tmp_path):
+def fixture_search(tmp_path: Path) -> Any:
     store, reg = _session(tmp_path)
     ds, sch = _prepared(reg, SEARCH, ["user_id", "process_id"])
     return store, reg, ds, sch
 
 
-def test_tools_are_registered(tmp_path):
+def test_tools_are_registered(tmp_path: Path) -> None:
     _, reg = _session(tmp_path)
     assert {"fit_model", "auto_model", "compare_models"} <= {
         t.name for t in reg.tools()
@@ -60,7 +61,7 @@ def test_tools_are_registered(tmp_path):
 @pytest.mark.parametrize(
     "args", [{"structure": "composite"}, {"structure": "mixture", "k": 2}]
 )
-def test_fit_model_registers_scores_and_seed(search, args):
+def test_fit_model_registers_scores_and_seed(search: Any, args: Any) -> None:
     store, reg, ds, sch = search
     out = reg.call(
         "fit_model", {"dataset_id": ds, "schema_id": sch, "seed": 11, **FAST, **args}
@@ -82,7 +83,7 @@ def test_fit_model_registers_scores_and_seed(search, args):
     assert store.load_model(entry.id) is not None
 
 
-def test_fit_model_dpm_reports_effective_components(search):
+def test_fit_model_dpm_reports_effective_components(search: Any) -> None:
     store, reg, ds, sch = search
     out = reg.call(
         "fit_model",
@@ -101,7 +102,7 @@ def test_fit_model_dpm_reports_effective_components(search):
     assert scores["heldout_ll_per_obs"] is not None
 
 
-def test_omitted_seed_is_drawn_reported_and_repeatable(search):
+def test_omitted_seed_is_drawn_reported_and_repeatable(search: Any) -> None:
     _, reg, ds, sch = search
     base = {"dataset_id": ds, "schema_id": sch, "structure": "mixture", "k": 2, **FAST}
     first = reg.call("fit_model", base).data
@@ -110,7 +111,7 @@ def test_omitted_seed_is_drawn_reported_and_repeatable(search):
     assert again["scores"] == first["scores"]
 
 
-def test_compare_is_deterministic_for_fixed_seeds(search):
+def test_compare_is_deterministic_for_fixed_seeds(search: Any) -> None:
     _, reg, ds, sch = search
     ids = []
     for _ in range(2):
@@ -139,7 +140,7 @@ def test_compare_is_deterministic_for_fixed_seeds(search):
     assert by_bic["leaderboard"][0]["k"] in (1, 2)
 
 
-def test_compare_flags_models_that_are_not_comparable(search):
+def test_compare_flags_models_that_are_not_comparable(search: Any) -> None:
     _, reg, ds, sch = search
     a = reg.call("fit_model", {"dataset_id": ds, "schema_id": sch, "seed": 1, **FAST})
     b = reg.call(
@@ -157,7 +158,7 @@ def test_compare_flags_models_that_are_not_comparable(search):
         reg.call("compare_models", {"model_ids": [a.data["model_id"]], "sort_by": "x"})
 
 
-def test_unseen_categories_stop_a_validated_fit_with_advice(tmp_path):
+def test_unseen_categories_stop_a_validated_fit_with_advice(tmp_path: Path) -> None:
     store, reg = _session(tmp_path)
     ds = reg.call("load_table", {"path": str(SEARCH)}).data["dataset_id"]
     sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]
@@ -179,8 +180,8 @@ def test_unseen_categories_stop_a_validated_fit_with_advice(tmp_path):
     json.dumps(out, allow_nan=False)
 
 
-def test_non_finite_heldout_is_reported_not_stored_as_nan(tmp_path):
-    store, reg = _session(tmp_path)
+def test_non_finite_heldout_is_reported_not_stored_as_nan(tmp_path: Path) -> None:
+    _, reg = _session(tmp_path)
     ds = reg.call("load_table", {"path": str(SEARCH)}).data["dataset_id"]
     sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]
     out = reg.call(
@@ -199,7 +200,7 @@ def test_non_finite_heldout_is_reported_not_stored_as_nan(tmp_path):
     assert "user_id" in out["warnings"][0] or "process_id" in out["warnings"][0]
 
 
-def test_auto_model_infers_schema_and_registers(tmp_path):
+def test_auto_model_infers_schema_and_registers(tmp_path: Path) -> None:
     store, reg = _session(tmp_path)
     ds = reg.call("load_table", {"path": str(MALWARE)}).data["dataset_id"]
     sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]
@@ -235,7 +236,7 @@ def test_auto_model_infers_schema_and_registers(tmp_path):
     assert again["scores"] == out["scores"]
 
 
-def test_auto_model_without_schema_id_stores_an_inferred_schema(tmp_path):
+def test_auto_model_without_schema_id_stores_an_inferred_schema(tmp_path: Path) -> None:
     store, reg = _session(tmp_path)
     ds = reg.call("load_table", {"path": str(SEARCH)}).data["dataset_id"]
     assert store.list_schemas() == []
@@ -252,8 +253,10 @@ def test_auto_model_without_schema_id_stores_an_inferred_schema(tmp_path):
     assert store.list_schemas() == [out["schema_id"]]
 
 
-def test_fit_tools_are_quiet_and_do_not_leak_model_text(tmp_path, capfd):
-    store, reg = _session(tmp_path)
+def test_fit_tools_are_quiet_and_do_not_leak_model_text(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    _, reg = _session(tmp_path)
     ds, sch = _prepared(reg, MALWARE, ["user_id"])
     out = reg.call(
         "fit_model",
@@ -273,7 +276,7 @@ def test_fit_tools_are_quiet_and_do_not_leak_model_text(tmp_path, capfd):
     assert "Distribution" not in text  # no model repr
 
 
-def test_parent_lineage_and_notes(search):
+def test_parent_lineage_and_notes(search: Any) -> None:
     store, reg, ds, sch = search
     base = {"dataset_id": ds, "schema_id": sch, "seed": 1, **FAST}
     first = reg.call("fit_model", base).data
@@ -304,14 +307,14 @@ def test_parent_lineage_and_notes(search):
         ({"seed": -1}, "seed"),
     ],
 )
-def test_bad_arguments_are_tool_errors(search, extra, match):
+def test_bad_arguments_are_tool_errors(search: Any, extra: Any, match: str) -> None:
     store, reg, ds, sch = search
     with pytest.raises(ToolError, match=match):
         reg.call("fit_model", {"dataset_id": ds, "schema_id": sch, **FAST, **extra})
     assert store.list_models() == []
 
 
-def test_unknown_ids_are_tool_errors(search):
+def test_unknown_ids_are_tool_errors(search: Any) -> None:
     _, reg, ds, sch = search
     with pytest.raises(ToolError, match="Unknown dataset"):
         reg.call("fit_model", {"dataset_id": "ds_999", "schema_id": sch})
@@ -319,7 +322,9 @@ def test_unknown_ids_are_tool_errors(search):
         reg.call("fit_model", {"dataset_id": ds, "schema_id": "sch_nope"})
 
 
-def test_aliased_level_hides_field_names_in_fit_errors_and_warnings(tmp_path):
+def test_aliased_level_hides_field_names_in_fit_errors_and_warnings(
+    tmp_path: Path,
+) -> None:
     _, reg = _session(tmp_path, privacy="aliased")
     ds = reg.call("load_table", {"path": str(SEARCH)}).data["dataset_id"]
     sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]

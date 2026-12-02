@@ -15,12 +15,12 @@ def readme_demo() -> str:
     section = section.split("\n### ", maxsplit=1)[0]
     blocks = re.findall(r"```python\n(.*?)```", section, re.DOTALL)
     assert len(blocks) == 1
-    return blocks[0]
+    return str(blocks[0])
 
 
 def test_the_readme_demo_runs_and_its_printed_result_holds(
-    tmp_path, monkeypatch, capsys
-):
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     pytest.importorskip("matplotlib")
     code = readme_demo()
     assert 'Session(".dmx"' in code
@@ -28,7 +28,7 @@ def test_the_readme_demo_runs_and_its_printed_result_holds(
     monkeypatch.chdir(ROOT)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        exec(compile(code, "README.md", "exec"), {})  # noqa: S102
+        exec(compile(code, "README.md", "exec"), {})  # pylint: disable=exec-used
     lines = capsys.readouterr().out.splitlines()
     assert [ln.split()[:3] for ln in lines] == [
         ["1", "mixture", "8"],

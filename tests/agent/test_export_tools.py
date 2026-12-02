@@ -5,6 +5,7 @@ import subprocess
 import sys
 import warnings
 from pathlib import Path
+from typing import Any, Dict, Optional
 
 import pandas as pd
 import pytest
@@ -20,13 +21,13 @@ FIT = {"restarts": 2, "max_its": 15, "seed": 1}
 
 
 @pytest.fixture(autouse=True)
-def _quiet_numpy():
+def _quiet_numpy() -> Any:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         yield
 
 
-def _session(tmp_path, privacy=None):
+def _session(tmp_path: Path, privacy: Optional[str] = None) -> Any:
     store = SessionStore(tmp_path / ".dmx", privacy=privacy)
     reg = default_registry(
         observer=store.record_call,
@@ -37,7 +38,7 @@ def _session(tmp_path, privacy=None):
     return store, reg
 
 
-def _prepare(reg, path, ignore):
+def _prepare(reg: Any, path: Path, ignore: Any) -> Any:
     ds = reg.call("load_table", {"path": str(path)}).data["dataset_id"]
     sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]
     edits = [{"field": f, "ignore": True} for f in ignore]
@@ -45,7 +46,7 @@ def _prepare(reg, path, ignore):
     return ds, sch["schema_id"]
 
 
-def _run(path):
+def _run(path: Path) -> Any:
     done = subprocess.run(
         [sys.executable, "-W", "ignore", str(path)],
         capture_output=True,
@@ -57,7 +58,7 @@ def _run(path):
 
 
 @pytest.fixture(name="malware")
-def fixture_malware(tmp_path):
+def fixture_malware(tmp_path: Path) -> Any:
     store, reg = _session(tmp_path)
     ds, sch = _prepare(reg, MALWARE, ["user_id"])
     base = {"dataset_id": ds, "schema_id": sch, **FIT}
@@ -84,7 +85,9 @@ def fixture_malware(tmp_path):
 
 
 @pytest.mark.parametrize("kind", ["composite", "mixture", "dpm", "auto"])
-def test_script_reproduces_the_registered_log_likelihoods_exactly(malware, kind):
+def test_script_reproduces_the_registered_log_likelihoods_exactly(
+    malware: Any, kind: str
+) -> None:
     store, reg, ids = malware
     out = reg.call("export_code", {"model_id": ids[kind]}).data
     report = _run(out["path"])
@@ -98,7 +101,7 @@ def test_script_reproduces_the_registered_log_likelihoods_exactly(malware, kind)
     }
 
 
-def test_no_validation_split_and_a_different_seed(tmp_path):
+def test_no_validation_split_and_a_different_seed(tmp_path: Path) -> None:
     store, reg = _session(tmp_path)
     ds, sch = _prepare(reg, SEARCH, ["user_id", "process_id"])
     for extra in ({"validation_fraction": 0}, {"split_seed": 9}):
@@ -123,7 +126,9 @@ def test_no_validation_split_and_a_different_seed(tmp_path):
         assert (report["heldout_ll"] is None) == (extra.get("validation_fraction") == 0)
 
 
-def test_script_runs_from_the_session_pickle_when_there_is_no_source_file(tmp_path):
+def test_script_runs_from_the_session_pickle_when_there_is_no_source_file(
+    tmp_path: Path,
+) -> None:
     store, reg = _session(tmp_path)
     frame = pd.read_csv(SEARCH).drop(columns=["user_id", "process_id"])
     entry = store.add_dataset(load_table(frame), name="in-memory")
@@ -146,7 +151,7 @@ def test_script_runs_from_the_session_pickle_when_there_is_no_source_file(tmp_pa
     assert _run(out["path"])["train_ll"] == store.model_entry(mid).scores["train_ll"]
 
 
-def test_export_is_deterministic_and_filename_is_confined(malware):
+def test_export_is_deterministic_and_filename_is_confined(malware: Any) -> None:
     store, reg, ids = malware
     first = reg.call("export_code", {"model_id": ids["mixture"]}).data
     again = reg.call("export_code", {"model_id": ids["mixture"]}).data
@@ -162,7 +167,9 @@ def test_export_is_deterministic_and_filename_is_confined(malware):
     assert not (store.root.parent / "x.py").exists()
 
 
-def test_exported_code_passes_the_repository_lint_configuration(malware, tmp_path):
+def test_exported_code_passes_the_repository_lint_configuration(
+    malware: Any, tmp_path: Path
+) -> None:
     _, reg, ids = malware
     checks = {
         "black": ["-m", "black", "--check", "--config", str(ROOT / "pyproject.toml")],
@@ -195,7 +202,7 @@ def test_exported_code_passes_the_repository_lint_configuration(malware, tmp_pat
             ), f"{name} on {kind}:\n{done.stdout}{done.stderr}"
 
 
-def test_long_data_paths_are_wrapped_under_the_line_limit(malware, tmp_path):
+def test_long_data_paths_are_wrapped_under_the_line_limit(malware: Any) -> None:
     store, _, ids = malware
     entry = store.model_entry(ids["mixture"])
     deep = "/" + "/".join(["a_rather_long_directory_name"] * 6) + "/data.csv"
@@ -206,15 +213,13 @@ def test_long_data_paths_are_wrapped_under_the_line_limit(malware, tmp_path):
         deep,
     )
     assert max(len(line) for line in code.splitlines()) <= 88
-    namespace = {}
-    exec(
-        compile(code.split("def split_rows")[0].split('"""', 2)[2], "x", "exec"),
-        namespace,
-    )  # noqa: S102  pylint: disable=exec-used
+    namespace: Dict[str, Any] = {}
+    header = code.split("def split_rows", maxsplit=1)[0].split('"""', 2)[2]
+    exec(compile(header, "x", "exec"), namespace)  # pylint: disable=exec-used
     assert namespace["DATA_PATH"] == deep
 
 
-def test_errors(malware):
+def test_errors(malware: Any) -> None:
     store, reg, ids = malware
     with pytest.raises(ToolError, match="Unknown model"):
         reg.call("export_code", {"model_id": "m_9999"})
@@ -230,7 +235,9 @@ def test_errors(malware):
         reg.call("export_code", {"model_id": bare.id})
 
 
-def test_aliased_result_shows_tokens_but_the_file_has_real_names(tmp_path):
+def test_aliased_result_shows_tokens_but_the_file_has_real_names(
+    tmp_path: Path,
+) -> None:
     store, reg = _session(tmp_path, privacy="aliased")
     ds, sch = _prepare(reg, MALWARE, ["user_id"])
     token = PrivacyFilter(store).aliases.columns
