@@ -1,6 +1,8 @@
 """Tests for the tiered privacy filter and the alias map (#221)."""
 
 import json
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -22,7 +24,7 @@ N = 60
 
 
 @pytest.fixture(name="df")
-def fixture_df():
+def fixture_df() -> Any:
     rng = np.random.RandomState(1)
     return pd.DataFrame(
         {
@@ -37,7 +39,7 @@ def fixture_df():
 
 
 @pytest.fixture(name="schema")
-def fixture_schema():
+def fixture_schema() -> Any:
     return Schema(
         [
             FieldSpec("patient", Role.CATEGORICAL, sensitive=True),
@@ -51,14 +53,14 @@ def fixture_schema():
 
 
 @pytest.fixture(name="store")
-def fixture_store(tmp_path, df, schema):
+def fixture_store(tmp_path: Path, df: Any, schema: Any) -> Any:
     store = SessionStore(tmp_path / ".dmx")
     store.add_dataset(load_table(df), name="records")
     store.add_schema(schema)
     return store
 
 
-def _echo_registry(store, payload):
+def _echo_registry(store: Any, payload: Any) -> Any:
     """A registry whose one tool returns ``payload`` through the filter."""
     privacy = PrivacyFilter(store)
     reg = ToolRegistry(
@@ -75,12 +77,12 @@ def _echo_registry(store, payload):
     return reg, privacy
 
 
-def _forbidden(df):
+def _forbidden(df: Any) -> Any:
     """Values that must never appear: sensitive, ID, and high-cardinality."""
     return sorted(set(df["patient"]) | set(df["ssn"]) | set(df["city"]))
 
 
-def _random_payload(rng, df, depth=0):
+def _random_payload(rng: np.random.RandomState, df: Any, depth: int = 0) -> Any:
     """Random JSON-like structure that embeds raw values in many ways."""
     pool = _forbidden(df)
     kind = rng.randint(0, 6 if depth < 3 else 3)
@@ -101,7 +103,7 @@ def _random_payload(rng, df, depth=0):
 
 
 @pytest.mark.parametrize("level", ["summaries", "aliased"])
-def test_no_protected_value_in_any_output(store, df, level):
+def test_no_protected_value_in_any_output(store: Any, df: Any, level: str) -> None:
     """Property: raw values of sensitive, ID, and high-cardinality fields never
     appear in a tool result, a logged summary, or an error."""
     store.set_privacy(level)
@@ -119,7 +121,7 @@ def test_no_protected_value_in_any_output(store, df, level):
 
 
 @pytest.mark.parametrize("level", ["summaries", "aliased"])
-def test_raw_row_keys_are_removed(store, df, level):
+def test_raw_row_keys_are_removed(store: Any, df: Any, level: str) -> None:
     store.set_privacy(level)
     rows = df.head(3).to_dict("records")
     reg, _ = _echo_registry(
@@ -132,7 +134,7 @@ def test_raw_row_keys_are_removed(store, df, level):
     assert data["n"] == 3
 
 
-def test_summaries_keeps_names_aggregates_and_small_categories(store):
+def test_summaries_keeps_names_aggregates_and_small_categories(store: Any) -> None:
     payload = {
         "columns": ["patient", "dept", "salary"],
         "mean_salary": 51234.5678,
@@ -148,19 +150,21 @@ def test_summaries_keeps_names_aggregates_and_small_categories(store):
     assert data["n"] == 60
 
 
-def test_redacted_dict_keys_stay_distinct(store, df):
+def test_redacted_dict_keys_stay_distinct(store: Any, df: Any) -> None:
     values = list(df["patient"][:3])
     reg, _ = _echo_registry(store, {"counts": {v: i for i, v in enumerate(values)}})
     counts = reg.call("echo").data["counts"]
     assert sorted(counts.values()) == [0, 1, 2]
 
 
-def test_high_cardinality_values_are_protected_but_threshold_is_adjustable(store, df):
-    reg, privacy = _echo_registry(store, {"v": "Springfield4"})
+def test_high_cardinality_values_are_protected_but_threshold_is_adjustable(
+    store: Any,
+) -> None:
+    reg, _ = _echo_registry(store, {"v": "Springfield4"})
     assert reg.call("echo").data["v"] == "[redacted]"
     wide = PrivacyFilter(store, max_category_values=50)
     out = wide(
-        Tool("t", "d", {"type": "object"}, lambda a: None),
+        Tool("t", "d", {"type": "object"}, lambda a: ToolResult()),
         ToolResult({"v": "Springfield4"}),
     )
     assert out.data["v"] == "Springfield4"
@@ -168,7 +172,7 @@ def test_high_cardinality_values_are_protected_but_threshold_is_adjustable(store
         PrivacyFilter(store, max_category_values=0)
 
 
-def test_aliased_tokens_for_names_and_categories(store):
+def test_aliased_tokens_for_names_and_categories(store: Any) -> None:
     store.set_privacy("aliased")
     payload = {
         "level_counts": {"cardiology": 20, "oncology": 25},
@@ -188,9 +192,9 @@ def test_aliased_tokens_for_names_and_categories(store):
     assert privacy.resolve(data["level_counts"]) == payload["level_counts"]
 
 
-def test_alias_map_persists_and_never_reuses_tokens(store, tmp_path, df):
+def test_alias_map_persists_and_never_reuses_tokens(store: Any, df: Any) -> None:
     store.set_privacy("aliased")
-    reg, privacy = _echo_registry(store, {"c": ["dept", "age"]})
+    reg, _ = _echo_registry(store, {"c": ["dept", "age"]})
     first = reg.call("echo").data["c"]
     assert (store.root / "aliases.json").exists()
 
@@ -208,7 +212,7 @@ def test_alias_map_persists_and_never_reuses_tokens(store, tmp_path, df):
     assert privacy3.aliases.reverse()[out[2]] == "extra"
 
 
-def test_alias_map_round_trips_in_exported_reports(store, df):
+def test_alias_map_round_trips_in_exported_reports(store: Any) -> None:
     store.set_privacy("aliased")
     report = {
         "title": "Fit of dept and age",
@@ -223,7 +227,7 @@ def test_alias_map_round_trips_in_exported_reports(store, df):
     assert resolved == report
 
 
-def test_alias_map_unit_round_trip(tmp_path):
+def test_alias_map_unit_round_trip(tmp_path: Path) -> None:
     amap = AliasMap(tmp_path / "a.json")
     amap.add_columns(["income", "age"])
     amap.add_values(["red", "green"])
@@ -238,7 +242,7 @@ def test_alias_map_unit_round_trip(tmp_path):
     assert amap.resolve({"t": "col_999"}) == {"t": "col_999"}
 
 
-def test_full_passes_everything_with_stamp(store, df):
+def test_full_passes_everything_with_stamp(store: Any, df: Any) -> None:
     store.set_privacy("full")
     payload = {"sample_rows": df.head(2).to_dict("records"), "who": df["patient"][0]}
     reg, _ = _echo_registry(store, payload)
@@ -248,7 +252,7 @@ def test_full_passes_everything_with_stamp(store, df):
     assert data["sample_rows"] == payload["sample_rows"]
 
 
-def test_level_change_takes_effect_immediately(store, df):
+def test_level_change_takes_effect_immediately(store: Any, df: Any) -> None:
     reg, _ = _echo_registry(store, {"who": df["patient"][0], "c": "dept"})
     assert reg.call("echo").data["who"] == "[redacted]"
     store.set_privacy("full")
@@ -258,11 +262,11 @@ def test_level_change_takes_effect_immediately(store, df):
     assert data["who"] == "[redacted]" and data["c"].startswith("col_")
 
 
-def test_errors_are_filtered(store, df):
+def test_errors_are_filtered(store: Any, df: Any) -> None:
     privacy = PrivacyFilter(store)
     reg = ToolRegistry(output_filter=privacy, error_filter=privacy.text)
 
-    def boom(_a):
+    def boom(_a: Any) -> ToolResult:
         raise KeyError(df["patient"][0])
 
     reg.register(Tool("boom", "d", {"type": "object"}, boom))
@@ -272,7 +276,7 @@ def test_errors_are_filtered(store, df):
     assert "KeyError" in str(info.value)
 
 
-def test_new_dataset_is_picked_up(store, tmp_path):
+def test_new_dataset_is_picked_up(store: Any) -> None:
     reg, _ = _echo_registry(store, {"v": "Quincy Hightower"})
     assert reg.call("echo").data["v"] == "Quincy Hightower"
     other = pd.DataFrame({"boss": ["Quincy Hightower"] * 3 + ["B Other"] * 3})
@@ -281,7 +285,7 @@ def test_new_dataset_is_picked_up(store, tmp_path):
     assert reg.call("echo").data["v"] == "[redacted]"
 
 
-def test_default_registry_wires_the_filter(store, df):
+def test_default_registry_wires_the_filter(store: Any, df: Any) -> None:
     privacy = PrivacyFilter(store)
     reg = default_registry(observer=store.record_call, privacy=privacy)
     reg.register(

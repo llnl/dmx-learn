@@ -5,6 +5,7 @@ import base64
 import json
 import warnings
 from pathlib import Path
+from typing import Any, List, Optional
 
 import numpy as np
 import pandas as pd
@@ -18,6 +19,8 @@ from dmx.agent import (
     default_registry,
     explore_tools,
 )
+from dmx.agent.data_tools import register_data_tools
+from dmx.agent.fit_tools import register_fit_tools
 
 ROOT = Path(__file__).resolve().parents[2]
 MALWARE = ROOT / "data" / "malware" / "malware_conditional_train.csv"
@@ -26,13 +29,13 @@ FIT = {"restarts": 1, "max_its": 15, "seed": 1}
 
 
 @pytest.fixture(autouse=True)
-def _quiet_numpy():
+def _quiet_numpy() -> Any:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         yield
 
 
-def _session(tmp_path, privacy=None):
+def _session(tmp_path: Path, privacy: Optional[str] = None) -> Any:
     store = SessionStore(tmp_path / ".dmx", privacy=privacy)
     reg = default_registry(
         observer=store.record_call,
@@ -43,7 +46,7 @@ def _session(tmp_path, privacy=None):
     return store, reg
 
 
-def _fit(reg, path, ignore=(), **fit_args):
+def _fit(reg: Any, path: Path, ignore: Any = (), **fit_args: Any) -> Any:
     ds = reg.call("load_table", {"path": str(path)}).data["dataset_id"]
     sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]
     edits = [{"field": f, "ignore": True} for f in ignore]
@@ -56,7 +59,7 @@ def _fit(reg, path, ignore=(), **fit_args):
 
 
 @pytest.fixture(name="malware")
-def fixture_malware(tmp_path):
+def fixture_malware(tmp_path: Path) -> Any:
     store, reg = _session(tmp_path)
     ids = {
         "mixture": _fit(reg, MALWARE, ["user_id"], structure="mixture", k=3),
@@ -66,7 +69,7 @@ def fixture_malware(tmp_path):
     return store, reg, ids
 
 
-def _check_png(result, data):
+def _check_png(result: Any, data: Any) -> None:
     assert len(result.images) == 1
     image = result.images[0]
     assert image.mime_type == "image/png" and image.data.startswith(PNG)
@@ -76,15 +79,15 @@ def _check_png(result, data):
     json.dumps(data, allow_nan=False)
 
 
-def test_tools_are_registered(malware):
+def test_tools_are_registered(malware: Any) -> None:
     _, reg, _ = malware
     names = {t.name for t in reg.tools()}
     assert {"embed", "cluster_summary", "search_depth"} <= names
 
 
 @pytest.mark.parametrize("kind", ["mixture", "dpm"])
-def test_cluster_summary_counts_and_weights(malware, kind):
-    store, reg, ids = malware
+def test_cluster_summary_counts_and_weights(malware: Any, kind: str) -> None:
+    _, reg, ids = malware
     result = reg.call("cluster_summary", {"model_id": ids[kind]})
     data = result.data
     _check_png(result, data)
@@ -101,7 +104,7 @@ def test_cluster_summary_counts_and_weights(malware, kind):
         assert data["n_truncated"] == 4
 
 
-def test_embed_reproduces_for_a_fixed_seed_and_reuses_the_model(malware):
+def test_embed_reproduces_for_a_fixed_seed_and_reuses_the_model(malware: Any) -> None:
     store, reg, ids = malware
     args = {"model_id": ids["mixture"], "max_points": 200, "seed": 7}
     before = [m.id for m in store.list_models()]
@@ -121,7 +124,7 @@ def test_embed_reproduces_for_a_fixed_seed_and_reuses_the_model(malware):
     assert other.data["points"]["x"] != pts["x"]
 
 
-def test_embed_with_a_drawn_seed_reports_it(malware):
+def test_embed_with_a_drawn_seed_reports_it(malware: Any) -> None:
     _, reg, ids = malware
     out = reg.call("embed", {"model_id": ids["dpm"], "max_points": 100}).data
     again = reg.call(
@@ -130,7 +133,7 @@ def test_embed_with_a_drawn_seed_reports_it(malware):
     assert again["points"] == out["points"]
 
 
-def test_htsne_reproduces_and_reports_progress(malware):
+def test_htsne_reproduces_and_reports_progress(malware: Any) -> None:
     _, reg, ids = malware
     args = {
         "model_id": ids["mixture"],
@@ -147,7 +150,7 @@ def test_htsne_reproduces_and_reports_progress(malware):
     assert first.data["method"] == "htsne"
 
 
-def test_fisher_representation(malware):
+def test_fisher_representation(malware: Any) -> None:
     _, reg, ids = malware
     out = reg.call(
         "embed",
@@ -166,7 +169,7 @@ def test_fisher_representation(malware):
         )
 
 
-def test_default_embedding_uses_fisher_features(malware):
+def test_default_embedding_uses_fisher_features(malware: Any) -> None:
     _, reg, ids = malware
     args = {"model_id": ids["mixture"], "max_points": 120, "seed": 3}
     out = reg.call("embed", args).data
@@ -183,12 +186,12 @@ def test_default_embedding_uses_fisher_features(malware):
 
 
 def test_default_falls_back_to_umap_on_posterior_when_fisher_is_missing(
-    malware, monkeypatch
-):
+    malware: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _, reg, ids = malware
     real = explore_tools.humap
 
-    def humap_without_fisher(*args, **kwargs):
+    def humap_without_fisher(*args: Any, **kwargs: Any) -> Any:
         if kwargs["representation"] == "fisher":
             raise NotImplementedError("NoFisherDistribution has no Fisher score")
         return real(*args, **kwargs)
@@ -205,7 +208,7 @@ def test_default_falls_back_to_umap_on_posterior_when_fisher_is_missing(
         reg.call("embed", {**args, "representation": "fisher"})
 
 
-def test_non_mixture_models_are_rejected_with_advice(malware):
+def test_non_mixture_models_are_rejected_with_advice(malware: Any) -> None:
     store, reg, ids = malware
     for tool in ("embed", "cluster_summary"):
         with pytest.raises(ToolError, match="not a mixture"):
@@ -217,7 +220,7 @@ def test_non_mixture_models_are_rejected_with_advice(malware):
         reg.call("cluster_summary", {"model_id": bare.id})
 
 
-def test_search_depth_beats_chance_on_planted_structure(tmp_path):
+def test_search_depth_beats_chance_on_planted_structure(tmp_path: Path) -> None:
     rng = np.random.RandomState(0)
     z = rng.randint(0, 3, 600)
     df = pd.DataFrame(
@@ -279,7 +282,7 @@ def test_search_depth_beats_chance_on_planted_structure(tmp_path):
     assert one["results"]["reverse"]["query_field"] == "x"
 
 
-def test_search_depth_argument_errors(malware):
+def test_search_depth_argument_errors(malware: Any) -> None:
     _, reg, ids = malware
     base = {
         "model_id": ids["mixture"],
@@ -294,13 +297,14 @@ def test_search_depth_argument_errors(malware):
         reg.call("search_depth", {**base, "n_queries": 900, "n_candidates": 900})
 
 
-def test_images_are_valid_mcp_content_over_the_server(malware):
+def test_images_are_valid_mcp_content_over_the_server(malware: Any) -> None:
     pytest.importorskip("mcp")
+    # pylint: disable-next=import-outside-toplevel
     from mcp import Client
 
-    from dmx.agent.server import build_server
+    from dmx.agent.server import build_server  # pylint: disable=C0415
 
-    store, reg, ids = malware
+    _, reg, ids = malware
     calls = {
         "cluster_summary": {"model_id": ids["mixture"]},
         "embed": {"model_id": ids["mixture"], "max_points": 100, "seed": 1},
@@ -314,7 +318,7 @@ def test_images_are_valid_mcp_content_over_the_server(malware):
         },
     }
 
-    async def run():
+    async def run() -> Any:
         async with Client(build_server(reg)) as client:
             return {n: await client.call_tool(n, a) for n, a in calls.items()}
 
@@ -329,16 +333,16 @@ def test_images_are_valid_mcp_content_over_the_server(malware):
         assert json.loads(result.content[0].text) == data
 
 
-def test_labels_for_fields_go_through_the_privacy_label(tmp_path):
+def test_labels_for_fields_go_through_the_privacy_label(tmp_path: Path) -> None:
     store, _ = _session(tmp_path)
-    seen = []
-    reg = ToolRegistry()  # explore tools built with a spying label
-    explore_tools.register_explore_tools(
-        reg, store, lambda name: seen.append(name) or f"<{name}>"
-    )
-    from dmx.agent.data_tools import register_data_tools
-    from dmx.agent.fit_tools import register_fit_tools
+    seen: List[str] = []
 
+    def spy(name: str) -> str:
+        seen.append(name)
+        return f"<{name}>"
+
+    reg = ToolRegistry()  # explore tools built with a spying label
+    explore_tools.register_explore_tools(reg, store, spy)
     register_data_tools(reg, store, [ROOT])
     register_fit_tools(reg, store)
     model = _fit(reg, MALWARE, ["user_id"], structure="mixture", k=2)
@@ -356,7 +360,7 @@ def test_labels_for_fields_go_through_the_privacy_label(tmp_path):
     assert {"protocol_type", "packet_size"} <= set(seen)
 
 
-def test_aliased_level_hides_field_names_in_results(tmp_path):
+def test_aliased_level_hides_field_names_in_results(tmp_path: Path) -> None:
     store, reg = _session(tmp_path, privacy="aliased")
     model = _fit(reg, MALWARE, ["user_id"], structure="mixture", k=2)
     token = PrivacyFilter(store).aliases.columns
@@ -377,10 +381,12 @@ def test_aliased_level_hides_field_names_in_results(tmp_path):
     assert PrivacyFilter(store).label("protocol_type").startswith("col_")
 
 
-def test_missing_matplotlib_gives_the_install_hint(malware, monkeypatch):
+def test_missing_matplotlib_gives_the_install_hint(
+    malware: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _, reg, ids = malware
 
-    def no_mpl(*_a, **_k):
+    def no_mpl(*_a: Any, **_k: Any) -> None:
         raise ImportError(
             "The exploration tools need matplotlib: pip install dmx-learn[viz]"
         )

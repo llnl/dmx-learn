@@ -2,6 +2,7 @@
 
 import gzip
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -25,14 +26,14 @@ from dmx.utils.estimation import best_of
 DATA = Path(__file__).resolve().parents[2] / "data"
 
 
-def _records(df, *specs):
+def _records(df: Any, *specs: Any) -> Any:
     return load_table(df).to_records(Schema(specs))
 
 
 # --- load_table -----------------------------------------------------------
 
 
-def test_load_dataframe_and_table_passthrough():
+def test_load_dataframe_and_table_passthrough() -> None:
     df = pd.DataFrame({"a": [1, 2]})
     table = load_table(df)
     assert isinstance(table, Table) and len(table) == 2 and table.df is df
@@ -42,7 +43,7 @@ def test_load_dataframe_and_table_passthrough():
         load_table(df, sep=";")
 
 
-def test_load_csv_tsv_and_gzip(tmp_path):
+def test_load_csv_tsv_and_gzip(tmp_path: Path) -> None:
     df = pd.DataFrame({"a": [1, 2], "b": ["x", "y"]})
     df.to_csv(tmp_path / "t.csv", index=False)
     df.to_csv(tmp_path / "t.tsv", index=False, sep="\t")
@@ -50,18 +51,18 @@ def test_load_csv_tsv_and_gzip(tmp_path):
         df.to_csv(fh, index=False)
     for name in ("t.csv", "t.tsv", "t.csv.gz"):
         table = load_table(tmp_path / name)
-        assert table.df.equals(df) and table.source.endswith(name)
+        assert table.df.equals(df) and (table.source or "").endswith(name)
     assert load_table(str(tmp_path / "t.csv"), usecols=["a"]).columns == ("a",)
 
 
-def test_load_parquet(tmp_path):
+def test_load_parquet(tmp_path: Path) -> None:
     pytest.importorskip("pyarrow")
     df = pd.DataFrame({"a": [1, 2]})
     df.to_parquet(tmp_path / "t.parquet")
     assert load_table(tmp_path / "t.parquet").df.equals(df)
 
 
-def test_load_errors(tmp_path):
+def test_load_errors(tmp_path: Path) -> None:
     with pytest.raises(TableError, match="No such file"):
         load_table(tmp_path / "nope.csv")
     (tmp_path / "t.xlsx").write_text("x")
@@ -71,7 +72,7 @@ def test_load_errors(tmp_path):
         Table(pd.DataFrame([[1, 2]], columns=[1, "1"]))
 
 
-def test_column_lookup():
+def test_column_lookup() -> None:
     table = load_table(pd.DataFrame({"a": [1]}))
     assert table.column("a").tolist() == [1]
     with pytest.raises(TableError, match="No column named 'z'"):
@@ -81,7 +82,7 @@ def test_column_lookup():
 # --- to_records: one test per conversion rule -----------------------------
 
 
-def test_records_follow_schema_order_and_drop_ignored():
+def test_records_follow_schema_order_and_drop_ignored() -> None:
     df = pd.DataFrame({"a": [1.5, 2.5], "b": ["u", "v"], "c": [1, 2], "d": [0, 1]})
     schema = Schema(
         [
@@ -97,7 +98,7 @@ def test_records_follow_schema_order_and_drop_ignored():
     assert load_table(df).to_records(schema) == [("u", 1.5, 0), ("v", 2.5, 1)]
 
 
-def test_missing_values_become_none_and_need_optional():
+def test_missing_values_become_none_and_need_optional() -> None:
     df = pd.DataFrame({"a": [1.5, np.nan, 3.0], "s": ["x", None, "y"]})
     recs = _records(
         df,
@@ -109,15 +110,16 @@ def test_missing_values_become_none_and_need_optional():
         _records(df, FieldSpec("a", Role.CONTINUOUS))
 
 
-def test_python_native_values():
+def test_python_native_values() -> None:
     df = pd.DataFrame({"n": np.array([1, 2], dtype=np.int64), "x": [0.5, 1.5]})
     (a, b), _ = _records(
         df, FieldSpec("n", Role.COUNT), FieldSpec("x", Role.CONTINUOUS)
     )
-    assert type(a) is int and type(b) is float
+    assert type(a) is int  # pylint: disable=unidiomatic-typecheck
+    assert type(b) is float  # pylint: disable=unidiomatic-typecheck
 
 
-def test_integer_families_and_range_checks():
+def test_integer_families_and_range_checks() -> None:
     df = pd.DataFrame({"n": [1.0, 2.0, 3.0]})
     assert _records(df, FieldSpec("n", Role.COUNT, family="Geometric")) == [
         (1,),
@@ -134,14 +136,14 @@ def test_integer_families_and_range_checks():
         _records(pd.DataFrame({"n": [1.5, 2.0]}), FieldSpec("n", Role.COUNT))
 
 
-def test_positive_families_reject_nonpositive():
+def test_positive_families_reject_nonpositive() -> None:
     spec = FieldSpec("x", Role.POSITIVE_CONTINUOUS)
     with pytest.raises(TableError, match="above 0"):
         _records(pd.DataFrame({"x": [1.0, 0.0]}), spec)
     assert _records(pd.DataFrame({"x": [1.0, 2.0]}), spec) == [(1.0,), (2.0,)]
 
 
-def test_binary_binomial_and_categorical():
+def test_binary_binomial_and_categorical() -> None:
     df = pd.DataFrame({"f": [True, False], "s": ["y", "n"], "z": [1.0, 0.0]})
     f = FieldSpec("f", Role.BINARY, family="Binomial")
     assert _records(df, f) == [(1,), (0,)]
@@ -151,7 +153,7 @@ def test_binary_binomial_and_categorical():
         _records(df, FieldSpec("s", Role.BINARY, family="Binomial"))
 
 
-def test_text_bag_and_sequence():
+def test_text_bag_and_sequence() -> None:
     df = pd.DataFrame({"t": ["The cat the DOG", "dog"]})
     bag = _records(df, FieldSpec("t", Role.TEXT_BAG))
     assert bag == [([("the", 2), ("cat", 1), ("dog", 1)],), ([("dog", 1)],)]
@@ -169,7 +171,7 @@ def test_text_bag_and_sequence():
     assert _records(ints, imb) == [([(3, 2), (4, 1)],)]
 
 
-def test_list_like_strings_become_lists():
+def test_list_like_strings_become_lists() -> None:
     df = pd.DataFrame(
         {
             "d": ["a, b ,a", "c"],
@@ -192,14 +194,14 @@ def test_list_like_strings_become_lists():
     assert _records(ints, spec) == [([1, 2],), ([3],)]
 
 
-def test_bad_list_literal_and_bad_cell():
+def test_bad_list_literal_and_bad_cell() -> None:
     with pytest.raises(TableError, match="row 0"):
         _records(pd.DataFrame({"s": ["[1, 2"]}), FieldSpec("s", Role.SEQUENCE))
     with pytest.raises(TableError, match="row 1"):
         _records(pd.DataFrame({"x": [1.0, "abc"]}), FieldSpec("x", Role.CONTINUOUS))
 
 
-def test_datetime_parts():
+def test_datetime_parts() -> None:
     df = pd.DataFrame({"d": ["2020-01-06 13:00", "1970-01-02 00:00"]})  # Monday
     gauss = FieldSpec("d", Role.DATETIME)
     assert _records(df, gauss)[1] == (pytest.approx(1.0),)
@@ -211,7 +213,7 @@ def test_datetime_parts():
             "d", Role.DATETIME, family="Categorical", options={"part": part}
         )
         assert _records(df, spec)[0] == (want,)
-    native = pd.DataFrame({"d": pd.to_datetime(["2020-01-06", None])})
+    native = pd.DataFrame({"d": pd.to_datetime(pd.Series(["2020-01-06", None]))})
     opt = FieldSpec("d", Role.DATETIME, family="Categorical", optional=True)
     assert _records(native, opt) == [(0,), (None,)]
     with pytest.raises(TableError, match="unknown datetime part"):
@@ -223,7 +225,7 @@ def test_datetime_parts():
         _records(pd.DataFrame({"d": ["not a date"]}), gauss)
 
 
-def test_to_records_schema_errors():
+def test_to_records_schema_errors() -> None:
     table = load_table(pd.DataFrame({"a": [1]}))
     with pytest.raises(TableError, match="no modeled fields"):
         table.to_records(Schema([FieldSpec("a", Role.IGNORED)]))
@@ -235,14 +237,14 @@ def test_to_records_schema_errors():
 # --- list literal parsing --------------------------------------------------
 
 
-def test_parse_literal_list():
+def test_parse_literal_list() -> None:
     assert parse_literal_list("['a', 'b']") == ["a", "b"]
     assert parse_literal_list("[[1.5, 'p'], [2.5, 'q']]") == [(1.5, "p"), (2.5, "q")]
     assert parse_literal_list('["a", null]') == ["a", None]  # JSON fallback
     assert parse_literal_list("not a list") is None
     assert parse_literal_list("[1, 2") is None
     assert parse_literal_list("5") is None
-    assert is_nested(parse_literal_list("[[1, 2]]")) and not is_nested([1, 2])
+    assert is_nested(parse_literal_list("[[1, 2]]") or []) and not is_nested([1, 2])
     assert parse_literal_list("__import__('os').getcwd()") is None  # never evaluated
 
 
@@ -252,12 +254,12 @@ CSVS = sorted(p for p in DATA.rglob("*.csv"))
 FIT_ROWS = 500  # fit on a prefix to keep the suite fast; convert every row
 
 
-def test_repo_has_csvs():
+def test_repo_has_csvs() -> None:
     assert len(CSVS) == 10
 
 
 @pytest.mark.parametrize("path", CSVS, ids=lambda p: str(p.relative_to(DATA)))
-def test_repo_csv_records_fit_with_schema_estimator(path):
+def test_repo_csv_records_fit_with_schema_estimator(path: Path) -> None:
     table = load_table(path)
     schema = apply_defaults(table.infer_schema())
     fields = modeled_fields(schema)
@@ -281,7 +283,7 @@ def test_repo_csv_records_fit_with_schema_estimator(path):
     assert np.isfinite(model.seq_log_density(enc)).all()
 
 
-def test_no_one_hot_in_records():
+def test_no_one_hot_in_records() -> None:
     path = DATA / "malware" / "malware_conditional_train.csv"
     table = load_table(path)
     schema = apply_defaults(table.infer_schema())

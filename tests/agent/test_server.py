@@ -4,10 +4,13 @@ import asyncio
 import json
 import shutil
 import sys
+from pathlib import Path
+from typing import Any
 
 import pytest
 
 pytest.importorskip("mcp")
+# pylint: disable=wrong-import-position
 
 from mcp import Client, StdioServerParameters  # noqa: E402
 
@@ -15,8 +18,8 @@ from dmx.agent.builtin import dmx_version  # noqa: E402
 from dmx.agent.server import build_server  # noqa: E402
 
 
-def test_in_process_list_and_call():
-    async def run():
+def test_in_process_list_and_call() -> None:
+    async def run() -> Any:
         async with Client(build_server()) as client:
             listed = await client.list_tools()
             names = {t.name for t in listed.tools}
@@ -32,14 +35,14 @@ def test_in_process_list_and_call():
     assert unknown.is_error
 
 
-def test_dmx_mcp_process_starts_and_lists_tools(tmp_path):
+def test_dmx_mcp_process_starts_and_lists_tools(tmp_path: Path) -> None:
     """Acceptance: the installed console script starts and lists tools."""
     exe = shutil.which(
         "dmx-mcp", path=str(__import__("pathlib").Path(sys.executable).parent)
     )
     assert exe is not None, "dmx-mcp console script is not installed"
 
-    async def run():
+    async def run() -> Any:
         params = StdioServerParameters(
             command=exe, args=["--session-dir", str(tmp_path)]
         )

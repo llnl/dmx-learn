@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any, Optional
 
 import pytest
 
@@ -14,7 +15,7 @@ MALWARE = ROOT / "data" / "malware" / "malware_conditional_train.csv"
 SEQUENCES = ROOT / "data" / "process_sequences" / "process_sequence_train.csv"
 
 
-def _session(tmp_path, privacy=None):
+def _session(tmp_path: Path, privacy: Optional[str] = None) -> Any:
     store = SessionStore(tmp_path / ".dmx", privacy=privacy)
     reg = default_registry(
         observer=store.record_call,
@@ -25,15 +26,15 @@ def _session(tmp_path, privacy=None):
     return store, reg
 
 
-def _col(profile, name):
+def _col(profile: Any, name: str) -> Any:
     return next(c for c in profile["columns"] if c["name"] == name)
 
 
-def _field(schema, name):
+def _field(schema: Any, name: str) -> Any:
     return next(f for f in schema["fields"] if f["name"] == name)
 
 
-def test_tools_are_registered_and_json_ready(tmp_path):
+def test_tools_are_registered_and_json_ready(tmp_path: Path) -> None:
     _, reg = _session(tmp_path)
     names = {t.name for t in reg.tools()}
     assert {"load_table", "profile_table", "propose_schema", "update_schema"} <= names
@@ -43,7 +44,7 @@ def test_tools_are_registered_and_json_ready(tmp_path):
     assert data["columns"] == ["user_id", "failed_logins", "session_time", "process_id"]
 
 
-def test_search_depth_end_to_end_and_edits_persist(tmp_path):
+def test_search_depth_end_to_end_and_edits_persist(tmp_path: Path) -> None:
     store, reg = _session(tmp_path)
     ds = reg.call("load_table", {"path": str(SEARCH), "name": "search"}).data
     proposed = reg.call("propose_schema", {"dataset_id": ds["dataset_id"]}).data
@@ -83,7 +84,7 @@ def test_search_depth_end_to_end_and_edits_persist(tmp_path):
     assert schema["session_time"].family == "Gaussian"
 
 
-def test_profile_reports_counts_and_hides_protected_values(tmp_path):
+def test_profile_reports_counts_and_hides_protected_values(tmp_path: Path) -> None:
     _, reg = _session(tmp_path)
     ds = reg.call("load_table", {"path": str(SEARCH)}).data["dataset_id"]
     sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]
@@ -107,7 +108,7 @@ def test_profile_reports_counts_and_hides_protected_values(tmp_path):
     assert "max" not in times and "mean" in times and "extremes_omitted" in times
 
 
-def test_malware_profile_missingness_and_categories(tmp_path):
+def test_malware_profile_missingness_and_categories(tmp_path: Path) -> None:
     _, reg = _session(tmp_path)
     ds = reg.call("load_table", {"path": str(MALWARE)}).data["dataset_id"]
     profile = reg.call("profile_table", {"dataset_id": ds}).data
@@ -121,7 +122,7 @@ def test_malware_profile_missingness_and_categories(tmp_path):
     )
 
 
-def test_sequence_lengths_after_editing_a_role(tmp_path):
+def test_sequence_lengths_after_editing_a_role(tmp_path: Path) -> None:
     _, reg = _session(tmp_path)
     ds = reg.call("load_table", {"path": str(SEQUENCES)}).data["dataset_id"]
     sch = reg.call("propose_schema", {"dataset_id": ds}).data
@@ -141,7 +142,7 @@ def test_sequence_lengths_after_editing_a_role(tmp_path):
     assert 0 < length["min"] <= length["mean"] <= length["max"]
 
 
-def test_load_table_is_confined_to_data_roots(tmp_path):
+def test_load_table_is_confined_to_data_roots(tmp_path: Path) -> None:
     outside = tmp_path / "secret.csv"
     outside.write_text("a,b\n1,2\n")
     store = SessionStore(tmp_path / ".dmx")
@@ -155,7 +156,7 @@ def test_load_table_is_confined_to_data_roots(tmp_path):
     assert store.list_datasets() == []
 
 
-def test_update_schema_is_all_or_nothing(tmp_path):
+def test_update_schema_is_all_or_nothing(tmp_path: Path) -> None:
     store, reg = _session(tmp_path)
     ds = reg.call("load_table", {"path": str(SEARCH)}).data["dataset_id"]
     sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]
@@ -173,8 +174,8 @@ def test_update_schema_is_all_or_nothing(tmp_path):
         reg.call("update_schema", {"schema_id": "sch_x", "edits": [{"field": "a"}]})
 
 
-def test_drop_ignore_and_clear_family(tmp_path):
-    store, reg = _session(tmp_path)
+def test_drop_ignore_and_clear_family(tmp_path: Path) -> None:
+    _, reg = _session(tmp_path)
     ds = reg.call("load_table", {"path": str(SEARCH)}).data["dataset_id"]
     sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]
     out = reg.call(
@@ -195,7 +196,7 @@ def test_drop_ignore_and_clear_family(tmp_path):
     assert _field(out, "session_time")["family"] is None
 
 
-def test_summaries_never_expose_id_values(tmp_path):
+def test_summaries_never_expose_id_values(tmp_path: Path) -> None:
     store, reg = _session(tmp_path, privacy="summaries")
     df = reg.call("load_table", {"path": str(SEARCH)}).data
     ds = df["dataset_id"]
@@ -211,7 +212,7 @@ def test_summaries_never_expose_id_values(tmp_path):
     assert not any(v in text for v in ids)
 
 
-def test_aliased_names_round_trip_through_arguments(tmp_path):
+def test_aliased_names_round_trip_through_arguments(tmp_path: Path) -> None:
     store, reg = _session(tmp_path, privacy="aliased")
     loaded = reg.call("load_table", {"path": str(SEARCH)}).data
     assert loaded["privacy"] == "aliased"
@@ -219,9 +220,8 @@ def test_aliased_names_round_trip_through_arguments(tmp_path):
     ds = loaded["dataset_id"]
     proposed = reg.call("propose_schema", {"dataset_id": ds}).data
     assert "failed_logins" not in json.dumps(proposed)
-    token = {  # token for process_id, as the client would read it
-        real: tok for real, tok in PrivacyFilter(store).aliases.columns.items()
-    }["process_id"]
+    # token for process_id, as the client would read it
+    token = dict(PrivacyFilter(store).aliases.columns)["process_id"]
     assert token in {f["name"] for f in proposed["fields"]}
 
     updated = reg.call(

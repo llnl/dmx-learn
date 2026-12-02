@@ -1,9 +1,11 @@
 """Tests for ``dmx.tabular.families`` (#214)."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 
-import dmx.bstats as bstats
+from dmx import bstats
 from dmx.tabular import (
     FieldSpec,
     Role,
@@ -22,7 +24,7 @@ N = 60
 VOCAB = list("abcde")
 
 
-def _column(family: str, optional: bool = False):
+def _column(family: str) -> Any:
     """Return ``(options, data)``: a small synthetic column for a family."""
     rng = np.random.RandomState(0)
     if family == "Gaussian":
@@ -64,7 +66,7 @@ def _column(family: str, optional: bool = False):
     return {}, data
 
 
-def _fit(est, data):
+def _fit(est: Any, data: Any) -> Any:
     # Float-friendly EM driver: one start, a few iterations, fixed seed.
     rng = np.random.RandomState(1)
     _, model = best_of(data, None, est, 1, 5, 1.0, 1.0e-6, rng, verbose=False)
@@ -75,7 +77,7 @@ def _fit(est, data):
 ROLE_FAMILY = [(r, f) for r in Role for f in candidate_families(r)]
 
 
-def test_every_role_has_a_candidate_and_default():
+def test_every_role_has_a_candidate_and_default() -> None:
     for role in Role:
         cands = candidate_families(role)
         assert len(cands) >= 1
@@ -84,7 +86,7 @@ def test_every_role_has_a_candidate_and_default():
 
 
 @pytest.mark.parametrize("role,family", ROLE_FAMILY)
-def test_each_candidate_fits_a_synthetic_column(role, family):
+def test_each_candidate_fits_a_synthetic_column(role: Any, family: str) -> None:
     options, data = _column(family)
     if role is Role.BINARY:  # one Bernoulli trial: no max_val needed
         options, data = {}, [
@@ -95,12 +97,12 @@ def test_each_candidate_fits_a_synthetic_column(role, family):
     spec = FieldSpec("x", role, options=options)
     assert family in available_candidates(spec)
     est = build_estimator(spec, family)
-    model, ll = _fit(est, data)
+    _, ll = _fit(est, data)
     assert np.all(np.isfinite(ll))
 
 
 @pytest.mark.parametrize("family", ["Gaussian", "Poisson", "Categorical", "Sequence"])
-def test_optional_wrapper_fits_missing_values(family):
+def test_optional_wrapper_fits_missing_values(family: str) -> None:
     role = {
         "Gaussian": Role.CONTINUOUS,
         "Poisson": Role.COUNT,
@@ -111,18 +113,18 @@ def test_optional_wrapper_fits_missing_values(family):
     data = data[:40] + [None] * 8
     est = build_estimator(FieldSpec("x", role, optional=True, options=options), family)
     assert type(est).__name__ == "OptionalEstimator"
-    model, ll = _fit(est, data)
+    _, ll = _fit(est, data)
     assert np.all(np.isfinite(ll))
     plain = build_estimator(FieldSpec("x", role, options=options), family)
     assert type(plain).__name__ != "OptionalEstimator"
 
 
-def test_ignored_is_never_wrapped():
+def test_ignored_is_never_wrapped() -> None:
     est = build_estimator(FieldSpec("x", Role.IGNORED, optional=True))
     assert type(est).__name__ == "IgnoredEstimator"
 
 
-def test_default_family_used_when_none_given():
+def test_default_family_used_when_none_given() -> None:
     assert type(build_estimator(FieldSpec("x", Role.CONTINUOUS))).__name__ == (
         "GaussianEstimator"
     )
@@ -131,19 +133,19 @@ def test_default_family_used_when_none_given():
     assert type(build_estimator(spec, "Exponential")).__name__ == "ExponentialEstimator"
 
 
-def test_family_must_match_role():
+def test_family_must_match_role() -> None:
     with pytest.raises(SchemaError, match="not valid for role 'count'"):
         build_estimator(FieldSpec("x", Role.COUNT), "Gaussian")
 
 
-def test_missing_option_errors_name_the_option():
+def test_missing_option_errors_name_the_option() -> None:
     with pytest.raises(SchemaError, match=r"needs options \['max_val'\]"):
         build_estimator(FieldSpec("x", Role.COUNT), "Binomial")
     with pytest.raises(SchemaError, match="num_vals"):
         build_estimator(FieldSpec("x", Role.SET), "IntegerBernoulliSet")
 
 
-def test_available_candidates_depend_on_options():
+def test_available_candidates_depend_on_options() -> None:
     plain = available_candidates(FieldSpec("x", Role.COUNT))
     assert plain == ("Poisson", "IntegerCategorical")
     rich = FieldSpec("x", Role.COUNT, options={"min_val": 1, "max_val": 9})
@@ -153,7 +155,7 @@ def test_available_candidates_depend_on_options():
     assert "Binomial" in available_candidates(FieldSpec("b", Role.BINARY))
 
 
-def test_pseudo_count_argument_and_override():
+def test_pseudo_count_argument_and_override() -> None:
     spec = FieldSpec("x", Role.CATEGORICAL)
     assert build_estimator(spec).pseudo_count == 1.0
     assert build_estimator(spec, pseudo_count=None).pseudo_count is None
@@ -161,7 +163,7 @@ def test_pseudo_count_argument_and_override():
     assert build_estimator(over, pseudo_count=5.0).pseudo_count == 0.25
 
 
-def test_pseudo_count_smooths_the_fit_but_not_unseen_values():
+def test_pseudo_count_smooths_the_fit_but_not_unseen_values() -> None:
     data = ["a"] * 9 + ["b"]
     spec = FieldSpec("x", Role.CATEGORICAL)
     dens = {}
@@ -189,7 +191,7 @@ BSTATS_CASES = [
 
 
 @pytest.mark.parametrize("role,family,optional,fit", BSTATS_CASES)
-def test_bstats_backend(role, family, optional, fit):
+def test_bstats_backend(role: Any, family: str, optional: bool, fit: Any) -> None:
     options, data = _column(family)
     if optional:
         data = data[:40] + [None] * 8
@@ -200,14 +202,14 @@ def test_bstats_backend(role, family, optional, fit):
         assert bstats.estimate(data, est) is not None
 
 
-def test_bstats_rejects_unsupported_family():
+def test_bstats_rejects_unsupported_family() -> None:
     with pytest.raises(SchemaError, match="not available in dmx.bstats"):
         build_estimator(
             FieldSpec("x", Role.POSITIVE_CONTINUOUS), "LogGaussian", use_bstats=True
         )
 
 
-def test_apply_defaults():
+def test_apply_defaults() -> None:
     schema = Schema(
         [
             FieldSpec("a", Role.CONTINUOUS),
@@ -225,7 +227,7 @@ def test_apply_defaults():
     assert Schema.from_json(schema.to_json()) == schema
 
 
-def test_markov_chain_is_unsmoothed_unless_the_field_asks():
+def test_markov_chain_is_unsmoothed_unless_the_field_asks() -> None:
     spec = FieldSpec("x", Role.SEQUENCE)
     assert build_estimator(spec, pseudo_count=1.0).pseudo_count is None
     ask = FieldSpec("x", Role.SEQUENCE, options={"pseudo_count": 0.5})

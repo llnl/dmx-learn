@@ -2,12 +2,13 @@
 
 import warnings
 from pathlib import Path
+from typing import Any, Set, Tuple
 
 import numpy as np
 import pandas as pd
 import pytest
 
-import dmx.bstats as bstats
+from dmx import bstats
 from dmx.bstats.bestimation import optimize as optimize_bstats
 from dmx.tabular import (
     DEFAULT_DPM_COMPONENTS,
@@ -30,8 +31,8 @@ DATA = Path(__file__).resolve().parents[2] / "data"
 N = 300
 
 
-@pytest.fixture(scope="module")
-def table():
+@pytest.fixture(scope="module", name="table")
+def fixture_table() -> Any:
     """Mixed-type table with two latent classes."""
     rng = np.random.RandomState(0)
     z = rng.randint(0, 2, N)
@@ -50,18 +51,18 @@ def table():
     return load_table(df)
 
 
-def _fit_stats(est, records, trials=2):
+def _fit_stats(est: Any, records: Any, trials: int = 2) -> Any:
     rng = np.random.RandomState(1)
     _, model = best_of(records, None, est, trials, 30, 0.1, 1.0e-6, rng, verbose=False)
     enc = model.dist_to_encoder().seq_encode(records)
     return model, float(np.sum(model.seq_log_density(enc)))
 
 
-def test_structures_constant():
+def test_structures_constant() -> None:
     assert STRUCTURES == ("composite", "mixture", "dpm")
 
 
-def test_composite_and_mixture_fit_mixed_table(table):
+def test_composite_and_mixture_fit_mixed_table(table: Any) -> None:
     schema = apply_defaults(table.infer_schema())
     records = table.to_records(schema)
     comp_model, comp_ll = _fit_stats(schema.to_estimator("composite"), records, 1)
@@ -74,20 +75,20 @@ def test_composite_and_mixture_fit_mixed_table(table):
     assert mix_ll > comp_ll  # two latent classes were planted
 
 
-def test_dpm_fits_mixed_table_and_prunes_components(table):
+def test_dpm_fits_mixed_table_and_prunes_components(table: Any) -> None:
     schema = apply_defaults(table.infer_schema(), backend="dpm")
     records = table.to_records(schema)
     est = schema.to_estimator("dpm", 4)
     assert type(est).__name__ == "DirichletProcessMixtureEstimator"
     assert type(est.estimators[0]).__module__.startswith("dmx.bstats")
-    model = optimize_bstats(
+    model: Any = optimize_bstats(
         records, est, max_its=20, rng=np.random.RandomState(1), verbose=False
     )
     assert np.sum(model.w > 0.05) == 2  # the two planted classes survive
     assert model.effective_num_components(0.05) == 2
 
 
-def test_dpm_defaults_avoid_unsupported_families(table):
+def test_dpm_defaults_avoid_unsupported_families(table: Any) -> None:
     schema = table.infer_schema()
     est = schema.to_estimator("dpm")  # families unset: DPM-safe defaults
     assert len(est.estimators) == DEFAULT_DPM_COMPONENTS
@@ -95,7 +96,7 @@ def test_dpm_defaults_avoid_unsupported_families(table):
     assert "GammaEstimator" not in names and "ExponentialEstimator" in names
 
 
-def test_dpm_rejects_what_it_cannot_run():
+def test_dpm_rejects_what_it_cannot_run() -> None:
     pos = Schema([FieldSpec("p", Role.POSITIVE_CONTINUOUS, family="Gamma")])
     with pytest.raises(SchemaError, match="cannot be a Dirichlet-process"):
         pos.to_estimator("dpm", 3)
@@ -109,7 +110,7 @@ def test_dpm_rejects_what_it_cannot_run():
         pos.to_estimator("dpm", 3, use_bstats=False)
 
 
-def test_bstats_mixture_and_default_family_for_bstats():
+def test_bstats_mixture_and_default_family_for_bstats() -> None:
     schema = Schema([FieldSpec("p", Role.POSITIVE_CONTINUOUS)])
     est = schema.to_estimator("mixture", 3, use_bstats=True)
     assert type(est).__module__.startswith("dmx.bstats")
@@ -120,7 +121,7 @@ def test_bstats_mixture_and_default_family_for_bstats():
         build_estimator(FieldSpec("t", Role.TEXT_BAG), use_bstats=True)
 
 
-def test_argument_errors():
+def test_argument_errors() -> None:
     schema = Schema([FieldSpec("a", Role.CONTINUOUS)])
     with pytest.raises(SchemaError, match="Unknown structure 'tree'"):
         schema.to_estimator("tree")
@@ -128,7 +129,8 @@ def test_argument_errors():
         schema.to_estimator("mixture")
     with pytest.raises(SchemaError, match="k applies to"):
         schema.to_estimator("composite", 3)
-    for bad in (1, 0, 2.5, True):
+    bad_ks: Tuple[Any, ...] = (1, 0, 2.5, True)
+    for bad in bad_ks:
         with pytest.raises(SchemaError, match="at least 2"):
             schema.to_estimator("mixture", bad)
     with pytest.raises(SchemaError, match="no modeled fields"):
@@ -137,7 +139,7 @@ def test_argument_errors():
         apply_defaults(schema, backend="torch")
 
 
-def test_function_and_method_agree():
+def test_function_and_method_agree() -> None:
     schema = Schema([FieldSpec("a", Role.CONTINUOUS), FieldSpec("n", Role.COUNT)])
     for est in (to_estimator(schema, "mixture", 2), schema.to_estimator("mixture", 2)):
         assert type(est).__name__ == "MixtureEstimator" and len(est.estimators) == 2
@@ -147,7 +149,7 @@ def test_function_and_method_agree():
         ]
 
 
-def test_estimator_field_order_matches_records(table):
+def test_estimator_field_order_matches_records(table: Any) -> None:
     schema = apply_defaults(table.infer_schema())
     est = schema.to_estimator("composite")
     names = [type(e).__name__ for e in est.estimators]
@@ -161,7 +163,7 @@ def test_estimator_field_order_matches_records(table):
 # --- parity with get_estimator on repo data -------------------------------
 
 
-def _shape(est):
+def _shape(est: Any) -> Any:
     name = type(est).__name__.replace("Estimator", "")
     inner = getattr(est, "estimator", None)
     return f"{name}({_shape(inner)})" if inner is not None else name
@@ -177,8 +179,9 @@ INTENTIONAL_DIFFERENCES = {
 CSVS = sorted(DATA.rglob("*.csv"))
 
 
-def test_parity_with_get_estimator_on_repo_csvs():
-    same, differ = set(), set()
+def test_parity_with_get_estimator_on_repo_csvs() -> None:
+    same: Set[Any] = set()
+    differ: Set[Any] = set()
     for path in CSVS:
         tbl = load_table(path)
         schema = apply_defaults(tbl.infer_schema(), backend="bstats")
@@ -206,7 +209,7 @@ def test_parity_with_get_estimator_on_repo_csvs():
     )  # optional wrapping agrees
 
 
-def test_parity_bstats_composite_fits_repo_csv():
+def test_parity_bstats_composite_fits_repo_csv() -> None:
     tbl = load_table(DATA / "malware" / "malware_conditional_train.csv")
     schema = apply_defaults(tbl.infer_schema(), backend="dpm")
     records = tbl.to_records(schema)
