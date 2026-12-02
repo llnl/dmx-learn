@@ -29,6 +29,8 @@ coverage.xml
 build/
 develop-eggs/
 dist/
+# the generated, agent-agnostic AGENTS.md is a tracked file (harness/gen_skills.py)
+!skills/dist/
 downloads/
 eggs/
 .eggs/
