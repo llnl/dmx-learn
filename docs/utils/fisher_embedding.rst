@@ -319,7 +319,15 @@ and are not in the table.
      - yes
      - -
    * - Latent (empirically whitened)
+     - ``LookbackHiddenMarkovDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
      - ``MixtureDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``TreeHiddenMarkovModelDistribution``
      - yes
      - -
 

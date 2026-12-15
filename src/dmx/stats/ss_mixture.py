@@ -273,7 +273,8 @@ class SemiSupervisedMixtureDistribution(SequenceEncodableProbabilityDistribution
         component blocks ``z_j s_j(x) / sqrt(w_j)``, then whitens the result
         with its covariance over ``options.whitening_samples`` draws from this
         mixture (seed ``options.whitening_seed``), so it depends only on the
-        model. Posteriors come from :meth:`seq_posterior`, so labeled records follow their priors.
+        model. Posteriors come from :meth:`seq_posterior`, so labeled records
+        follow their priors.
 
         Args:
             x: Encoded sequence containing ``N`` observations.

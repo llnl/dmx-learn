@@ -42,6 +42,7 @@ from dmx.stats import (
     IntegerStepBernoulliEditDistribution,
     JointMixtureDistribution,
     LogGaussianDistribution,
+    LookbackHiddenMarkovDistribution,
     MarkovChainDistribution,
     MixtureDistribution,
     MultinomialDistribution,
@@ -53,6 +54,7 @@ from dmx.stats import (
     SpikeAndSlabDistribution,
     VonMisesFisherDistribution,
 )
+from dmx.stats.tree_hmm import TreeHiddenMarkovModelDistribution
 from dmx.utils.fisher import FisherScoreOptions
 from tests.fisher_contract import (
     FisherCase,
@@ -88,6 +90,53 @@ _MVN_5D = (
     .round(6)
     .tolist(),
 )
+
+
+def _tree_hmm(use_numba: bool) -> TreeHiddenMarkovModelDistribution:
+    """Return a two-state tree HMM with Gaussian emissions."""
+    return TreeHiddenMarkovModelDistribution(
+        [GaussianDistribution(0.0, 1.0), GaussianDistribution(4.0, 1.0)],
+        [0.5, 0.5],
+        [[0.8, 0.2], [0.3, 0.7]],
+        len_dist=IntegerCategoricalDistribution(1, [0.6, 0.4]),
+        terminal_level=3,
+        use_numba=use_numba,
+    )
+
+
+def _lookback_hmm() -> LookbackHiddenMarkovDistribution:
+    """Return a two-state, lag-1 look-back HMM over three integer values.
+
+    Windows are scored by integer Markov chains, which need an initial and a
+    length distribution to be sampled; the window length is always 2, so
+    those blocks carry no information.
+    """
+
+    def window(cond: Any) -> IntegerMarkovChainDistribution:
+        return IntegerMarkovChainDistribution(
+            3,
+            cond,
+            lag=1,
+            init_dist=CompositeDistribution(
+                (IntegerCategoricalDistribution(0, [0.4, 0.3, 0.3]),)
+            ),
+            len_dist=IntegerCategoricalDistribution(1, [0.5, 0.5]),
+        )
+
+    return LookbackHiddenMarkovDistribution(
+        [
+            window([[0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]]),
+            window([[0.1, 0.1, 0.8], [0.8, 0.1, 0.1], [0.1, 0.8, 0.1]]),
+        ],
+        np.asarray([0.5, 0.5]),
+        [[0.8, 0.2], [0.3, 0.7]],
+        lag=1,
+        init_dist=[
+            CompositeDistribution((IntegerCategoricalDistribution(0, p),))
+            for p in ([0.6, 0.3, 0.1], [0.1, 0.3, 0.6])
+        ],
+        len_dist=IntegerCategoricalDistribution(10, [0.3, 0.4, 0.3]),
+    )
 
 
 def _lengths() -> IntegerCategoricalDistribution:
@@ -606,6 +655,28 @@ STATS_CASES = [
         LATENT_REMAINING,
         # Outer weights 1, one per topic-weight row 2, categorical length 1.
         rank_deficit=4,
+    ),
+    FisherCase(
+        "tree_hmm",
+        lambda: _tree_hmm(False),
+        LATENT_REMAINING,
+        # Root block 1 and one per transition row.
+        rank_deficit=3,
+    ),
+    FisherCase(
+        "tree_hmm_numba_encoding",
+        lambda: _tree_hmm(True),
+        LATENT_REMAINING,
+        rank_deficit=3,
+    ),
+    FisherCase(
+        "lookback_hmm",
+        _lookback_hmm,
+        LATENT_REMAINING,
+        # Window scores of an integer Markov chain include its own initial
+        # and length blocks, which are not conditional scores inside a
+        # look-back HMM, so the moments do not vanish.
+        check_moments=False,
     ),
     FisherCase(
         "hmm",

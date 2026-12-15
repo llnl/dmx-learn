@@ -1,4 +1,4 @@
-"""Value tests for Fisher scores of specialized mixtures (#315).
+"""Value tests for Fisher scores of latent-variable families (#315).
 
 The Gaussian and diagonal Gaussian mixtures must score like the equivalent
 :class:`~dmx.stats.MixtureDistribution`; the semi-supervised mixture must
@@ -7,22 +7,29 @@ follow its label priors. The shared contract cases are in ``fisher_score_test``.
 
 # pylint: disable=protected-access
 
+import itertools
 from typing import Any
 
 import numpy as np
+import pytest
 
 from dmx.stats import (
+    CompositeDistribution,
     DiagonalGaussianDistribution,
     DiagonalGaussianMixtureDistribution,
     GaussianDistribution,
     GaussianMixtureDistribution,
     HierarchicalMixtureDistribution,
+    IntegerCategoricalDistribution,
     JointMixtureDistribution,
+    LookbackHiddenMarkovDistribution,
     MixtureDistribution,
+    NullDistribution,
     PoissonDistribution,
     SemiSupervisedMixtureDistribution,
 )
 from dmx.stats._fisher_latent import _raw_mixture_score
+from dmx.stats.tree_hmm import TreeHiddenMarkovModelDistribution
 from dmx.utils.fisher import FisherScoreOptions
 
 DEFAULT = FisherScoreOptions()
@@ -159,3 +166,118 @@ def test_hierarchical_mixture_single_outer_component() -> None:
         "topic_0",
         "topic_1",
     ]
+
+
+def _tree(use_numba: bool) -> TreeHiddenMarkovModelDistribution:
+    return TreeHiddenMarkovModelDistribution(
+        [GaussianDistribution(0.0, 1.0), GaussianDistribution(4.0, 1.0)],
+        [0.3, 0.7],
+        [[0.8, 0.2], [0.3, 0.7]],
+        len_dist=IntegerCategoricalDistribution(1, [0.6, 0.4]),
+        terminal_level=3,
+        use_numba=use_numba,
+    )
+
+
+# Root 0 with children 1 and 2; node 1 has child 3.
+TREE = [((0, -1), 0.2), ((1, 0), 3.5), ((2, 0), -0.4), ((3, 1), 4.1)]
+
+
+def _brute_tree_posteriors(dist: TreeHiddenMarkovModelDistribution) -> Any:
+    """Return root posterior, expected edge counts and node posteriors."""
+    parents = [d[1] for d, _ in TREE]
+    values = [y for _, y in TREE]
+    k = dist.num_states
+    initial = np.zeros(k)
+    xi = np.zeros((k, k))
+    gamma = np.zeros((len(TREE), k))
+    total = 0.0
+    for states in itertools.product(range(k), repeat=len(TREE)):
+        p = dist.w[states[0]]
+        for v, parent in enumerate(parents):
+            if parent >= 0:
+                p *= dist.transitions[states[parent], states[v]]
+        for v, y in enumerate(values):
+            p *= dist.topics[states[v]].density(y)
+        total += p
+        initial[states[0]] += p
+        for v, parent in enumerate(parents):
+            gamma[v, states[v]] += p
+            if parent >= 0:
+                xi[states[parent], states[v]] += p
+    return initial / total, xi / total, gamma / total
+
+
+@pytest.mark.parametrize("use_numba", [False, True])
+def test_tree_hmm_posteriors_match_enumeration(use_numba: bool) -> None:
+    dist = _tree(use_numba)
+    encoded: Any = dist.dist_to_encoder().seq_encode([TREE])
+    posteriors, _ = dist._fisher_posteriors(encoded)
+    initial, xi, gamma = _brute_tree_posteriors(dist)
+    np.testing.assert_allclose(posteriors.initial[0], initial, atol=1e-10)
+    np.testing.assert_allclose(posteriors.transitions[0], xi, atol=1e-10)
+    np.testing.assert_allclose(posteriors.gamma, gamma, atol=1e-10)
+
+
+def test_tree_hmm_encodings_agree_and_slices() -> None:
+    data: Any = _tree(False).sampler(3).sample(25)
+    scores = []
+    for use_numba in (False, True):
+        dist = _tree(use_numba)
+        encoded: Any = dist.dist_to_encoder().seq_encode(data)
+        scores.append(dist.seq_fisher_score(encoded))
+    np.testing.assert_allclose(scores[0], scores[1], atol=1e-8)
+    dist = _tree(False)
+    assert dist.fisher_dim() == 2 + 4 + 2 + 2
+    assert list(dist.fisher_field_slices()) == [
+        "initial",
+        "transitions",
+        "emission_0",
+        "emission_1",
+    ]
+
+
+def test_lookback_hmm_state_blocks_match_enumeration() -> None:
+    def pair(a: float, b: float) -> CompositeDistribution:
+        return CompositeDistribution(
+            (GaussianDistribution(a, 1.0), GaussianDistribution(b, 1.0))
+        )
+
+    dist = LookbackHiddenMarkovDistribution(
+        [pair(0.0, 0.0), pair(3.0, 3.0)],
+        np.asarray([0.4, 0.6]),
+        [[0.8, 0.2], [0.3, 0.7]],
+        lag=1,
+        init_dist=[
+            CompositeDistribution((GaussianDistribution(0.0, 1.0),)),
+            CompositeDistribution((GaussianDistribution(3.0, 1.0),)),
+        ],
+        len_dist=NullDistribution(),
+    )
+    seq = [0.2, 3.1, 2.8]
+    options = FisherScoreOptions(sequence_scaling="marginal")
+    encoded: Any = dist.dist_to_encoder().seq_encode([seq])
+    raw = dist._fisher_raw(encoded, options)
+
+    k = 2
+    initial = np.zeros(k)
+    xi = np.zeros((k, k))
+    total = 0.0
+    for states in itertools.product(range(k), repeat=3):
+        p = dist.w[states[0]] * dist.init_dist[states[0]].density((seq[0],))
+        for t in (1, 2):
+            p *= dist.transitions[states[t - 1], states[t]]
+            p *= dist.topics[states[t]].density((seq[t - 1], seq[t]))
+        total += p
+        initial[states[0]] += p
+        for t in (1, 2):
+            xi[states[t - 1], states[t]] += p
+    initial /= total
+    xi /= total
+    np.testing.assert_allclose(raw[0, :2], initial - dist.w, atol=1e-10)
+    expected_xi = xi - xi.sum(axis=1, keepdims=True) * dist.transitions
+    np.testing.assert_allclose(raw[0, 2:6], expected_xi.ravel(), atol=1e-10)
+    slices = dist.fisher_field_slices()
+    assert slices["initial"] == slice(0, 2)
+    assert slices["transitions"] == slice(2, 6)
+    assert raw.shape[1] == dist.fisher_dim()

@@ -191,7 +191,7 @@ def hierarchical_raw_score(
     Returns:
         Array of shape ``(N, M + M T + sum_t d_t + d)``.
     """
-    n, num_outer = outer.shape
+    n = outer.shape[0]
     safe_w = np.maximum(w, options.prob_floor)
     summed = np.zeros((n,) + item_topics.shape[1:])
     np.add.at(summed, owner, item_topics)
