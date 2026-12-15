@@ -34,6 +34,7 @@ import numpy as np
 from numpy.random import RandomState
 
 from dmx.arithmetic import maxrandint
+from dmx.stats._fisher_latent import DrawView, model_whitener
 from dmx.stats.dirichlet import DirichletDistribution
 from dmx.stats.null_dist import NullDistribution
 from dmx.stats.pdist import (
@@ -45,6 +46,15 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import length_weights, sum_rows
+from dmx.utils._fisher_mixture import dense_scores
+from dmx.utils.fisher import (
+    FisherScoreOptions,
+    component_score_dims,
+    resolve_fisher_options,
+    warn_unsupported,
+)
+from dmx.utils.optsutil import count_by_value
 from dmx.utils.special import digamma, digammainv, gammaln
 from dmx.utils.vector import row_choice
 
@@ -219,6 +229,106 @@ class LDADistribution(SequenceEncodableProbabilityDistribution):
         document_gammas /= document_gammas.sum(axis=1, keepdims=True)
 
         return np.asarray(document_gammas, dtype=np.float64)
+
+    def seq_fisher_score(
+        self,
+        x: "LDAEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of each document.
+
+        The score uses the variational posterior of the density: the topic
+        responsibilities ``phi_tk`` of each distinct token and the document
+        Dirichlet parameters ``gamma``. The raw score stacks the ``alpha``
+        block ``E[log theta_k] - (psi(alpha_k) - psi(sum alpha))`` with
+        ``E[log theta_k] = psi(gamma_k) - psi(sum gamma)``, then the topic
+        block ``sum_t c_t phi_tk s_k(x_t)`` of each topic. With
+        ``options.sequence_scaling == "conditional"`` the topic blocks are
+        divided by ``sqrt(n)`` for a document of ``n`` tokens. The result is
+        whitened with its covariance over ``options.whitening_samples`` draws
+        from this model (seed ``options.whitening_seed``), so it depends only
+        on the model. The length distribution is not part of the density and
+        has no block.
+
+        Args:
+            x: Encoded sequence containing ``N`` documents.
+            options: Score options, also passed to the topics.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not an LDAEncodedDataSequence.
+            NotImplementedError: If a topic has no score and
+                ``options.on_missing == "raise"``.
+        """
+        if not isinstance(x, LDAEncodedDataSequence):
+            raise TypeError("Requires LDAEncodedDataSequence for `seq` function calls.")
+        opts = resolve_fisher_options(options)
+        dims, unsupported = component_score_dims(self.topics, opts)
+        warn_unsupported(unsupported)
+        view = DrawView(
+            self, lambda doc: [(k, float(c)) for k, c in count_by_value(doc).items()]
+        )
+
+        def raw_score(encoded: "LDAEncodedDataSequence") -> np.ndarray:
+            return self._fisher_raw(encoded, dims, opts)
+
+        return model_whitener(view, raw_score, opts).transform(raw_score(x))
+
+    def _fisher_raw(
+        self,
+        x: "LDAEncodedDataSequence",
+        dims: Sequence[Optional[int]],
+        options: FisherScoreOptions,
+    ) -> np.ndarray:
+        """Return the unwhitened score of an encoded batch."""
+        num_documents, idx, counts, _, enc_data = x.data
+        responsibilities, gammas, _ = seq_posterior(self, x.data)
+        expected_log_theta = digamma(gammas) - digamma(
+            np.sum(gammas, axis=1, keepdims=True)
+        )
+        prior = digamma(self.alpha) - digamma(self.alpha.sum())
+        blocks = [expected_log_theta - prior[None, :]]
+        scale = (
+            length_weights(
+                np.bincount(idx, weights=counts, minlength=num_documents),
+                "conditional",
+            )
+            if options.sequence_scaling == "conditional"
+            else None
+        )
+        for k, dim in enumerate(dims):
+            if not dim:
+                continue
+            total = dense_scores(
+                sum_rows(
+                    self.topics[k].seq_fisher_score(enc_data, options),
+                    idx,
+                    num_documents,
+                    responsibilities[:, k] * counts,
+                )
+            )
+            blocks.append(total * scale[:, None] if scale is not None else total)
+        return np.ascontiguousarray(np.hstack(blocks))
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return ``K`` for ``alpha`` plus the topics' score dimensions."""
+        dims, _ = component_score_dims(self.topics, resolve_fisher_options(options))
+        return self.n_topics + sum(dim or 0 for dim in dims)
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``alpha`` and ``topic_<k>`` to their columns."""
+        dims, _ = component_score_dims(self.topics, resolve_fisher_options(options))
+        slices = {"alpha": slice(0, self.n_topics)}
+        offset = self.n_topics
+        for k, dim in enumerate(dims):
+            if dim:
+                slices[f"topic_{k}"] = slice(offset, offset + dim)
+                offset += dim
+        return slices
 
     def sampler(self, seed: Optional[int] = None) -> "LDASampler":
         """Create a sampler for this LDA distribution."""

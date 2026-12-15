@@ -44,8 +44,10 @@ from dmx.stats import (
     IntegerHiddenMarkovModelDistribution,
     IntegerMarkovChainDistribution,
     IntegerMultinomialDistribution,
+    IntegerPLSIDistribution,
     IntegerStepBernoulliEditDistribution,
     JointMixtureDistribution,
+    LDADistribution,
     LogGaussianDistribution,
     LookbackHiddenMarkovDistribution,
     MarkovChainDistribution,
@@ -54,6 +56,7 @@ from dmx.stats import (
     MultivariateGaussianDistribution,
     OptionalDistribution,
     PoissonDistribution,
+    SemiSupervisedMixtureDistribution,
     SequenceDistribution,
     SparseMarkovAssociationDistribution,
     SpearmanRankingDistribution,
@@ -62,6 +65,7 @@ from dmx.stats import (
 )
 from dmx.stats.tree_hmm import TreeHiddenMarkovModelDistribution
 from dmx.utils.fisher import FisherScoreOptions
+from dmx.utils.optsutil import count_by_value
 from tests.fisher_contract import (
     FisherCase,
     case_seed,
@@ -210,6 +214,33 @@ def _sparse_association(low_memory: bool) -> SparseMarkovAssociationDistribution
     )
     return SparseMarkovAssociationDistribution(
         [0.25] * 4, cond, alpha=0.1, len_dist=lengths, low_memory=low_memory
+    )
+
+
+def _count_tokens(document: Any) -> Any:
+    """Return a sampled token list as counted ``(token, count)`` pairs."""
+    return [(token, float(count)) for token, count in count_by_value(document).items()]
+
+
+def _lda() -> LDADistribution:
+    """Return a two-topic LDA over three tokens."""
+    return LDADistribution(
+        [
+            CategoricalDistribution({"a": 0.7, "b": 0.2, "c": 0.1}),
+            CategoricalDistribution({"a": 0.1, "b": 0.2, "c": 0.7}),
+        ],
+        [1.0, 2.0],
+        len_dist=IntegerCategoricalDistribution(3, [0.3, 0.4, 0.3]),
+    )
+
+
+def _plsi() -> IntegerPLSIDistribution:
+    """Return a two-topic PLSI over three tokens and two documents."""
+    return IntegerPLSIDistribution(
+        np.array([[0.6, 0.1], [0.3, 0.2], [0.1, 0.7]]),
+        np.array([[0.8, 0.2], [0.3, 0.7]]),
+        [0.5, 0.5],
+        len_dist=IntegerCategoricalDistribution(3, [0.3, 0.4, 0.3]),
     )
 
 
@@ -787,6 +818,36 @@ STATS_CASES = [
         rank_deficit=6,
     ),
     FisherCase(
+        "semi_supervised_mixture",
+        lambda: SemiSupervisedMixtureDistribution(
+            [GaussianDistribution(0.0, 1.0), GaussianDistribution(3.0, 1.0)],
+            [0.4, 0.6],
+        ),
+        LATENT_REMAINING,
+        rank_deficit=1,
+        # The sampler draws unlabeled values; the encoder takes (value, prior).
+        to_record=lambda draw: (draw, None),
+    ),
+    FisherCase(
+        "integer_plsi",
+        _plsi,
+        LATENT_REMAINING,
+        # Beyond the constraints of each block (document 1, theta rows 2, phi
+        # columns 2, categorical length 1), the expected counts satisfy two
+        # linear relations with the observed token counts.
+        rank_deficit=8,
+        n=4000,
+    ),
+    FisherCase(
+        "lda",
+        _lda,
+        LATENT_REMAINING,
+        # The density is a variational bound, so the scores are not exactly
+        # centered under the model.
+        check_moments=False,
+        to_record=_count_tokens,
+    ),
+    FisherCase(
         "hmm",
         lambda: HiddenMarkovModelDistribution(
             [GaussianDistribution(0.0, 1.0), GaussianDistribution(3.0, 1.0)],
@@ -851,7 +912,7 @@ def test_fisher_score_contract(case: FisherCase) -> None:
 def test_case_samples_and_encodes(case: FisherCase) -> None:
     """Keep every registry entry valid before its family is implemented."""
     dist = case.make()
-    encoded = sample_encoded(dist, case.n, case_seed(case.case_id))
+    encoded = sample_encoded(dist, case.n, case_seed(case.case_id), case.to_record)
     log_density = np.asarray(dist.seq_log_density(encoded))
     assert log_density.shape == (case.n,)
     assert np.all(np.isfinite(log_density))

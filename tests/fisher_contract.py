@@ -69,6 +69,10 @@ class FisherCase:
             event of the distribution is observed many times in ``n`` draws;
             the standard errors are estimated from the sample and are
             unreliable for events seen only a few times.
+        to_record: Maps one draw of the distribution's sampler to a record its
+            encoder accepts, for families whose sampler and encoder differ
+            (for example documents sampled as token lists but encoded as
+            counted pairs).
     """
 
     case_id: str
@@ -79,6 +83,7 @@ class FisherCase:
     centered: bool = True
     check_moments: bool = True
     n: int = N_SAMPLES
+    to_record: Optional[Callable[[Any], Any]] = None
 
 
 def case_seed(case_id: str) -> int:
@@ -93,9 +98,17 @@ def encode(dist: Any, data: Any) -> Any:
     return dist.dist_to_encoder().seq_encode(data)
 
 
-def sample_encoded(dist: Any, n: int, seed: int) -> Any:
+def sample_encoded(
+    dist: Any,
+    n: int,
+    seed: int,
+    to_record: Optional[Callable[[Any], Any]] = None,
+) -> Any:
     """Draw ``n`` samples from ``dist`` with a fixed seed and encode them."""
-    return encode(dist, dist.sampler(seed=seed).sample(n))
+    draws = dist.sampler(seed=seed).sample(n)
+    if to_record is not None:
+        draws = [to_record(draw) for draw in draws]
+    return encode(dist, draws)
 
 
 def dense_scores(
@@ -226,7 +239,7 @@ def run_fisher_contract(case: FisherCase) -> None:
     dim = dist.fisher_dim(case.options)
     assert isinstance(dim, int) and dim >= 0, f"fisher_dim returned {dim!r}"
 
-    encoded = sample_encoded(dist, case.n, case_seed(case.case_id))
+    encoded = sample_encoded(dist, case.n, case_seed(case.case_id), case.to_record)
     scores = dense_scores(dist, encoded, case.options)
     check_score_array(scores, case.n, dim)
     check_determinism(dist, encoded, case.options)

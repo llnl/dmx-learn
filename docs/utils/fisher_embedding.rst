@@ -327,7 +327,15 @@ and are not in the table.
      - yes
      - -
    * - Latent (empirically whitened)
+     - ``IntegerPLSIDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
      - ``JointMixtureDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``LDADistribution``
      - yes
      - -
    * - Latent (empirically whitened)
@@ -336,6 +344,10 @@ and are not in the table.
      - -
    * - Latent (empirically whitened)
      - ``MixtureDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``SemiSupervisedMixtureDistribution``
      - yes
      - -
    * - Latent (empirically whitened)

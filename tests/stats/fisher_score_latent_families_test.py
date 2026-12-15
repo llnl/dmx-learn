@@ -27,7 +27,9 @@ from dmx.stats import (
     ICLTreeDistribution,
     IntegerCategoricalDistribution,
     IntegerHiddenAssociationDistribution,
+    IntegerPLSIDistribution,
     JointMixtureDistribution,
+    LDADistribution,
     LookbackHiddenMarkovDistribution,
     MixtureDistribution,
     NullDistribution,
@@ -36,8 +38,10 @@ from dmx.stats import (
     SparseMarkovAssociationDistribution,
 )
 from dmx.stats._fisher_latent import _raw_mixture_score
+from dmx.stats.lda import seq_posterior as lda_posterior
 from dmx.stats.tree_hmm import TreeHiddenMarkovModelDistribution
 from dmx.utils.fisher import FisherScoreOptions
+from dmx.utils.special import digamma
 
 DEFAULT = FisherScoreOptions()
 
@@ -431,3 +435,63 @@ def test_sparse_association_block_is_log_likelihood_gradient() -> None:
             numeric = (shifted[0] - shifted[1]) / (2 * eps)
             assert abs(numeric - raw[column]) < 1e-6
             column += 1
+
+
+def test_plsi_blocks_are_log_likelihood_gradients() -> None:
+    phi = np.array([[0.6, 0.1], [0.3, 0.2], [0.1, 0.7]])
+    theta = np.array([[0.8, 0.2], [0.3, 0.7]])
+    record = (1, [(0, 2.0), (2, 1.0)])
+
+    def build(p: Any = None, t: Any = None) -> IntegerPLSIDistribution:
+        return IntegerPLSIDistribution(
+            phi if p is None else p, theta if t is None else t, [0.5, 0.5]
+        )
+
+    dist = build()
+    encoded: Any = dist.dist_to_encoder().seq_encode([record])
+    raw = dist._fisher_raw(encoded, MARGINAL)[0]
+    slices = dist.fisher_field_slices(MARGINAL)
+    eps = 1e-6
+    theta_grad = raw[slices["states"]].reshape(2, 2)
+    for d, z in itertools.product(range(2), range(2)):
+        up, down = theta.copy(), theta.copy()
+        up[d] = _softmax_shift(up[d], z, eps)
+        down[d] = _softmax_shift(down[d], z, -eps)
+        numeric = (
+            build(t=up).log_density(record) - build(t=down).log_density(record)
+        ) / (2 * eps)
+        assert abs(numeric - theta_grad[d, z]) < 1e-6
+    phi_grad = raw[slices["words"]].reshape(3, 2)
+    for v, z in itertools.product(range(3), range(2)):
+        up, down = phi.copy(), phi.copy()
+        up[:, z] = _softmax_shift(up[:, z], v, eps)
+        down[:, z] = _softmax_shift(down[:, z], v, -eps)
+        numeric = (
+            build(p=up).log_density(record) - build(p=down).log_density(record)
+        ) / (2 * eps)
+        assert abs(numeric - phi_grad[v, z]) < 1e-6
+    assert dist.fisher_dim() == 2 + 4 + 6
+
+
+def test_lda_alpha_block_uses_document_posterior() -> None:
+    dist = LDADistribution(
+        [
+            CategoricalDistribution({"a": 0.7, "b": 0.3}),
+            CategoricalDistribution({"a": 0.2, "b": 0.8}),
+        ],
+        [1.0, 2.0],
+    )
+    doc: Any = [("a", 2.0), ("b", 1.0)]
+    encoded: Any = dist.dist_to_encoder().seq_encode([doc])
+    dims = [2, 2]
+    raw = dist._fisher_raw(encoded, dims, MARGINAL)[0]
+    _, gammas, _ = lda_posterior(dist, encoded.data)
+    expected = digamma(gammas[0]) - digamma(gammas[0].sum())
+    expected -= digamma(dist.alpha) - digamma(dist.alpha.sum())
+    np.testing.assert_allclose(raw[:2], expected)
+    assert raw.shape == (dist.fisher_dim(),)
+    assert dist.fisher_field_slices() == {
+        "alpha": slice(0, 2),
+        "topic_0": slice(2, 4),
+        "topic_1": slice(4, 6),
+    }

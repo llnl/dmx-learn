@@ -23,6 +23,7 @@ from dmx.utils._fisher_mixture import (
 from dmx.utils.fisher import FisherScoreArray, FisherScoreOptions
 
 __all__ = [
+    "DrawView",
     "MixtureView",
     "_raw_mixture_score",
     "hierarchical_raw_score",
@@ -215,6 +216,32 @@ def hierarchical_raw_score(
     if length_block is not None:
         blocks.append(dense_scores(length_block))
     return np.ascontiguousarray(np.hstack(blocks))
+
+
+class DrawView:
+    """Whitening view of a family whose sampler draws are not encodable as-is.
+
+    Delegates sampling to ``owner`` and maps each draw to a record its
+    encoder accepts, so :func:`model_whitener` can score the draws.
+
+    Attributes:
+        owner: The distribution.
+        fisher_label: Class name used in error messages.
+    """
+
+    def __init__(self, owner: Any, draw_to_record: Callable[[Any], Any]) -> None:
+        """Wrap ``owner``; ``draw_to_record`` maps one draw to a record."""
+        self.owner = owner
+        self.draw_to_record = draw_to_record
+        self.fisher_label = type(owner).__name__
+
+    def sampler(self, seed: Optional[int] = None) -> Any:
+        """Return the owner's sampler."""
+        return self.owner.sampler(seed)
+
+    def dist_to_encoder(self) -> Any:
+        """Return the owner's encoder, accepting the sampler's draws."""
+        return _DrawEncoder(self.owner.dist_to_encoder(), self.draw_to_record)
 
 
 class HmmPosteriors(NamedTuple):

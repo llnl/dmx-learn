@@ -26,7 +26,7 @@ with docstring summaries, is in `capability-matrix.json`.
 
 | Backend | Families | sampler | num_params | keys | seq_posterior | fisher | to_spec | accumulator | docs | tests |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `dmx.stats` | 49 | 49/49 | 49/49 | 48/49 | 12/49 | 47/49 | 0/49 | 49/49 | 49/49 | 49/49 |
+| `dmx.stats` | 49 | 49/49 | 49/49 | 48/49 | 12/49 | 49/49 | 0/49 | 49/49 | 49/49 | 49/49 |
 | `dmx.bstats` | 25 | 25/25 | 25/25 | 24/25 | 1/25 | 13/25 | 0/25 | 22/25 | 25/25 | 25/25 |
 | `dmx.torch_stats` | 20 | 20/20 | n/a | 20/20 | 2/20 | n/a | n/a | 20/20 | 20/20 | 20/20 |
 
@@ -59,13 +59,13 @@ with docstring summaries, is in `capability-matrix.json`.
 | `IntegerHiddenAssociationDistribution` | `int_hidden_association` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
 | `IntegerHiddenMarkovModelDistribution` | `int_hidden_markov` | yes | yes | yes | yes | yes | - | yes | - | - | yes | yes | yes |
 | `IntegerMarkovChainDistribution` | `int_markovchain` | yes | yes | yes | - | yes | - | yes | - | - | yes | - | yes |
-| `IntegerPLSIDistribution` | `int_plsi` | yes | yes | yes | - | - | - | yes | - | yes | yes | yes | yes |
+| `IntegerPLSIDistribution` | `int_plsi` | yes | yes | yes | - | yes | - | yes | - | yes | yes | yes | yes |
 | `SpikeAndSlabDistribution` | `int_spike` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
 | `IntegerMultinomialDistribution` | `intmultinomial` | yes | yes | yes | - | yes | - | yes | - | yes | yes | yes | yes |
 | `IntegerCategoricalDistribution` | `intrange` | yes | yes | yes | - | yes | - | yes | yes | yes | yes | yes | yes |
 | `IntegerBernoulliSetDistribution` | `intsetdist` | yes | yes | yes | - | yes | - | yes | - | yes | yes | yes | yes |
 | `JointMixtureDistribution` | `jmixture` | yes | yes | yes | - | yes | - | yes | - | yes | yes | yes | yes |
-| `LDADistribution` | `lda` | yes | yes | yes | yes | - | - | yes | - | - | yes | yes | yes |
+| `LDADistribution` | `lda` | yes | yes | yes | yes | yes | - | yes | - | - | yes | yes | yes |
 | `LogGaussianDistribution` | `log_gaussian` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
 | `LookbackHiddenMarkovDistribution` | `look_back_hmm` | yes | yes | yes | yes | yes | - | yes | - | - | yes | - | yes |
 | `MarkovChainDistribution` | `markovchain` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
