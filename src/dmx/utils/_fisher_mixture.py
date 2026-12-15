@@ -66,7 +66,8 @@ def model_whitener(
         )
     except (RuntimeError, ValueError) as err:
         raise RuntimeError(
-            f"Fisher scores of {type(dist).__name__} are whitened with draws from "
+            f"Fisher scores of {getattr(dist, 'fisher_label', type(dist).__name__)} "
+            f"are whitened with draws from "
             f"the model, which failed: {err}"
         ) from err
     sample = dist.dist_to_encoder().seq_encode(draws)

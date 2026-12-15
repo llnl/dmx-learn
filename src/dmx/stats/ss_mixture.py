@@ -21,6 +21,12 @@ from numpy.random import RandomState
 
 import dmx.utils.vector as vec
 from dmx.arithmetic import exp, maxrandint
+from dmx.stats._fisher_latent import (
+    MixtureView,
+    nested_mixture_dim,
+    nested_mixture_score,
+    nested_mixture_slices,
+)
 from dmx.stats.pdist import (
     DataSequenceEncoder,
     DistributionSampler,
@@ -30,6 +36,7 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils.fisher import FisherScoreOptions, resolve_fisher_options
 
 T0 = TypeVar("T0")  # Data type
 T = Sequence[Tuple[T0, Optional[Sequence[Tuple[int, float]]]]]
@@ -248,6 +255,62 @@ class SemiSupervisedMixtureDistribution(SequenceEncodableProbabilityDistribution
         ll_mat /= ll_sum
 
         return np.asarray(ll_mat, dtype=float)
+
+    def _fisher_view(self) -> MixtureView:
+        """Return the component distributions as a plain mixture view."""
+        return MixtureView(self, self.components, lambda draw: (draw, None))
+
+    def seq_fisher_score(
+        self,
+        x: "SemiSupervisedMixtureEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of this mixture used as a component.
+
+        The posteriors use the label priors of the scored records; the
+        whitening draws are unlabeled.
+        The score stacks the weight block ``(z_j - w_j) / sqrt(w_j)`` and the
+        component blocks ``z_j s_j(x) / sqrt(w_j)``, then whitens the result
+        with its covariance over ``options.whitening_samples`` draws from this
+        mixture (seed ``options.whitening_seed``), so it depends only on the
+        model. Posteriors come from :meth:`seq_posterior`, so labeled records
+        follow their priors.
+
+        Args:
+            x: Encoded sequence containing ``N`` observations.
+            options: Score options, also passed to the components.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a SemiSupervisedMixtureEncodedDataSequence.
+            NotImplementedError: If a component has no score and
+                ``options.on_missing == "raise"``.
+        """
+        if not isinstance(x, SemiSupervisedMixtureEncodedDataSequence):
+            raise TypeError(
+                "SemiSupervisedMixtureDistribution.seq_fisher_score() requires "
+                "SemiSupervisedMixtureEncodedDataSequence."
+            )
+        return nested_mixture_score(
+            self._fisher_view(),
+            x,
+            lambda enc, _: enc.data[1],
+            resolve_fisher_options(options),
+        )
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return ``K`` plus the components' score dimensions."""
+        return nested_mixture_dim(self._fisher_view(), resolve_fisher_options(options))
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``"weights"`` and ``"component_<j>"`` to their score columns."""
+        return nested_mixture_slices(
+            self._fisher_view(), resolve_fisher_options(options)
+        )
 
     def sampler(self, seed: Optional[int] = None) -> "SemiSupervisedMixtureSampler":
         """Return a sampler that generates unlabeled component data."""

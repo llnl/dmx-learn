@@ -41,6 +41,12 @@ from numpy.random import RandomState
 
 import dmx.utils.vector as vec
 from dmx.arithmetic import exp, maxrandint
+from dmx.stats._fisher_latent import (
+    HmmPosteriors,
+    hmm_raw_score,
+    hmm_slices,
+    model_whitener,
+)
 from dmx.stats.null_dist import (
     NullAccumulator,
     NullAccumulatorFactory,
@@ -56,6 +62,12 @@ from dmx.stats.pdist import (
     SequenceEncodableProbabilityDistribution,
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
+)
+from dmx.utils.fisher import (
+    FisherScoreOptions,
+    component_score_dims,
+    resolve_fisher_options,
+    warn_unsupported,
 )
 
 D = Tuple[int, Optional[int]]
@@ -589,6 +601,197 @@ class TreeHiddenMarkovModelDistribution(SequenceEncodableProbabilityDistribution
         state_tracker[rns] += np.argmax(log_delta[rns, :], axis=1).flatten()
 
         return [state_tracker[tz[i] : tz[i + 1]] for i in range(len(tz) - 1)]
+
+    def seq_fisher_score(
+        self,
+        x: "TreeHiddenMarkovEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of each tree.
+
+        The raw score stacks, per tree, the root block ``gamma_root - w``, the
+        transition block ``xi_ij - (sum_j xi_ij) A_ij`` from the expected
+        parent-to-child transition counts, and the emission block
+        ``sum_v gamma_v(k) s_k(y_v)`` of each state, using upward-downward
+        posteriors. The child-count distribution is not part of the density,
+        so it has no block. With ``options.sequence_scaling == "conditional"``
+        the transition block is divided by ``sqrt(n - 1)`` and the emission
+        blocks by ``sqrt(n)`` for a tree of ``n`` nodes. The result is whitened
+        with its covariance over ``options.whitening_samples`` draws from this
+        model (seed ``options.whitening_seed``), so it depends only on the
+        model.
+
+        Args:
+            x: Encoded sequence containing ``N`` trees (either encoding).
+            options: Score options, also passed to the emission distributions.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a TreeHiddenMarkovEncodedDataSequence.
+            NotImplementedError: If an emission has no score and
+                ``options.on_missing == "raise"``.
+        """
+        if not isinstance(x, TreeHiddenMarkovEncodedDataSequence):
+            raise TypeError(
+                "TreeHiddenMarkovModelDistribution.seq_fisher_score() requires "
+                "TreeHiddenMarkovEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+        dims, unsupported = component_score_dims(self.topics, opts)
+        warn_unsupported(unsupported)
+
+        def raw_score(encoded: "TreeHiddenMarkovEncodedDataSequence") -> np.ndarray:
+            posteriors, enc_x = self._fisher_posteriors(encoded)
+            emissions = [
+                topic.seq_fisher_score(enc_x, opts) if dim else None
+                for topic, dim in zip(self.topics, dims)
+            ]
+            return hmm_raw_score(
+                posteriors, self.w, self.transitions, emissions, None, opts
+            )
+
+        return model_whitener(self, raw_score, opts).transform(raw_score(x))
+
+    def _fisher_posteriors(
+        self, x: "TreeHiddenMarkovEncodedDataSequence"
+    ) -> Tuple[HmmPosteriors, Any]:
+        """Return per-tree upward-downward statistics and the emission encoding."""
+        num_states = self.num_states
+        if x.data[0]:
+            (
+                tz,
+                (_max_level, xln, xlnl, tlnz),
+                (xbi, xp, xc, xl, txz, tp, tpz),
+                enc_x,
+                _,
+            ) = x.data[1]
+            tot_cnt = int(tz[-1])
+            num_trees = len(tz) - 1
+            p_level = np.zeros((_max_level + 1, num_states), dtype=np.float64)
+            level_state_prob(
+                _max_level + 1, num_states, self.transitions, self.w, p_level
+            )
+            pr_obs = self._fisher_likelihoods(enc_x, tot_cnt)
+            betas = np.zeros((tot_cnt, num_states), dtype=np.float64)
+            etas = np.zeros((len(xbi), num_states), dtype=np.float64)
+            alphas = np.zeros((tot_cnt, num_states), dtype=np.float64)
+            xi_acc = np.zeros((num_trees, num_states, num_states), dtype=np.float64)
+            pi_acc = np.zeros((num_trees, num_states), dtype=np.float64)
+            numba_baum_welch(
+                num_states,
+                tz,
+                txz,
+                tp,
+                tpz,
+                tlnz,
+                xp,
+                xc,
+                xl,
+                xbi,
+                xln,
+                xlnl,
+                pr_obs,
+                p_level,
+                self.transitions,
+                np.ones(num_trees, dtype=np.float64),
+                betas,
+                etas,
+                alphas,
+                xi_acc,
+                pi_acc,
+            )
+            sizes = np.diff(tz).astype(np.intp)
+            owner = np.repeat(np.arange(num_trees), sizes)
+            return HmmPosteriors(pi_acc, xi_acc, alphas, owner, sizes), enc_x
+
+        (
+            cnt,
+            tz,
+            (xln, xlnl, _xlni),
+            (idx, xbi, xp, xc, level_idx, p_nxt, eta_p, _i_nxt, rns),
+            enc_x,
+            _len_enc,
+        ) = x.data[1]
+        a_mat = self.transitions
+        num_trees = len(tz) - 1
+        max_level = len(level_idx)
+        betas = np.ones((cnt, num_states), dtype=np.float64)
+        etas = np.zeros((len(xbi), num_states), dtype=np.float64)
+        alphas = np.zeros((cnt, num_states), dtype=np.float64)
+        p_level = np.zeros((max_level + 1, num_states), dtype=np.float64)
+        p_level[0, :] += self.w
+        for level in range(1, max_level + 1):
+            p_level[level, :] += np.matmul(p_level[level - 1, :], a_mat)
+        pr_obs = self._fisher_likelihoods(enc_x, cnt)
+
+        betas[xln, :] *= pr_obs[xln, :] * p_level[xlnl, :]
+        betas[xln, :] /= np.sum(betas[xln, :], axis=1, keepdims=True)
+        for level in range(max_level - 1, -1, -1):
+            lidx = level_idx[level]
+            xbis, xcs = xbi[lidx], xc[lidx]
+            temp = np.reshape(betas[xcs, :], (-1, num_states, 1))
+            temp /= np.reshape(p_level[level + 1, :], (1, num_states, 1))
+            etas[xbis, :] += np.sum(a_mat.T * temp, axis=1)
+            temp = np.zeros((len(xbis) + 1, num_states), dtype=np.float64)
+            temp[1:, :] += np.log(etas[xbis, :])
+            log_etas = np.cumsum(temp, axis=0)
+            log_etas = log_etas[eta_p[level][1:], :] - log_etas[eta_p[level][:-1], :]
+            betas[p_nxt[level], :] *= np.exp(log_etas) * pr_obs[p_nxt[level], :]
+            betas[p_nxt[level], :] *= p_level[level, :]
+            betas[p_nxt[level], :] /= np.sum(
+                betas[p_nxt[level], :], axis=1, keepdims=True
+            )
+
+        xi_trees = np.zeros((num_trees, num_states, num_states), dtype=np.float64)
+        alphas[rns, :] += betas[rns, :]
+        for level, lidx in enumerate(level_idx):
+            idxs, xbis, xps, xcs = idx[lidx], xbi[lidx], xp[lidx], xc[lidx]
+            xi0 = (
+                np.reshape(alphas[xps, :] / etas[xbis, :], (-1, num_states, 1)) * a_mat
+            )
+            xi1 = np.reshape(betas[xcs, :] / p_level[level + 1, :], (-1, 1, num_states))
+            xi_loc = xi0 * xi1
+            total = xi_loc.sum(axis=(1, 2), keepdims=True)
+            total[total == 0] = 1.0
+            np.add.at(xi_trees, idxs, xi_loc / total)
+            marginal = xi_loc.sum(axis=1)
+            marginal_sum = marginal.sum(axis=1, keepdims=True)
+            marginal_sum[marginal_sum == 0] = 1.0
+            alphas[xcs, :] += marginal / marginal_sum
+        sizes = np.diff(tz).astype(np.intp)
+        # Single-node trees have no edges; their posterior is the leaf's.
+        single = np.flatnonzero(sizes == 1)
+        root_post = pr_obs[tz[single], :] * self.w[None, :]
+        alphas[tz[single], :] = root_post / root_post.sum(axis=1, keepdims=True)
+        starts = tz[:-1][sizes > 0]
+        initial = np.zeros((num_trees, num_states), dtype=np.float64)
+        initial[sizes > 0] = alphas[starts, :]
+        owner = np.repeat(np.arange(num_trees), sizes)
+        return HmmPosteriors(initial, xi_trees, alphas, owner, sizes), enc_x
+
+    def _fisher_likelihoods(self, enc_x: Any, count: int) -> np.ndarray:
+        """Return node emission likelihoods per state, scaled to max one."""
+        pr_obs = np.zeros((count, self.num_states), dtype=np.float64)
+        for i in range(self.num_states):
+            pr_obs[:, i] = self.topics[i].seq_log_density(enc_x)
+        pr_obs -= pr_obs.max(axis=1)[:, None]
+        np.exp(pr_obs, out=pr_obs)
+        return pr_obs
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return ``K + K^2`` plus the emission dimensions."""
+        dims, _ = component_score_dims(self.topics, resolve_fisher_options(options))
+        k = self.num_states
+        return k + k * k + sum(dim or 0 for dim in dims)
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``initial``, ``transitions`` and ``emission_<k>`` to columns."""
+        dims, _ = component_score_dims(self.topics, resolve_fisher_options(options))
+        return hmm_slices(self.num_states, dims, 0)
 
     def sampler(self, seed: Optional[int] = None) -> "TreeHiddenMarkovSampler":
         """Create a tree sampler, requiring a non-null child-count distribution."""

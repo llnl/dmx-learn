@@ -14,6 +14,20 @@ All notable changes to dmx-learn are recorded here.
   `DiracMixtureDistribution`, and the wrappers `WeightedDistribution`,
   `SelectDistribution`, and `ConditionalDistribution`. These families no longer
   raise `NotImplementedError` in `humap(representation="fisher")`.
+- Fisher scores (`seq_fisher_score`, `fisher_dim`, `fisher_field_slices`) for
+  the latent-variable `dmx.stats` families (#315): `GaussianMixtureDistribution`,
+  `DiagonalGaussianMixtureDistribution`, `SemiSupervisedMixtureDistribution`,
+  `JointMixtureDistribution`, `HierarchicalMixtureDistribution`,
+  `TreeHiddenMarkovModelDistribution`, `LookbackHiddenMarkovDistribution`,
+  `ICLTreeDistribution` (exact, it is an observed tree),
+  `HiddenAssociationDistribution`, `IntegerHiddenAssociationDistribution`,
+  `SparseMarkovAssociationDistribution`, `LDADistribution`, and
+  `IntegerPLSIDistribution`. Latent families use per-record expected
+  sufficient statistics, whitened with deterministic draws from the model.
+  `HiddenMarkovModelDistribution` with `taus` still raises
+  `NotImplementedError` (its density ignores `taus`, #353). `LDADistribution`
+  scores use the variational posterior of its density, so they are not exactly
+  centered.
 
 ## 1.2.0 (2026-12-15)
 

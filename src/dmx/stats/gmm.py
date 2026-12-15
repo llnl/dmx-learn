@@ -20,6 +20,13 @@ from numpy.random import RandomState
 
 import dmx.utils.vector as vec
 from dmx.arithmetic import maxrandint
+from dmx.stats._fisher_latent import (
+    MixtureView,
+    nested_mixture_dim,
+    nested_mixture_score,
+    nested_mixture_slices,
+)
+from dmx.stats.gaussian import GaussianDistribution, GaussianEncodedDataSequence
 from dmx.stats.pdist import (
     DataSequenceEncoder,
     DistributionSampler,
@@ -29,6 +36,7 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils.fisher import FisherScoreOptions, resolve_fisher_options
 
 E = np.ndarray
 SS = Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]
@@ -285,6 +293,86 @@ class GaussianMixtureDistribution(SequenceEncodableProbabilityDistribution):
         ll_mat /= ll_max
 
         return np.asarray(ll_mat, dtype=float)
+
+    def _fisher_view(self) -> MixtureView:
+        """Return the component distributions as a plain mixture view."""
+        sigma2 = np.broadcast_to(
+            np.asarray(self.sigma2, dtype=np.float64).ravel(), (self.num_components,)
+        )
+        mu = self.mu.ravel()
+        components = [
+            GaussianDistribution(float(mu[k]), float(sigma2[k]))
+            for k in range(self.num_components)
+        ]
+
+        def posterior(encoded: "GaussianMixtureEncodedDataSequence") -> np.ndarray:
+            # Built from component densities: seq_posterior() omits the
+            # log-variance term, which matters for untied variances.
+            data = GaussianEncodedDataSequence(encoded.data)
+            ll = np.column_stack([c.seq_log_density(data) for c in components])
+            ll = ll + self.log_w[None, :]
+            ll[:, self.zw] = -np.inf
+            ll_max = ll.max(axis=1, keepdims=True)
+            ll_max[~np.isfinite(ll_max)] = 0.0
+            weights = np.exp(ll - ll_max)
+            total = weights.sum(axis=1, keepdims=True)
+            bad = total[:, 0] == 0.0
+            weights[bad] = self.w
+            total[bad] = self.w.sum()
+            return np.asarray(weights / total)
+
+        return MixtureView(self, components, posterior=posterior)
+
+    def seq_fisher_score(
+        self,
+        x: "GaussianMixtureEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of this mixture used as a component.
+
+        A tied variance is scored per component (each component has its own scale
+        column), so the dimension is ``K + 2 K``.
+        The score stacks the weight block ``(z_j - w_j) / sqrt(w_j)`` and the
+        component blocks ``z_j s_j(x) / sqrt(w_j)``, then whitens the result
+        with its covariance over ``options.whitening_samples`` draws from this
+        mixture (seed ``options.whitening_seed``), so it depends only on the
+        model. Posteriors are recomputed from the component densities.
+
+        Args:
+            x: Encoded sequence containing ``N`` observations.
+            options: Score options, also passed to the components.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a GaussianMixtureEncodedDataSequence.
+            NotImplementedError: If a component has no score and
+                ``options.on_missing == "raise"``.
+        """
+        if not isinstance(x, GaussianMixtureEncodedDataSequence):
+            raise TypeError(
+                "GaussianMixtureDistribution.seq_fisher_score() requires "
+                "GaussianMixtureEncodedDataSequence."
+            )
+        return nested_mixture_score(
+            self._fisher_view(),
+            x,
+            lambda enc, _: GaussianEncodedDataSequence(enc.data),
+            resolve_fisher_options(options),
+        )
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return ``K`` plus the components' score dimensions."""
+        return nested_mixture_dim(self._fisher_view(), resolve_fisher_options(options))
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``"weights"`` and ``"component_<j>"`` to their score columns."""
+        return nested_mixture_slices(
+            self._fisher_view(), resolve_fisher_options(options)
+        )
 
     def sampler(self, seed: Optional[int] = None) -> "GaussianMixtureSampler":
         """Return a GaussianMixtureSampler for this distribution.

@@ -18,6 +18,7 @@ from numpy.random import RandomState
 
 import dmx.utils.vector as vec
 from dmx.arithmetic import exp, maxrandint
+from dmx.stats._fisher_latent import joint_mixture_raw_score, model_whitener
 from dmx.stats.pdist import (
     DataSequenceEncoder,
     DistributionSampler,
@@ -26,6 +27,12 @@ from dmx.stats.pdist import (
     SequenceEncodableProbabilityDistribution,
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
+)
+from dmx.utils.fisher import (
+    FisherScoreOptions,
+    component_score_dims,
+    resolve_fisher_options,
+    warn_unsupported,
 )
 
 T0 = TypeVar("T0")
@@ -208,6 +215,115 @@ class JointMixtureDistribution(SequenceEncodableProbabilityDistribution):
         rv = np.log(ll_mat2.sum(axis=1)) + ll_max1[:, 0] + ll_max2[:, 0]
 
         return np.asarray(rv, dtype=float)
+
+    def seq_fisher_score(
+        self,
+        x: "JointMixtureEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of each paired observation.
+
+        The latent state is the pair ``(i, j)`` of components, with prior
+        ``pi_ij = w1[i] taus12[i, j]``. The raw score stacks the joint block
+        ``(z_ij - pi_ij) / sqrt(pi_ij)`` and, for each component of either
+        view, ``gamma s(x) / sqrt(pi)`` with ``gamma`` the posterior of that
+        component. It is whitened with its covariance over
+        ``options.whitening_samples`` draws from this model (seed
+        ``options.whitening_seed``), so it depends only on the model. The
+        joint block's sum-to-one constraint leaves one null direction.
+
+        Args:
+            x: Encoded sequence containing ``N`` paired observations.
+            options: Score options, also passed to the components.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a JointMixtureEncodedDataSequence.
+            NotImplementedError: If a component has no score and
+                ``options.on_missing == "raise"``.
+        """
+        if not isinstance(x, JointMixtureEncodedDataSequence):
+            raise TypeError(
+                "JointMixtureDistribution.seq_fisher_score() requires "
+                "JointMixtureEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+        dims1, dims2 = self._fisher_dims(opts)
+
+        def raw_score(encoded: "JointMixtureEncodedDataSequence") -> np.ndarray:
+            _, enc1, enc2 = encoded.data
+            return joint_mixture_raw_score(
+                self._fisher_joint_posterior(encoded),
+                self.w1[:, None] * self.taus12,
+                [
+                    c.seq_fisher_score(enc1, opts) if d else None
+                    for c, d in zip(self.components1, dims1)
+                ],
+                [
+                    c.seq_fisher_score(enc2, opts) if d else None
+                    for c, d in zip(self.components2, dims2)
+                ],
+                opts.prob_floor,
+            )
+
+        return model_whitener(self, raw_score, opts).transform(raw_score(x))
+
+    def _fisher_dims(
+        self, options: FisherScoreOptions
+    ) -> Tuple[List[Optional[int]], List[Optional[int]]]:
+        """Return the score dimension of each component of both views."""
+        dims1, unsupported1 = component_score_dims(self.components1, options)
+        dims2, unsupported2 = component_score_dims(self.components2, options)
+        warn_unsupported(
+            unsupported1 + [u for u in unsupported2 if u not in unsupported1]
+        )
+        return dims1, dims2
+
+    def _fisher_joint_posterior(
+        self, x: "JointMixtureEncodedDataSequence"
+    ) -> np.ndarray:
+        """Return the posterior of the component pair, shape ``(N, K1, K2)``."""
+        sz, enc1, enc2 = x.data
+        ll1 = np.column_stack([c.seq_log_density(enc1) for c in self.components1])
+        ll2 = np.column_stack([c.seq_log_density(enc2) for c in self.components2])
+        prior = self.w1[:, None] * self.taus12
+        with np.errstate(divide="ignore"):
+            log_joint = (
+                ll1[:, :, None] + ll2[:, None, :] + np.log(prior)[None]
+            ).reshape(sz, -1)
+        peak = log_joint.max(axis=1, keepdims=True)
+        peak[~np.isfinite(peak)] = 0.0
+        weights = np.exp(log_joint - peak)
+        total = weights.sum(axis=1, keepdims=True)
+        bad = total[:, 0] == 0.0
+        weights[bad] = prior.ravel()
+        total[bad] = prior.sum()
+        return np.asarray((weights / total).reshape(sz, *prior.shape))
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return ``K1 K2`` plus the score dimensions of both banks."""
+        dims1, dims2 = self._fisher_dims(resolve_fisher_options(options))
+        return (
+            self.num_components1 * self.num_components2
+            + sum(d or 0 for d in dims1)
+            + sum(d or 0 for d in dims2)
+        )
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``"joint"``, ``"view1_<i>"`` and ``"view2_<j>"`` to columns."""
+        dims1, dims2 = self._fisher_dims(resolve_fisher_options(options))
+        offset = self.num_components1 * self.num_components2
+        slices = {"joint": slice(0, offset)}
+        for view, dims in (("view1", dims1), ("view2", dims2)):
+            for index, dim in enumerate(dims):
+                if dim:
+                    slices[f"{view}_{index}"] = slice(offset, offset + dim)
+                    offset += dim
+        return slices
 
     def sampler(self, seed: Optional[int] = None) -> "JointMixtureSampler":
         """Return a sampler for paired observations."""

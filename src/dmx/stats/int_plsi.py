@@ -25,6 +25,8 @@ import numpy as np
 from numpy.random import RandomState
 
 from dmx.arithmetic import maxrandint
+from dmx.stats._fisher_latent import model_whitener
+from dmx.stats._fisher_lengths import length_score_dim
 from dmx.stats.null_dist import (
     NullAccumulator,
     NullAccumulatorFactory,
@@ -41,6 +43,9 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import categorical_score, length_weights
+from dmx.utils._fisher_mixture import dense_scores
+from dmx.utils.fisher import FisherScoreOptions, resolve_fisher_options
 from dmx.utils.optsutil import count_by_value
 
 T1 = TypeVar("T1")  ## type for encoded sequence of lengths.
@@ -257,6 +262,111 @@ class IntegerPLSIDistribution(SequenceEncodableProbabilityDistribution):
         w_mat = self.prob_mat
         fast_seq_component_log_density(xv, xc, xd, xi, xm, w_mat, rv)
         return rv
+
+    def seq_fisher_score(
+        self,
+        x: "IntegerPLSIEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of each document.
+
+        With the topic posterior ``r_vz`` of each token, the raw score stacks
+        the document block ``e_d / sqrt(pi_d) - sqrt(pi)``, the document-topic
+        block ``n_dz - (sum_z n_dz) theta_dz`` over ``(D, S)`` (only the
+        document's own row is nonzero), the token-topic block
+        ``m_vz - (sum_v m_vz) phi_vz`` over ``(V, S)``, and the length score.
+        Here ``n`` and ``m`` are expected token-topic counts. With
+        ``options.sequence_scaling == "conditional"`` the two topic blocks are
+        divided by ``sqrt(n)`` for a document of ``n`` tokens. The result is
+        whitened with its covariance over ``options.whitening_samples`` draws
+        from this model (seed ``options.whitening_seed``), so it depends only
+        on the model. The blocks are dense, with ``D S + V S`` columns.
+
+        Args:
+            x: Encoded sequence containing ``N`` documents.
+            options: Score options, also passed to the length distribution.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not an IntegerPLSIEncodedDataSequence.
+        """
+        if not isinstance(x, IntegerPLSIEncodedDataSequence):
+            raise TypeError(
+                "IntegerPLSIEncodedDataSequence required for seq_fisher_score()."
+            )
+        opts = resolve_fisher_options(options)
+
+        def raw_score(encoded: "IntegerPLSIEncodedDataSequence") -> np.ndarray:
+            return self._fisher_raw(encoded, opts)
+
+        return model_whitener(self, raw_score, opts).transform(raw_score(x))
+
+    def _fisher_raw(
+        self, x: "IntegerPLSIEncodedDataSequence", options: FisherScoreOptions
+    ) -> np.ndarray:
+        """Return the unwhitened score of an encoded batch."""
+        nn, (xv, xc, xd, xi, xn, xm) = x.data
+        n = len(xn)
+        s, v, d = self.num_states, self.num_vals, self.num_docs
+        post = self.prob_mat[xv, :] * self.state_mat[xd, :]
+        post /= post.sum(axis=1, keepdims=True)
+        weighted = xc[:, None] * post
+        counts = np.zeros((n, s))
+        np.add.at(counts, xi, weighted)
+        theta_block = np.zeros((n, d, s))
+        rows = np.arange(n)
+        theta_block[rows, xm, :] = counts - counts.sum(axis=1, keepdims=True) * (
+            self.state_mat[xm, :]
+        )
+        phi_block = np.zeros((n, v, s))
+        np.add.at(phi_block, (xi, xv), weighted)
+        phi_block -= counts[:, None, :] * self.prob_mat[None, :, :]
+        scale = (
+            length_weights(xn, "conditional")
+            if options.sequence_scaling == "conditional"
+            else np.ones(n)
+        )
+        blocks = [
+            dense_scores(
+                categorical_score(xm, self.doc_vec, options.prob_floor, 2**31)
+            ),
+            theta_block.reshape(n, -1) * scale[:, None],
+            phi_block.reshape(n, -1) * scale[:, None],
+        ]
+        if length_score_dim(self.len_dist, options) > 0:
+            blocks.append(dense_scores(self.len_dist.seq_fisher_score(nn, options)))
+        return np.ascontiguousarray(np.hstack(blocks))
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return ``D + D S + V S`` plus the length dimension."""
+        opts = resolve_fisher_options(options)
+        return int(
+            self.num_docs
+            + self.num_docs * self.num_states
+            + self.num_vals * self.num_states
+            + length_score_dim(self.len_dist, opts)
+        )
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``documents``, ``states``, ``words`` and ``length`` to columns."""
+        opts = resolve_fisher_options(options)
+        parts = [
+            ("documents", self.num_docs),
+            ("states", self.num_docs * self.num_states),
+            ("words", self.num_vals * self.num_states),
+            ("length", length_score_dim(self.len_dist, opts)),
+        ]
+        slices: Dict[str, slice] = {}
+        offset = 0
+        for name, width in parts:
+            if width:
+                slices[name] = slice(offset, offset + width)
+                offset += width
+        return slices
 
     def sampler(self, seed: Optional[int] = None) -> "IntegerPLSISampler":
         """Create a sampler for this distribution."""

@@ -207,6 +207,10 @@ and are not in the table.
      - yes
      - yes
    * - Categorical leaves
+     - ``ICLTreeDistribution``
+     - yes
+     - -
+   * - Categorical leaves
      - ``IntegerCategoricalDistribution``
      - yes
      - -
@@ -287,7 +291,15 @@ and are not in the table.
      - yes
      - yes
    * - Latent (empirically whitened)
+     - ``DiagonalGaussianMixtureDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
      - ``DiracMixtureDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``GaussianMixtureDistribution``
      - yes
      - -
    * - Latent (empirically whitened)
@@ -295,7 +307,19 @@ and are not in the table.
      - yes
      - -
    * - Latent (empirically whitened)
+     - ``HiddenAssociationDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
      - ``HiddenMarkovModelDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``HierarchicalMixtureDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``IntegerHiddenAssociationDistribution``
      - yes
      - -
    * - Latent (empirically whitened)
@@ -303,7 +327,35 @@ and are not in the table.
      - yes
      - -
    * - Latent (empirically whitened)
+     - ``IntegerPLSIDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``JointMixtureDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``LDADistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``LookbackHiddenMarkovDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
      - ``MixtureDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``SemiSupervisedMixtureDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``SparseMarkovAssociationDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``TreeHiddenMarkovModelDistribution``
      - yes
      - -
 

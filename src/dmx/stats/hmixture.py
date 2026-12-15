@@ -20,6 +20,8 @@ from numpy.random import RandomState
 
 import dmx.utils.vector as vec
 from dmx.arithmetic import maxrandint
+from dmx.stats._fisher_latent import hierarchical_raw_score, model_whitener
+from dmx.stats._fisher_lengths import length_score_dim
 from dmx.stats.mixture import MixtureDistribution
 from dmx.stats.null_dist import (
     NullAccumulator,
@@ -37,6 +39,12 @@ from dmx.stats.pdist import (
     StatisticAccumulatorFactory,
 )
 from dmx.stats.sequence import SequenceDistribution
+from dmx.utils.fisher import (
+    FisherScoreOptions,
+    component_score_dims,
+    resolve_fisher_options,
+    warn_unsupported,
+)
 
 T = TypeVar("T")  ## Data type for topics
 
@@ -336,6 +344,133 @@ class HierarchicalMixtureDistribution(SequenceEncodableProbabilityDistribution):
         rv /= np.sum(rv, axis=1, keepdims=True)
 
         return rv
+
+    def seq_fisher_score(
+        self,
+        x: "HierarchicalMixtureEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of each sequence.
+
+        The raw score stacks the outer block ``(z_m - w_m) / sqrt(w_m)``, the
+        topic-weight block (expected topic counts per outer component minus
+        their model mean), the emission block ``sum_e gamma_et s_t(x_e)`` of
+        each topic, and the length score. With
+        ``options.sequence_scaling == "conditional"`` the topic-weight and
+        emission blocks are divided by ``sqrt(n)`` for a sequence of ``n``
+        items. The result is whitened with its covariance over
+        ``options.whitening_samples`` draws from this model (seed
+        ``options.whitening_seed``), so it depends only on the model.
+
+        Args:
+            x: Encoded sequence containing ``N`` sequences.
+            options: Score options, also passed to the topics and the length
+                distribution.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a HierarchicalMixtureEncodedDataSequence.
+            NotImplementedError: If a topic has no score and
+                ``options.on_missing == "raise"``.
+        """
+        if not isinstance(x, HierarchicalMixtureEncodedDataSequence):
+            raise TypeError(
+                "HierarchicalMixtureDistribution.seq_fisher_score() requires "
+                "HierarchicalMixtureEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+        dims, unsupported = component_score_dims(self.topics, opts)
+        warn_unsupported(unsupported)
+        has_length = length_score_dim(self.len_dist, opts) > 0
+
+        def raw_score(encoded: "HierarchicalMixtureEncodedDataSequence") -> np.ndarray:
+            _sz, idx, cnt, enc_data, enc_len = encoded.data
+            outer, item_topics = self._fisher_posteriors(encoded)
+            emissions = [
+                topic.seq_fisher_score(enc_data, opts) if dim else None
+                for topic, dim in zip(self.topics, dims)
+            ]
+            length_block = (
+                self.len_dist.seq_fisher_score(enc_len, opts) if has_length else None
+            )
+            return hierarchical_raw_score(
+                outer,
+                item_topics,
+                np.asarray(idx, dtype=np.intp),
+                np.asarray(cnt),
+                self.w,
+                self.taus,
+                emissions,
+                length_block,
+                opts,
+            )
+
+        return model_whitener(self, raw_score, opts).transform(raw_score(x))
+
+    def _fisher_posteriors(
+        self, x: "HierarchicalMixtureEncodedDataSequence"
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """Return outer posteriors ``(N, M)`` and item topic posteriors.
+
+        The item posteriors ``r_emt`` have shape ``(E, M, T)``: the posterior
+        of topic ``t`` for item ``e`` given outer component ``m``.
+        """
+        sz, idx, _cnt, enc_data, _enc_len = x.data
+        idx = np.asarray(idx, dtype=np.intp)
+        ll = np.column_stack([t.seq_log_density(enc_data) for t in self.topics])
+        if ll.shape[0] == 0:
+            ll = ll.reshape(0, self.num_topics)
+        peak = ll.max(axis=1, keepdims=True) if ll.shape[0] else ll[:, :1]
+        peak[~np.isfinite(peak)] = 0.0
+        f = np.exp(ll - peak)
+        joint = f[:, None, :] * self.taus[None]
+        item_mix = joint.sum(axis=2)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            item_topics = np.where(
+                item_mix[:, :, None] > 0.0,
+                joint / item_mix[:, :, None],
+                self.taus[None],
+            )
+            log_item = np.log(item_mix) + peak
+        log_seq = np.zeros((sz, self.num_mixtures))
+        np.add.at(log_seq, idx, log_item)
+        log_seq += self.log_w[None, :]
+        top = log_seq.max(axis=1, keepdims=True)
+        top[~np.isfinite(top)] = 0.0
+        outer = np.exp(log_seq - top)
+        outer /= outer.sum(axis=1, keepdims=True)
+        return outer, item_topics
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return ``M + M T`` plus the topic and length dimensions."""
+        opts = resolve_fisher_options(options)
+        dims, _ = component_score_dims(self.topics, opts)
+        return (
+            self.num_mixtures
+            + self.num_mixtures * self.num_topics
+            + sum(dim or 0 for dim in dims)
+            + length_score_dim(self.len_dist, opts)
+        )
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``outer``, ``topic_weights``, ``topic_<t>`` and ``length``."""
+        opts = resolve_fisher_options(options)
+        dims, _ = component_score_dims(self.topics, opts)
+        parts = [("outer", self.num_mixtures)]
+        parts.append(("topic_weights", self.num_mixtures * self.num_topics))
+        parts += [(f"topic_{t}", dim) for t, dim in enumerate(dims) if dim]
+        parts.append(("length", length_score_dim(self.len_dist, opts)))
+        slices: Dict[str, slice] = {}
+        offset = 0
+        for name, dim in parts:
+            if dim:
+                slices[name] = slice(offset, offset + dim)
+                offset += dim
+        return slices
 
     def sampler(self, seed: Optional[int] = None) -> "HierarchicalMixtureSampler":
         """Return a sampler for this hierarchical mixture."""

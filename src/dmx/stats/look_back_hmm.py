@@ -42,6 +42,9 @@ from numpy.random import RandomState
 
 import dmx.utils.vector as vec
 from dmx.arithmetic import exp, log, maxrandint
+from dmx.stats._fisher_latent import HmmPosteriors, hmm_raw_score, model_whitener
+from dmx.stats._fisher_lengths import length_score_dim
+from dmx.stats.hidden_markov import hmm_forward_backward
 from dmx.stats.markovchain import MarkovChainDistribution
 from dmx.stats.null_dist import (
     NullAccumulator,
@@ -58,6 +61,14 @@ from dmx.stats.pdist import (
     SequenceEncodableProbabilityDistribution,
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
+)
+from dmx.utils._fisher_kernels import length_weights, sum_rows
+from dmx.utils._fisher_mixture import dense_scores
+from dmx.utils.fisher import (
+    FisherScoreOptions,
+    component_score_dims,
+    resolve_fisher_options,
+    warn_unsupported,
 )
 
 T = TypeVar("T")
@@ -298,6 +309,150 @@ class LookbackHiddenMarkovDistribution(SequenceEncodableProbabilityDistribution)
         )
 
         return [alphas[tz[i] : tz[i + 1], :] for i in range(len(tz) - 1)]
+
+    def seq_fisher_score(
+        self,
+        x: "LookBackHMMEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of each sequence.
+
+        The raw score stacks, per sequence, the initial block ``gamma_0 - w``,
+        the transition block ``xi_ij - (sum_j xi_ij) A_ij``, the initial-block
+        emission scores ``gamma_0(k) s(x_{0:L})`` of each state's ``init_dist``,
+        the window emission block ``sum_t gamma_t(k) s_k(window_t)`` of each
+        state, and the length score (the length is the number of latent
+        states), using forward-backward posteriors. With
+        ``options.sequence_scaling == "conditional"`` the transition and window
+        blocks are divided by ``sqrt(m - L)``, ``m - L`` being the number of
+        windows. The result is whitened with its covariance over
+        ``options.whitening_samples`` draws from this model (seed
+        ``options.whitening_seed``), so it depends only on the model.
+
+        Args:
+            x: Encoded sequence containing ``N`` sequences.
+            options: Score options, also passed to the emission and length
+                distributions.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a LookBackHMMEncodedDataSequence.
+            NotImplementedError: If an emission has no score and
+                ``options.on_missing == "raise"``.
+        """
+        if not isinstance(x, LookBackHMMEncodedDataSequence):
+            raise TypeError(
+                "LookbackHiddenMarkovDistribution.seq_fisher_score() requires "
+                "LookBackHMMEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+
+        def raw_score(encoded: "LookBackHMMEncodedDataSequence") -> np.ndarray:
+            return self._fisher_raw(encoded, opts)
+
+        return model_whitener(self, raw_score, opts).transform(raw_score(x))
+
+    def _fisher_raw(
+        self, encoded: "LookBackHMMEncodedDataSequence", opts: FisherScoreOptions
+    ) -> np.ndarray:
+        """Return the unwhitened score of an encoded batch."""
+        init_dims, window_dims = self._fisher_dims(opts)
+        has_length = length_score_dim(self.len_dist, opts) > 0
+        (ids, _idi, ims, imi, sz, enc_sdata, enc_idata), len_enc, _ = encoded.data
+        num_seq = len(sz)
+        lengths = np.asarray(sz, dtype=np.intp)
+        log_obs = np.zeros((len(ids) + num_seq, self.num_states))
+        for i in range(self.num_states):
+            log_obs[imi, i] = self.init_dist[i].seq_log_density(enc_idata)
+            log_obs[ims, i] = self.topics[i].seq_log_density(enc_sdata)
+        initial, transitions, gamma = hmm_forward_backward(
+            log_obs, lengths, self.w, self.transitions
+        )
+        posteriors = HmmPosteriors(
+            initial,
+            transitions,
+            gamma,
+            np.repeat(np.arange(num_seq), lengths),
+            lengths,
+        )
+        base = hmm_raw_score(
+            posteriors,
+            self.w,
+            self.transitions,
+            [None] * self.num_states,
+            None,
+            opts,
+        )
+        conditional = opts.sequence_scaling == "conditional"
+        window_scale = length_weights(lengths - 1, "conditional")
+        blocks = [base]
+        for i, dim in enumerate(init_dims):
+            if dim:
+                scores = dense_scores(
+                    self.init_dist[i].seq_fisher_score(enc_idata, opts)
+                )
+                blocks.append(scores * gamma[imi, i][:, None])
+        for i, dim in enumerate(window_dims):
+            if dim:
+                total = dense_scores(
+                    sum_rows(
+                        self.topics[i].seq_fisher_score(enc_sdata, opts),
+                        ids,
+                        num_seq,
+                        gamma[ims, i],
+                    )
+                )
+                blocks.append(total * window_scale[:, None] if conditional else total)
+        if has_length:
+            blocks.append(dense_scores(self.len_dist.seq_fisher_score(len_enc, opts)))
+        return np.ascontiguousarray(np.hstack(blocks))
+
+    def _fisher_dims(
+        self, options: FisherScoreOptions
+    ) -> Tuple[List[Optional[int]], List[Optional[int]]]:
+        """Return the score dimensions of the initial and window emissions."""
+        init_dims, unsupported = component_score_dims(self.init_dist, options)
+        window_dims, more = component_score_dims(self.topics, options)
+        warn_unsupported(unsupported + [u for u in more if u not in unsupported])
+        return init_dims, window_dims
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return ``K + K^2`` plus the emission and length dimensions."""
+        opts = resolve_fisher_options(options)
+        init_dims, window_dims = self._fisher_dims(opts)
+        k = self.num_states
+        return (
+            k
+            + k * k
+            + sum(d or 0 for d in init_dims)
+            + sum(d or 0 for d in window_dims)
+            + length_score_dim(self.len_dist, opts)
+        )
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map the score parts to their columns.
+
+        The keys are ``initial``, ``transitions``, ``init_emission_<k>``,
+        ``emission_<k>`` and ``length``.
+        """
+        opts = resolve_fisher_options(options)
+        init_dims, window_dims = self._fisher_dims(opts)
+        k = self.num_states
+        parts = [("initial", k), ("transitions", k * k)]
+        parts += [(f"init_emission_{i}", d) for i, d in enumerate(init_dims) if d]
+        parts += [(f"emission_{i}", d) for i, d in enumerate(window_dims) if d]
+        parts.append(("length", length_score_dim(self.len_dist, opts)))
+        slices: Dict[str, slice] = {}
+        offset = 0
+        for name, dim in parts:
+            if dim:
+                slices[name] = slice(offset, offset + dim)
+                offset += dim
+        return slices
 
     def sampler(self, seed: Optional[int] = None) -> "LookbackHiddenMarkovSampler":
         """Create a sampler for this distribution."""

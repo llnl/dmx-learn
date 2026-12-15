@@ -14,42 +14,58 @@ from typing import Any
 
 import numpy as np
 import pytest
+from scipy.sparse import csr_matrix
 
 from dmx.stats import (
     BernoulliSetDistribution,
     BinomialDistribution,
     CategoricalDistribution,
     CompositeDistribution,
+    ConditionalDistribution,
     DiagonalGaussianDistribution,
+    DiagonalGaussianMixtureDistribution,
     DiracMixtureDistribution,
     DirichletDistribution,
     ExponentialDistribution,
     GammaDistribution,
     GaussianDistribution,
+    GaussianMixtureDistribution,
     GeometricDistribution,
     HeterogeneousMixtureDistribution,
+    HiddenAssociationDistribution,
     HiddenMarkovModelDistribution,
+    HierarchicalMixtureDistribution,
+    ICLTreeDistribution,
     IgnoredDistribution,
     IntegerBernoulliEditDistribution,
     IntegerBernoulliSetDistribution,
     IntegerCategoricalDistribution,
+    IntegerHiddenAssociationDistribution,
     IntegerHiddenMarkovModelDistribution,
     IntegerMarkovChainDistribution,
     IntegerMultinomialDistribution,
+    IntegerPLSIDistribution,
     IntegerStepBernoulliEditDistribution,
+    JointMixtureDistribution,
+    LDADistribution,
     LogGaussianDistribution,
+    LookbackHiddenMarkovDistribution,
     MarkovChainDistribution,
     MixtureDistribution,
     MultinomialDistribution,
     MultivariateGaussianDistribution,
     OptionalDistribution,
     PoissonDistribution,
+    SemiSupervisedMixtureDistribution,
     SequenceDistribution,
+    SparseMarkovAssociationDistribution,
     SpearmanRankingDistribution,
     SpikeAndSlabDistribution,
     VonMisesFisherDistribution,
 )
+from dmx.stats.tree_hmm import TreeHiddenMarkovModelDistribution
 from dmx.utils.fisher import FisherScoreOptions
+from dmx.utils.optsutil import count_by_value
 from tests.fisher_contract import (
     FisherCase,
     case_seed,
@@ -67,6 +83,7 @@ VARIABLE_LENGTH = 284
 NESTED_MIXTURES = 285
 HMM = 286
 REMAINING_OBSERVED = 314
+LATENT_REMAINING = 315
 
 LOCATION_ONLY = FisherScoreOptions(location_only=True)
 MARGINAL = FisherScoreOptions(sequence_scaling="marginal")
@@ -83,6 +100,148 @@ _MVN_5D = (
     .round(6)
     .tolist(),
 )
+
+
+def _tree_hmm(use_numba: bool) -> TreeHiddenMarkovModelDistribution:
+    """Return a two-state tree HMM with Gaussian emissions."""
+    return TreeHiddenMarkovModelDistribution(
+        [GaussianDistribution(0.0, 1.0), GaussianDistribution(4.0, 1.0)],
+        [0.5, 0.5],
+        [[0.8, 0.2], [0.3, 0.7]],
+        len_dist=IntegerCategoricalDistribution(1, [0.6, 0.4]),
+        terminal_level=3,
+        use_numba=use_numba,
+    )
+
+
+def _lookback_hmm() -> LookbackHiddenMarkovDistribution:
+    """Return a two-state, lag-1 look-back HMM over three integer values.
+
+    Windows are scored by integer Markov chains, which need an initial and a
+    length distribution to be sampled; the window length is always 2, so
+    those blocks carry no information.
+    """
+
+    def window(cond: Any) -> IntegerMarkovChainDistribution:
+        return IntegerMarkovChainDistribution(
+            3,
+            cond,
+            lag=1,
+            init_dist=CompositeDistribution(
+                (IntegerCategoricalDistribution(0, [0.4, 0.3, 0.3]),)
+            ),
+            len_dist=IntegerCategoricalDistribution(1, [0.5, 0.5]),
+        )
+
+    return LookbackHiddenMarkovDistribution(
+        [
+            window([[0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]]),
+            window([[0.1, 0.1, 0.8], [0.8, 0.1, 0.1], [0.1, 0.8, 0.1]]),
+        ],
+        np.asarray([0.5, 0.5]),
+        [[0.8, 0.2], [0.3, 0.7]],
+        lag=1,
+        init_dist=[
+            CompositeDistribution((IntegerCategoricalDistribution(0, p),))
+            for p in ([0.6, 0.3, 0.1], [0.1, 0.3, 0.6])
+        ],
+        len_dist=IntegerCategoricalDistribution(10, [0.3, 0.4, 0.3]),
+    )
+
+
+def _icl_tree() -> ICLTreeDistribution:
+    """Return a three-feature Chow-Liu tree rooted at feature 0."""
+    return ICLTreeDistribution(
+        [(0, None), (1, 0), (2, 0)],
+        [
+            np.log([0.5, 0.3, 0.2]),
+            np.log([[0.7, 0.3], [0.2, 0.8], [0.5, 0.5]]),
+            np.log([[0.6, 0.4], [0.3, 0.7], [0.1, 0.9]]),
+        ],
+    )
+
+
+def _hidden_association() -> HiddenAssociationDistribution:
+    """Return a hidden association over three string tokens."""
+    cond = ConditionalDistribution(
+        {
+            "a": CategoricalDistribution({"a": 0.7, "b": 0.2, "c": 0.1}),
+            "b": CategoricalDistribution({"a": 0.1, "b": 0.2, "c": 0.7}),
+            "c": CategoricalDistribution({"a": 0.3, "b": 0.4, "c": 0.3}),
+        }
+    )
+    given = MultinomialDistribution(
+        CategoricalDistribution({"a": 0.3, "b": 0.3, "c": 0.4}),
+        len_dist=CategoricalDistribution({3: 0.5, 4: 0.5}),
+    )
+    return HiddenAssociationDistribution(
+        cond, given, BinomialDistribution(p=0.4, n=8, min_val=3)
+    )
+
+
+def _int_hidden_association(use_numba: bool) -> IntegerHiddenAssociationDistribution:
+    """Return a two-state integer hidden association with a uniform background."""
+    return IntegerHiddenAssociationDistribution(
+        np.array([[0.6, 0.3, 0.1], [0.1, 0.2, 0.7]]),
+        np.array([[0.8, 0.2], [0.3, 0.7], [0.5, 0.5], [0.1, 0.9]]),
+        alpha=0.2,
+        prev_dist=MultinomialDistribution(
+            IntegerCategoricalDistribution(0, [0.3, 0.3, 0.2, 0.2]),
+            len_dist=IntegerCategoricalDistribution(2, [0.5, 0.5]),
+        ),
+        len_dist=IntegerCategoricalDistribution(3, [0.3, 0.4, 0.3]),
+        use_numba=use_numba,
+    )
+
+
+def _sparse_association(low_memory: bool) -> SparseMarkovAssociationDistribution:
+    """Return a four-token sparse association with a uniform background."""
+    cond = csr_matrix(
+        np.array(
+            [
+                [0.5, 0.5, 0.0, 0.0],
+                [0.0, 0.3, 0.7, 0.0],
+                [0.2, 0.0, 0.3, 0.5],
+                [0.4, 0.0, 0.0, 0.6],
+            ]
+        )
+    )
+    lengths = CompositeDistribution(
+        (
+            IntegerCategoricalDistribution(2, [0.4, 0.3, 0.3]),
+            IntegerCategoricalDistribution(3, [0.3, 0.4, 0.3]),
+        )
+    )
+    return SparseMarkovAssociationDistribution(
+        [0.25] * 4, cond, alpha=0.1, len_dist=lengths, low_memory=low_memory
+    )
+
+
+def _count_tokens(document: Any) -> Any:
+    """Return a sampled token list as counted ``(token, count)`` pairs."""
+    return [(token, float(count)) for token, count in count_by_value(document).items()]
+
+
+def _lda() -> LDADistribution:
+    """Return a two-topic LDA over three tokens."""
+    return LDADistribution(
+        [
+            CategoricalDistribution({"a": 0.7, "b": 0.2, "c": 0.1}),
+            CategoricalDistribution({"a": 0.1, "b": 0.2, "c": 0.7}),
+        ],
+        [1.0, 2.0],
+        len_dist=IntegerCategoricalDistribution(3, [0.3, 0.4, 0.3]),
+    )
+
+
+def _plsi() -> IntegerPLSIDistribution:
+    """Return a two-topic PLSI over three tokens and two documents."""
+    return IntegerPLSIDistribution(
+        np.array([[0.6, 0.1], [0.3, 0.2], [0.1, 0.7]]),
+        np.array([[0.8, 0.2], [0.3, 0.7]]),
+        [0.5, 0.5],
+        len_dist=IntegerCategoricalDistribution(3, [0.3, 0.4, 0.3]),
+    )
 
 
 def _lengths() -> IntegerCategoricalDistribution:
@@ -553,6 +712,142 @@ STATS_CASES = [
         rank_deficit=1,
     ),
     FisherCase(
+        "gaussian_mixture",
+        lambda: GaussianMixtureDistribution([0.0, 3.0], [1.0, 2.0], [0.4, 0.6]),
+        LATENT_REMAINING,
+        rank_deficit=1,
+    ),
+    FisherCase(
+        "gaussian_mixture_tied",
+        lambda: GaussianMixtureDistribution([-1.0, 2.0, 5.0], 1.5, [0.3, 0.3, 0.4]),
+        LATENT_REMAINING,
+        rank_deficit=1,
+    ),
+    FisherCase(
+        "diagonal_gaussian_mixture",
+        lambda: DiagonalGaussianMixtureDistribution(
+            [[0.0, 0.0], [3.0, 2.0]], [[1.0, 2.0], [1.5, 0.5]], [0.5, 0.5]
+        ),
+        LATENT_REMAINING,
+        rank_deficit=1,
+    ),
+    FisherCase(
+        "joint_mixture",
+        lambda: JointMixtureDistribution(
+            [GaussianDistribution(0.0, 1.0), GaussianDistribution(3.0, 1.0)],
+            [PoissonDistribution(1.0), PoissonDistribution(6.0)],
+            [0.4, 0.6],
+            [0.5, 0.5],
+            [[0.7, 0.3], [0.2, 0.8]],
+            [[0.7, 0.3], [0.2, 0.8]],
+        ),
+        LATENT_REMAINING,
+        # The joint block sums to one.
+        rank_deficit=1,
+    ),
+    FisherCase(
+        "hierarchical_mixture",
+        lambda: HierarchicalMixtureDistribution(
+            [
+                GaussianDistribution(0.0, 1.0),
+                GaussianDistribution(4.0, 1.0),
+                GaussianDistribution(8.0, 1.0),
+            ],
+            [0.5, 0.5],
+            [[0.7, 0.2, 0.1], [0.1, 0.2, 0.7]],
+            len_dist=_lengths(),
+        ),
+        LATENT_REMAINING,
+        # Outer weights 1, one per topic-weight row 2, categorical length 1.
+        rank_deficit=4,
+    ),
+    FisherCase(
+        "tree_hmm",
+        lambda: _tree_hmm(False),
+        LATENT_REMAINING,
+        # Root block 1 and one per transition row.
+        rank_deficit=3,
+    ),
+    FisherCase(
+        "tree_hmm_numba_encoding",
+        lambda: _tree_hmm(True),
+        LATENT_REMAINING,
+        rank_deficit=3,
+    ),
+    FisherCase(
+        "lookback_hmm",
+        _lookback_hmm,
+        LATENT_REMAINING,
+        # Window scores of an integer Markov chain include its own initial
+        # and length blocks, which are not conditional scores inside a
+        # look-back HMM, so the moments do not vanish.
+        check_moments=False,
+    ),
+    # Observed tree: the score is exact, so no empirical whitening is involved.
+    # One null direction per (feature, parent value): 1 + 3 + 3.
+    FisherCase("icl_tree", _icl_tree, LATENT_REMAINING, rank_deficit=7),
+    FisherCase(
+        "hidden_association",
+        _hidden_association,
+        LATENT_REMAINING,
+        rank_deficit=5,
+    ),
+    FisherCase(
+        "integer_hidden_association",
+        lambda: _int_hidden_association(False),
+        LATENT_REMAINING,
+        rank_deficit=12,
+    ),
+    FisherCase(
+        "integer_hidden_association_numba",
+        lambda: _int_hidden_association(True),
+        LATENT_REMAINING,
+        rank_deficit=12,
+    ),
+    FisherCase(
+        "sparse_markov_association",
+        lambda: _sparse_association(False),
+        LATENT_REMAINING,
+        # One per source row (4) and one per categorical length (2).
+        rank_deficit=6,
+    ),
+    FisherCase(
+        "sparse_markov_association_low_memory",
+        lambda: _sparse_association(True),
+        LATENT_REMAINING,
+        rank_deficit=6,
+    ),
+    FisherCase(
+        "semi_supervised_mixture",
+        lambda: SemiSupervisedMixtureDistribution(
+            [GaussianDistribution(0.0, 1.0), GaussianDistribution(3.0, 1.0)],
+            [0.4, 0.6],
+        ),
+        LATENT_REMAINING,
+        rank_deficit=1,
+        # The sampler draws unlabeled values; the encoder takes (value, prior).
+        to_record=lambda draw: (draw, None),
+    ),
+    FisherCase(
+        "integer_plsi",
+        _plsi,
+        LATENT_REMAINING,
+        # Beyond the constraints of each block (document 1, theta rows 2, phi
+        # columns 2, categorical length 1), the expected counts satisfy two
+        # linear relations with the observed token counts.
+        rank_deficit=8,
+        n=4000,
+    ),
+    FisherCase(
+        "lda",
+        _lda,
+        LATENT_REMAINING,
+        # The density is a variational bound, so the scores are not exactly
+        # centered under the model.
+        check_moments=False,
+        to_record=_count_tokens,
+    ),
+    FisherCase(
         "hmm",
         lambda: HiddenMarkovModelDistribution(
             [GaussianDistribution(0.0, 1.0), GaussianDistribution(3.0, 1.0)],
@@ -617,7 +912,7 @@ def test_fisher_score_contract(case: FisherCase) -> None:
 def test_case_samples_and_encodes(case: FisherCase) -> None:
     """Keep every registry entry valid before its family is implemented."""
     dist = case.make()
-    encoded = sample_encoded(dist, case.n, case_seed(case.case_id))
+    encoded = sample_encoded(dist, case.n, case_seed(case.case_id), case.to_record)
     log_density = np.asarray(dist.seq_log_density(encoded))
     assert log_density.shape == (case.n,)
     assert np.all(np.isfinite(log_density))
