@@ -4,8 +4,8 @@ Structure search
 ================
 
 ``dmx.search`` is the layer above :mod:`dmx.tabular` that describes and builds
-model structures. It currently holds the **structure grammar** and its builder;
-diagnostics and the search driver build on them (Epic 5, #229).
+model structures. It currently holds the **structure grammar** and its builder,
+and **per-field diagnostics**; the search driver builds on them (Epic 5, #229).
 
 A *structure node* says how the modeled fields of a schema are arranged into one
 model. Nodes are frozen dataclasses that compare by value and round-trip through
@@ -53,6 +53,41 @@ needs ``IntegerCategorical`` fields with ``min_val=0`` and ``max_val`` set, and
 Seeds: building an estimator and regrouping records are deterministic and take
 no seed. Seeds belong to the fit (see :ref:`seeds`).
 
+Per-field diagnostics
+---------------------
+
+:func:`~dmx.search.diagnose_fields` asks, for each field of a ``Composite`` or
+``Mixture(Composite)`` structure, whether another family would model that field
+better. All scores are held-out (k-fold) and every fit uses the same folds.
+
+.. code-block:: python
+
+   from dmx.search import Composite, Mixture, diagnose_fields
+
+   diag = diagnose_fields(table, schema, Mixture(Composite(), 2), seed=1)
+   for d in diag.suggestions:               # largest gain first
+       print(d.field, d.current_family, "->", d.best_family, d.gain, d.z)
+   frame = diag.to_frame()                  # one row per field and family
+
+Each field reports ``model_ll`` (its marginal held-out log-likelihood inside the
+fitted structure, as evidence) and a single-field fit of every candidate family.
+A candidate is compared with the single-field fit of the *current* family, not
+with ``model_ll``: a mixture marginal is more flexible than one family, so using
+it as the baseline would hide a wrong family. A swap is suggested when the best
+candidate gains at least ``MIN_GAIN`` (0.05 nats per observation) and the paired
+per-fold gain has a t statistic of at least ``MIN_Z`` (3.0). Both are arguments.
+
+A ``continuous`` field also tries the ``positive_continuous`` families (and the
+reverse), because a Gaussian on skewed positive data is the typical wrong family
+and ``LogGaussian`` lives under ``positive_continuous``. The suggestion names the
+role (``best_role``). A family the data cannot support is reported as unusable
+with a reason, not dropped. Other nodes raise
+:class:`~dmx.search.StructureError`.
+
+Seeds: ``seed`` fixes the folds and every fit and is stored on the result
+(``diag.seed``); ``None`` draws one (see :ref:`seeds`). Results are numbers only;
+the agent explains them.
+
 API
 ---
 
@@ -62,3 +97,7 @@ API
 
 .. automodule:: dmx.search.build
    :members:
+
+.. automodule:: dmx.search.field_diagnostics
+   :members:
+   :member-order: bysource

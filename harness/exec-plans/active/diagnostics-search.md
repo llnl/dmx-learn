@@ -34,18 +34,18 @@ The headline claim is reported with the observed win rate, whatever it is
 
 | Issue | Slug | Depends on | Status | PR |
 |---|---|---|---|---|
-| #230 Per-field fit diagnostics and family-swap suggestions | `diag-per-field` | #208, #214 (done) | Not started | |
+| #230 Per-field fit diagnostics and family-swap suggestions | `diag-per-field` | #208, #214 (done) | In review | #361 |
 | #231 Residual dependence matrix | `diag-residual-mi` | #215 (done) | Not started | |
 | #232 Component health diagnostics | `diag-component-health` | #208 (done) | Not started | |
-| #233 Structure grammar and candidate builder | `search-structure-grammar` | #216 (done) | In review | |
+| #233 Structure grammar and candidate builder | `search-structure-grammar` | #216 (done) | Done | #358 |
 | #234 Beam search driver | `search-beam-driver` | #230 to #233; acceptance also needs #237 | Not started | |
 | #235 SearchReport | `search-report` | #234 | Not started | |
 | #236 Agent tools and playbooks | `agent-search-tools` | #226 (done), #235 | Not started | |
-| #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Merged to `develop-1.3` (#357) | #357 |
+| #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Done | #357 |
 | #238 External baselines | `bench-external-baselines` | #237 | Not started | |
 
-Every dependency outside this epic is already closed, so **#230, #231, and #232
-are unblocked now** (#233 and #237 are done or in review). The roadmap's Progress table named only
+Every dependency outside this epic is already closed, so **#231 and #232
+are unblocked now** (#233 and #237 are done, and #230 is in review). The roadmap's Progress table named only
 #237 as next; the others were also free.
 
 ## Order
@@ -132,6 +132,9 @@ Chosen in #233: `src/dmx/search/structure.py` (nodes and JSON, D24),
 `src/dmx/search/build.py` (`build_estimator`, `node_records`, `node_fields`),
 `tests/search/`. #234 imports the nodes and the builder; moves are functions from
 one node to another.
+
+Chosen in #230: `src/dmx/search/field_diagnostics.py` (`diagnose_fields`, D25).
+#234 turns `FieldDiagnostics.suggestions` into family-swap moves.
 
 ### #237 Synthetic ground-truth benchmark suite
 
@@ -303,7 +306,13 @@ PR that acts on them. Known ones, with the owning issue:
 
 ## Follow-ups
 
-None yet. Add each new issue here as `#NNN, what, found in #MMM`.
+- #359, per-field diagnostics for `Blocks`, `Coupled`, `Hierarchical`,
+  `Keyed`, and tree nodes, found in #230. Needed by #234 only if its moves reach them.
+- #360, an in-structure swap check (refit the whole node with the
+  swapped family) as a confirmation step, found in #230. Do it if #234 finds the
+  single-field evidence insufficient.
+
+Add each new issue here as `#NNN, what, found in #MMM`.
 
 Note from #237: the suite's `methods` registry holds only `get_dpm_mixture`. The
 search-driver row is added by #234 and the external baselines by #238.
