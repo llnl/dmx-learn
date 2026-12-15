@@ -2,10 +2,17 @@
 
 All notable changes to dmx-learn are recorded here.
 
-## Unreleased
+## Unreleased (1.3)
 
 ### Added
 
+- Synthetic ground-truth benchmark suite (#237) in `tests/agent_bench/`: seeded
+  generators with planted K, field families, field dependence, group-specific
+  weights, anomalies, and an irrelevant field; held-out log-likelihood, adjusted
+  Rand index, and structure-recovery metrics; a runner with the
+  `get_dpm_mixture` baseline; and `python -m tests.agent_bench.run_suite` for the
+  full offline run and results table (`_benchmarks/synthetic_suite/`). Test-side
+  only; no change to `src/dmx`.
 - Fisher scores (`seq_fisher_score`, `fisher_dim`, `fisher_field_slices`) for
   the remaining observed `dmx.stats` families (#314): `VonMisesFisherDistribution`,
   `IntegerBernoulliSetDistribution`, `IntegerBernoulliEditDistribution`,

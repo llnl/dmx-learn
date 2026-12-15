@@ -12,6 +12,7 @@ file is a **map**: read it first, then open only what your task needs.
 | Package layers, import rules, the distribution protocol | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | What's in and out of scope | [`docs/scope.rst`](docs/scope.rst) |
 | Product roadmap and decisions D1–D22 | [`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) |
+| Epic 5 (#229) working plan: order, per-issue checklist, close-out | [`harness/exec-plans/active/diagnostics-search.md`](harness/exec-plans/active/diagnostics-search.md) |
 | Detailed issue specs for the roadmap | [`harness/exec-plans/active/expert-agent-issues.md`](harness/exec-plans/active/expert-agent-issues.md) (headings use local numbers; dependencies use `#NNN`; map: [`issue-map.md`](harness/generated/issue-map.md)) |
 | Plan index and plan rules | [`harness/PLANS.md`](harness/PLANS.md) |
 | Running the tools: `dmx chat`, `Session`, and the `dmx-mcp` server | [`docs/agent.rst`](docs/agent.rst), [`notebooks/dmx_agent_session.ipynb`](notebooks/dmx_agent_session.ipynb) |
@@ -92,7 +93,7 @@ Short form. Each rule's check and fix message is in
 ```bash
 poetry install --with dev --extras "ci optional"     # dev env (torch, umap, mpi4py)
 poetry run pytest tests/stats/gaussian_test.py       # one file
-poetry run pytest tests/bstats tests/stats tests/torch_stats tests/utils tests/harness tests/agent tests/tabular  # CI set
+poetry run pytest tests/bstats tests/stats tests/torch_stats tests/utils tests/harness tests/agent tests/tabular tests/agent_bench  # CI set
 TEST_TORCH_DEVICE=cpu poetry run pytest -m torch     # torch tests on CPU
 NUMBA_DISABLE_JIT=1 mpiexec -n 4 python -m pytest tests/mpi4py/test_estimation.py
 poetry run black . && poetry run isort .             # format (line length 88)
