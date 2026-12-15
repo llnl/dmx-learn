@@ -13,6 +13,7 @@ Thank you for your interest in contributing to dmx-learn! This document provides
 - [Pre-commit Hooks](#pre-commit-hooks)
 - [Pull Request Process](#pull-request-process)
 - [Documentation](#documentation)
+- [Releasing](#releasing)
 
 ## Code of Conduct
 
@@ -367,6 +368,33 @@ poetry run pytest tests/harness/test_skills.py
 
 The test fails if a skill names a tool, a tool argument, or a `dmx` API that does
 not exist, so write tools as calls, for example `fit_model(structure="dpm")`.
+
+## Releasing
+
+There is no release automation. A release is done by hand, in this order:
+
+1. **Prepare in a PR into `main`.** Bump the version in `pyproject.toml`, in
+   `docs/conf.py` (`version` and `release`), and in the wheel name in the
+   README Spark example. Rename the CHANGELOG `Unreleased` section to
+   `## X.Y.Z (date)` and add a new empty `Unreleased`. Update
+   `docs/whats_new.rst` and the README "What's new" block. Move finished plans
+   to `harness/exec-plans/completed/` and run the `harness/` checks.
+2. **Wait for every CI job to pass**, including Python 3.10 and 3.13 with and
+   without spark. Don't skip a red job.
+3. **Merge, then pull `main`.** Make sure local `main` equals `origin/main`.
+4. **Smoke-test the build.** Run `poetry build`, install the wheel into a clean
+   venv (Python 3.10 or newer) with `[agent]`, and run `dmx --help`,
+   `dmx-mcp --help`, and `import dmx.agent`.
+5. **Tag** the merge commit with `git tag -a vX.Y.Z <commit>`, then push the tag.
+6. **Create the GitHub release** with `gh release create vX.Y.Z`, using the
+   highlights as the notes and attaching the wheel, the sdist, and
+   `doc_vX.Y.Z.pdf` if you ship one (build it with `sphinx-build -b latex`
+   where LaTeX is installed).
+7. **Publish** with `poetry publish --dry-run`, then `poetry publish`. A PyPI
+   version can't be replaced, so check the build first. Keep only the wheel and
+   sdist in `dist/`.
+8. **Verify from PyPI** by installing `dmx-learn[agent]==X.Y.Z` into a clean
+   venv and running `dmx --help`.
 
 ## IDE Configuration
 
