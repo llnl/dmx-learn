@@ -14,12 +14,14 @@ from typing import Any
 
 import numpy as np
 import pytest
+from scipy.sparse import csr_matrix
 
 from dmx.stats import (
     BernoulliSetDistribution,
     BinomialDistribution,
     CategoricalDistribution,
     CompositeDistribution,
+    ConditionalDistribution,
     DiagonalGaussianDistribution,
     DiagonalGaussianMixtureDistribution,
     DiracMixtureDistribution,
@@ -30,12 +32,15 @@ from dmx.stats import (
     GaussianMixtureDistribution,
     GeometricDistribution,
     HeterogeneousMixtureDistribution,
+    HiddenAssociationDistribution,
     HiddenMarkovModelDistribution,
     HierarchicalMixtureDistribution,
+    ICLTreeDistribution,
     IgnoredDistribution,
     IntegerBernoulliEditDistribution,
     IntegerBernoulliSetDistribution,
     IntegerCategoricalDistribution,
+    IntegerHiddenAssociationDistribution,
     IntegerHiddenMarkovModelDistribution,
     IntegerMarkovChainDistribution,
     IntegerMultinomialDistribution,
@@ -50,6 +55,7 @@ from dmx.stats import (
     OptionalDistribution,
     PoissonDistribution,
     SequenceDistribution,
+    SparseMarkovAssociationDistribution,
     SpearmanRankingDistribution,
     SpikeAndSlabDistribution,
     VonMisesFisherDistribution,
@@ -136,6 +142,74 @@ def _lookback_hmm() -> LookbackHiddenMarkovDistribution:
             for p in ([0.6, 0.3, 0.1], [0.1, 0.3, 0.6])
         ],
         len_dist=IntegerCategoricalDistribution(10, [0.3, 0.4, 0.3]),
+    )
+
+
+def _icl_tree() -> ICLTreeDistribution:
+    """Return a three-feature Chow-Liu tree rooted at feature 0."""
+    return ICLTreeDistribution(
+        [(0, None), (1, 0), (2, 0)],
+        [
+            np.log([0.5, 0.3, 0.2]),
+            np.log([[0.7, 0.3], [0.2, 0.8], [0.5, 0.5]]),
+            np.log([[0.6, 0.4], [0.3, 0.7], [0.1, 0.9]]),
+        ],
+    )
+
+
+def _hidden_association() -> HiddenAssociationDistribution:
+    """Return a hidden association over three string tokens."""
+    cond = ConditionalDistribution(
+        {
+            "a": CategoricalDistribution({"a": 0.7, "b": 0.2, "c": 0.1}),
+            "b": CategoricalDistribution({"a": 0.1, "b": 0.2, "c": 0.7}),
+            "c": CategoricalDistribution({"a": 0.3, "b": 0.4, "c": 0.3}),
+        }
+    )
+    given = MultinomialDistribution(
+        CategoricalDistribution({"a": 0.3, "b": 0.3, "c": 0.4}),
+        len_dist=CategoricalDistribution({3: 0.5, 4: 0.5}),
+    )
+    return HiddenAssociationDistribution(
+        cond, given, BinomialDistribution(p=0.4, n=8, min_val=3)
+    )
+
+
+def _int_hidden_association(use_numba: bool) -> IntegerHiddenAssociationDistribution:
+    """Return a two-state integer hidden association with a uniform background."""
+    return IntegerHiddenAssociationDistribution(
+        np.array([[0.6, 0.3, 0.1], [0.1, 0.2, 0.7]]),
+        np.array([[0.8, 0.2], [0.3, 0.7], [0.5, 0.5], [0.1, 0.9]]),
+        alpha=0.2,
+        prev_dist=MultinomialDistribution(
+            IntegerCategoricalDistribution(0, [0.3, 0.3, 0.2, 0.2]),
+            len_dist=IntegerCategoricalDistribution(2, [0.5, 0.5]),
+        ),
+        len_dist=IntegerCategoricalDistribution(3, [0.3, 0.4, 0.3]),
+        use_numba=use_numba,
+    )
+
+
+def _sparse_association(low_memory: bool) -> SparseMarkovAssociationDistribution:
+    """Return a four-token sparse association with a uniform background."""
+    cond = csr_matrix(
+        np.array(
+            [
+                [0.5, 0.5, 0.0, 0.0],
+                [0.0, 0.3, 0.7, 0.0],
+                [0.2, 0.0, 0.3, 0.5],
+                [0.4, 0.0, 0.0, 0.6],
+            ]
+        )
+    )
+    lengths = CompositeDistribution(
+        (
+            IntegerCategoricalDistribution(2, [0.4, 0.3, 0.3]),
+            IntegerCategoricalDistribution(3, [0.3, 0.4, 0.3]),
+        )
+    )
+    return SparseMarkovAssociationDistribution(
+        [0.25] * 4, cond, alpha=0.1, len_dist=lengths, low_memory=low_memory
     )
 
 
@@ -677,6 +751,40 @@ STATS_CASES = [
         # and length blocks, which are not conditional scores inside a
         # look-back HMM, so the moments do not vanish.
         check_moments=False,
+    ),
+    # Observed tree: the score is exact, so no empirical whitening is involved.
+    # One null direction per (feature, parent value): 1 + 3 + 3.
+    FisherCase("icl_tree", _icl_tree, LATENT_REMAINING, rank_deficit=7),
+    FisherCase(
+        "hidden_association",
+        _hidden_association,
+        LATENT_REMAINING,
+        rank_deficit=5,
+    ),
+    FisherCase(
+        "integer_hidden_association",
+        lambda: _int_hidden_association(False),
+        LATENT_REMAINING,
+        rank_deficit=12,
+    ),
+    FisherCase(
+        "integer_hidden_association_numba",
+        lambda: _int_hidden_association(True),
+        LATENT_REMAINING,
+        rank_deficit=12,
+    ),
+    FisherCase(
+        "sparse_markov_association",
+        lambda: _sparse_association(False),
+        LATENT_REMAINING,
+        # One per source row (4) and one per categorical length (2).
+        rank_deficit=6,
+    ),
+    FisherCase(
+        "sparse_markov_association_low_memory",
+        lambda: _sparse_association(True),
+        LATENT_REMAINING,
+        rank_deficit=6,
     ),
     FisherCase(
         "hmm",

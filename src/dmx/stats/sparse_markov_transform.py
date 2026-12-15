@@ -39,6 +39,8 @@ import numpy as np
 from scipy.sparse import csr_matrix, lil_matrix
 
 from dmx.arithmetic import exp, maxrandint
+from dmx.stats._fisher_latent import model_whitener
+from dmx.stats._fisher_lengths import length_score_dim
 from dmx.stats.null_dist import (
     NullAccumulator,
     NullAccumulatorFactory,
@@ -54,6 +56,9 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import length_weights
+from dmx.utils._fisher_mixture import dense_scores
+from dmx.utils.fisher import FisherScoreOptions, resolve_fisher_options
 from dmx.utils.optsutil import count_by_value
 
 T = Tuple[List[Tuple[int, float]], List[Tuple[int, float]]]
@@ -222,6 +227,106 @@ class SparseMarkovAssociationDistribution(SequenceEncodableProbabilityDistributi
             rv += lln
 
         return rv
+
+    def seq_fisher_score(
+        self,
+        x: "SparseMarkovAssociationEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of each source-target bag pair.
+
+        The density is conditional on the source bag, so ``init_prob_vec`` and
+        the fixed ``alpha`` carry no score. Per target occurrence the latent
+        variable is the uniform background (probability ``alpha``) or a source
+        token ``j`` with probability ``(1 - alpha) c_j / M``. With ``r_jy`` the
+        posterior of source ``j`` for target ``y``, the raw score has, for each
+        stored entry ``(v, y)`` of ``cond_prob_mat``, the column
+        ``n_vy - (sum_y n_vy) P_vy`` with ``n_vy`` the expected number of
+        transitions from ``v`` to ``y``, followed by the length score. With
+        ``options.sequence_scaling == "conditional"`` the transition block is
+        divided by ``sqrt(N)``, ``N`` being the total target count. The result
+        is whitened with its covariance over ``options.whitening_samples``
+        draws from this model (seed ``options.whitening_seed``). The block has
+        one column per stored entry, so it is dense and large for big
+        vocabularies.
+
+        Args:
+            x: Encoded sequence containing ``N`` bag pairs (either encoding).
+            options: Score options, also passed to the length distribution.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a SparseMarkovAssociationEncodedDataSequence.
+        """
+        if not isinstance(x, SparseMarkovAssociationEncodedDataSequence):
+            raise TypeError(
+                "SparseMarkovAssociationDistribution.seq_fisher_score() requires "
+                "SparseMarkovAssociationEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+
+        def raw_score(
+            encoded: "SparseMarkovAssociationEncodedDataSequence",
+        ) -> np.ndarray:
+            return self._fisher_raw(encoded, opts)
+
+        return model_whitener(self, raw_score, opts).transform(raw_score(x))
+
+    def _fisher_raw(
+        self,
+        x: "SparseMarkovAssociationEncodedDataSequence",
+        options: FisherScoreOptions,
+    ) -> np.ndarray:
+        """Return the unwhitened score of an encoded batch."""
+        cond = self.cond_prob_mat.copy()
+        cond.sort_indices()
+        a = self.alpha / self.num_vals
+        b = 1.0 - self.alpha
+        records = x.data[0]
+        n = len(records)
+        block = np.zeros((n, cond.nnz))
+        totals = np.zeros(n)
+        for i, (vx, cx, vy, cy) in enumerate(records):
+            totals[i] = cy.sum()
+            probs = np.asarray(cond[vx][:, vy].todense())
+            joint = (b * cx / cx.sum())[:, None] * probs
+            post = joint / (a + joint.sum(axis=0))
+            emitted = post * cy[None, :]
+            for j, v in enumerate(vx):
+                start, stop = cond.indptr[v], cond.indptr[v + 1]
+                row = slice(start, stop)
+                block[i, row] -= emitted[j].sum() * cond.data[row]
+                hit = np.searchsorted(cond.indices[row], vy)
+                hit[hit >= stop - start] = 0
+                match = cond.indices[row][hit] == vy
+                block[i, start + hit[match]] += emitted[j, match]
+        if options.sequence_scaling == "conditional":
+            block *= length_weights(totals, "conditional")[:, None]
+        blocks = [block]
+        if length_score_dim(self.len_dist, options) > 0:
+            blocks.append(
+                dense_scores(self.len_dist.seq_fisher_score(x.data[1], options))
+            )
+        return np.ascontiguousarray(np.hstack(blocks))
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the stored entries of ``cond_prob_mat`` plus the length."""
+        opts = resolve_fisher_options(options)
+        return int(self.cond_prob_mat.nnz + length_score_dim(self.len_dist, opts))
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``transitions`` and ``length`` to their columns."""
+        opts = resolve_fisher_options(options)
+        nnz = int(self.cond_prob_mat.nnz)
+        slices = {"transitions": slice(0, nnz)}
+        length = length_score_dim(self.len_dist, opts)
+        if length:
+            slices["length"] = slice(nnz, nnz + length)
+        return slices
 
     def sampler(self, seed: Optional[int] = None) -> "SparseMarkovAssociationSampler":
         """Create a sampler for sparse source-target associations."""

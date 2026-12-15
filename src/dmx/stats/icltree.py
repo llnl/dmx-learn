@@ -30,6 +30,8 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import categorical_probabilities
+from dmx.utils.fisher import FisherScoreOptions, resolve_fisher_options
 
 
 class ICLTreeDistribution(SequenceEncodableProbabilityDistribution):
@@ -135,6 +137,100 @@ class ICLTreeDistribution(SequenceEncodableProbabilityDistribution):
                 rv += self.conditional_log_densities[i][x.data[:, k], x.data[:, j]]
 
         return rv
+
+    def _fisher_layout(self) -> List[Tuple[int, Optional[int], np.ndarray, np.ndarray]]:
+        """Return ``(feature, parent, conditional, parent_marginal)`` per node.
+
+        ``conditional`` has shape ``(C_parent, C)`` (one row for the root) and
+        ``parent_marginal`` is the model marginal of the parent feature.
+        """
+        marginals: Dict[int, np.ndarray] = {}
+        pending: List[Tuple[int, Tuple[int, Optional[int]]]] = list(
+            enumerate(self.dependency_list)
+        )
+        layout: List[Tuple[int, Optional[int], np.ndarray, np.ndarray]] = []
+        while pending:
+            deferred: List[Tuple[int, Tuple[int, Optional[int]]]] = []
+            for i, (j, k) in pending:
+                cond = self.conditional_densities[i]
+                if k is None:
+                    marginals[j] = cond
+                    layout.append((j, None, cond[None, :], np.ones(1)))
+                elif k in marginals:
+                    marginals[j] = marginals[k] @ cond
+                    layout.append((j, k, cond, marginals[k]))
+                else:
+                    deferred.append((i, (j, k)))
+            if len(deferred) == len(pending):
+                raise ValueError("dependency_list has a cycle or a missing parent.")
+            pending = deferred
+        return layout
+
+    def seq_fisher_score(
+        self,
+        x: "ICLTreeEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the exact whitened score of each feature vector.
+
+        The tree is a product of categorical conditionals, so its Fisher
+        information is closed form. For feature ``j`` with parent ``k`` and
+        parent value ``c`` the block is ``1[x_k = c] (e_{x_j} / sqrt(q_cx) -
+        sqrt(q_c)) / sqrt(P_c)``, with ``q_c`` the conditional probabilities
+        (floored at ``options.prob_floor`` and normalized) and ``P_c`` the
+        model marginal of the parent value. Blocks are uncorrelated with
+        identity covariance on the complement of ``sqrt(q_c)``, so no
+        empirical whitening is needed. The root has a single block.
+
+        Args:
+            x: Encoded sequence containing ``N`` feature vectors.
+            options: Score options; ``prob_floor`` is used.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not an ICLTreeEncodedDataSequence.
+        """
+        if not isinstance(x, ICLTreeEncodedDataSequence):
+            raise TypeError(
+                "ICLTreeDistribution.seq_fisher_score() requires "
+                "ICLTreeEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+        n = x.data.shape[0]
+        rows = np.arange(n)
+        blocks = []
+        for j, k, cond, parent_marginal in self._fisher_layout():
+            q = np.vstack(
+                [categorical_probabilities(row, opts.prob_floor) for row in cond]
+            )
+            num_parent, num_levels = q.shape
+            parent_value = np.zeros(n, dtype=np.intp) if k is None else x.data[:, k]
+            scale = 1.0 / np.sqrt(np.maximum(parent_marginal, opts.prob_floor))
+            weight = scale[parent_value]
+            block = np.zeros((n, num_parent, num_levels))
+            block[rows, parent_value, :] = -np.sqrt(q[parent_value]) * weight[:, None]
+            block[rows, parent_value, x.data[:, j]] += weight / np.sqrt(
+                q[parent_value, x.data[:, j]]
+            )
+            blocks.append(block.reshape(n, -1))
+        return np.ascontiguousarray(np.hstack(blocks), dtype=np.float64)
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the sum over features of ``C_parent * C``."""
+        return int(sum(cond.size for _, _, cond, _ in self._fisher_layout()))
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``feature_<j>`` to the columns of that feature's block."""
+        slices: Dict[str, slice] = {}
+        offset = 0
+        for j, _, cond, _ in self._fisher_layout():
+            slices[f"feature_{j}"] = slice(offset, offset + cond.size)
+            offset += cond.size
+        return slices
 
     def sampler(self, seed: Optional[int] = None) -> "ICLTreeSampler":
         """Create a sampler that draws features in tree order."""

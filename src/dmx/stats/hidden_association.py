@@ -24,6 +24,8 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, TypeVar, Uni
 import numpy as np
 
 from dmx.arithmetic import exp, maxrandint
+from dmx.stats._fisher_latent import model_whitener
+from dmx.stats._fisher_lengths import length_score_dim
 from dmx.stats.conditional import (
     ConditionalDistribution,
     ConditionalDistributionAccumulator,
@@ -44,6 +46,14 @@ from dmx.stats.pdist import (
     SequenceEncodableProbabilityDistribution,
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
+)
+from dmx.utils._fisher_kernels import length_weights, sum_rows
+from dmx.utils._fisher_mixture import dense_scores
+from dmx.utils.fisher import (
+    FisherScoreOptions,
+    component_score_dims,
+    resolve_fisher_options,
+    warn_unsupported,
 )
 from dmx.utils.optsutil import count_by_value
 
@@ -160,6 +170,168 @@ class HiddenAssociationDistribution(SequenceEncodableProbabilityDistribution):
             raise TypeError("Requires HiddenAssociationEncodedDataSequence.")
 
         return np.asarray([self.log_density(xx) for xx in x.data])
+
+    def _fisher_children(self) -> List[Tuple[Any, Any]]:
+        """Return ``(slot, distribution)`` for each conditional child.
+
+        The slot is the source value for ``cond_dist.dmap`` entries and
+        ``None`` for the default distribution.
+        """
+        children: List[Tuple[Any, Any]] = list(self.cond_dist.dmap.items())
+        if self.cond_dist.has_default:
+            children.append((None, self.cond_dist.default_dist))
+        return children
+
+    def seq_fisher_score(
+        self,
+        x: "HiddenAssociationEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of each paired bag.
+
+        The latent source assignment of every target occurrence has fixed
+        probabilities ``c_v / M``, so the free parameters are those of
+        ``cond_dist``, ``given_dist`` and ``len_dist``. The raw score stacks
+        the source-bag score, then for each conditional child (``dmap`` order,
+        then the default) the expected statistic
+        ``sum_y d_y r_yv s_v(y)`` with ``r_yv`` the posterior of source value
+        ``v`` for target ``y``, then the length score. With
+        ``options.sequence_scaling == "conditional"`` the conditional blocks
+        are divided by ``sqrt(N)``, ``N`` being the total target count. The
+        result is whitened with its covariance over
+        ``options.whitening_samples`` draws from this model (seed
+        ``options.whitening_seed``), so it depends only on the model.
+
+        Args:
+            x: Encoded sequence containing ``N`` paired bags.
+            options: Score options, also passed to the children.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a HiddenAssociationEncodedDataSequence.
+            NotImplementedError: If ``cond_dist`` has a ``given_dist``, or a child
+                has no score and ``options.on_missing == "raise"``.
+        """
+        if not isinstance(x, HiddenAssociationEncodedDataSequence):
+            raise TypeError(
+                "HiddenAssociationDistribution.seq_fisher_score() requires "
+                "HiddenAssociationEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+        dims = self._fisher_dims(opts)
+
+        def raw_score(encoded: "HiddenAssociationEncodedDataSequence") -> np.ndarray:
+            return self._fisher_raw(encoded.data, dims, opts)
+
+        return model_whitener(self, raw_score, opts).transform(raw_score(x))
+
+    def _fisher_dims(self, options: FisherScoreOptions) -> List[Optional[int]]:
+        """Return the score dimension of each conditional child."""
+        if self.cond_dist.has_given:
+            raise NotImplementedError(
+                "HiddenAssociationDistribution with a cond_dist given_dist does "
+                "not implement fisher_dim()."
+            )
+        dims, unsupported = component_score_dims(
+            [dist for _, dist in self._fisher_children()], options
+        )
+        warn_unsupported(unsupported)
+        return dims
+
+    def _fisher_raw(
+        self,
+        records: Sequence[Tuple[List[Tuple[T, float]], List[Tuple[T, float]]]],
+        dims: Sequence[Optional[int]],
+        options: FisherScoreOptions,
+    ) -> np.ndarray:
+        """Return the unwhitened score of a batch of paired bags."""
+        n = len(records)
+        totals = np.asarray([sum(c for _, c in r[1]) for r in records], dtype=float)
+        entries: Dict[Any, Tuple[List[int], List[Any], List[float]]] = {}
+        for i, (source, target) in enumerate(records):
+            for y, d in target:
+                dens = np.asarray(
+                    [
+                        c * math.exp(self.cond_dist.log_density((v, y)))
+                        for v, c in source
+                    ]
+                )
+                if dens.sum() <= 0.0:
+                    continue
+                for (v, _), r in zip(source, dens / dens.sum()):
+                    slot = v if v in self.cond_dist.dmap else None
+                    rows, ys, weights = entries.setdefault(slot, ([], [], []))
+                    rows.append(i)
+                    ys.append(y)
+                    weights.append(d * r)
+        scale = (
+            length_weights(totals, "conditional")
+            if options.sequence_scaling == "conditional"
+            else None
+        )
+        blocks: List[np.ndarray] = []
+        if length_score_dim(self.given_dist, options) > 0:
+            given_enc = self.given_dist.dist_to_encoder().seq_encode(
+                [r[0] for r in records]
+            )
+            blocks.append(
+                dense_scores(self.given_dist.seq_fisher_score(given_enc, options))
+            )
+        for (slot, dist), dim in zip(self._fisher_children(), dims):
+            if not dim:
+                continue
+            block = np.zeros((n, dim))
+            if slot in entries:
+                rows, ys, weights = entries[slot]
+                scores = dense_scores(
+                    dist.seq_fisher_score(
+                        dist.dist_to_encoder().seq_encode(ys), options
+                    )
+                )
+                block = dense_scores(sum_rows(scores, rows, n, weights))
+            if scale is not None:
+                block = block * scale[:, None]
+            blocks.append(block)
+        if length_score_dim(self.len_dist, options) > 0:
+            len_enc = self.len_dist.dist_to_encoder().seq_encode(
+                [int(t) if float(t).is_integer() else t for t in totals]
+            )
+            blocks.append(
+                dense_scores(self.len_dist.seq_fisher_score(len_enc, options))
+            )
+        return np.ascontiguousarray(np.hstack(blocks))
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the given, conditional-child and length dimensions."""
+        opts = resolve_fisher_options(options)
+        dims = self._fisher_dims(opts)
+        return (
+            length_score_dim(self.given_dist, opts)
+            + sum(d or 0 for d in dims)
+            + length_score_dim(self.len_dist, opts)
+        )
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``given``, ``key=<v>``, ``default`` and ``length`` to columns."""
+        opts = resolve_fisher_options(options)
+        dims = self._fisher_dims(opts)
+        parts: List[Tuple[str, int]] = [
+            ("given", length_score_dim(self.given_dist, opts))
+        ]
+        for (slot, _), dim in zip(self._fisher_children(), dims):
+            parts.append(("default" if slot is None else f"key={slot}", dim or 0))
+        parts.append(("length", length_score_dim(self.len_dist, opts)))
+        slices: Dict[str, slice] = {}
+        offset = 0
+        for name, dim in parts:
+            if dim:
+                slices[name] = slice(offset, offset + dim)
+                offset += dim
+        return slices
 
     def sampler(self, seed: Optional[int] = None) -> "HiddenAssociationSampler":
         """Create a sampler for paired source and target bags."""

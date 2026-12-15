@@ -26,7 +26,7 @@ with docstring summaries, is in `capability-matrix.json`.
 
 | Backend | Families | sampler | num_params | keys | seq_posterior | fisher | to_spec | accumulator | docs | tests |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `dmx.stats` | 49 | 49/49 | 49/49 | 48/49 | 12/49 | 43/49 | 0/49 | 49/49 | 49/49 | 49/49 |
+| `dmx.stats` | 49 | 49/49 | 49/49 | 48/49 | 12/49 | 47/49 | 0/49 | 49/49 | 49/49 | 49/49 |
 | `dmx.bstats` | 25 | 25/25 | 25/25 | 24/25 | 1/25 | 13/25 | 0/25 | 22/25 | 25/25 | 25/25 |
 | `dmx.torch_stats` | 20 | 20/20 | n/a | 20/20 | 2/20 | n/a | n/a | 20/20 | 20/20 | 20/20 |
 
@@ -49,14 +49,14 @@ with docstring summaries, is in `capability-matrix.json`.
 | `GeometricDistribution` | `geometric` | yes | yes | yes | - | yes | - | yes | yes | yes | yes | yes | yes |
 | `GaussianMixtureDistribution` | `gmm` | yes | yes | yes | yes | yes | - | yes | - | - | yes | yes | yes |
 | `HeterogeneousMixtureDistribution` | `heterogeneous_mixture` | yes | yes | yes | yes | yes | - | yes | - | yes | yes | yes | yes |
-| `HiddenAssociationDistribution` | `hidden_association` | yes | yes | yes | - | - | - | yes | - | - | yes | yes | yes |
+| `HiddenAssociationDistribution` | `hidden_association` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
 | `HiddenMarkovModelDistribution` | `hidden_markov` | yes | yes | yes | yes | yes | - | yes | - | yes | yes | yes | yes |
 | `HierarchicalMixtureDistribution` | `hmixture` | yes | yes | yes | yes | yes | - | yes | - | - | yes | yes | yes |
-| `ICLTreeDistribution` | `icltree` | yes | yes | yes | - | - | - | yes | - | - | yes | yes | yes |
+| `ICLTreeDistribution` | `icltree` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
 | `IgnoredDistribution` | `ignored` | yes | yes | yes | - | yes | - | yes | yes | - | yes | yes | yes |
 | `IntegerBernoulliEditDistribution` | `int_edit_setdist` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
 | `IntegerStepBernoulliEditDistribution` | `int_edit_stepsetdist` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
-| `IntegerHiddenAssociationDistribution` | `int_hidden_association` | yes | yes | yes | - | - | - | yes | - | - | yes | yes | yes |
+| `IntegerHiddenAssociationDistribution` | `int_hidden_association` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
 | `IntegerHiddenMarkovModelDistribution` | `int_hidden_markov` | yes | yes | yes | yes | yes | - | yes | - | - | yes | yes | yes |
 | `IntegerMarkovChainDistribution` | `int_markovchain` | yes | yes | yes | - | yes | - | yes | - | - | yes | - | yes |
 | `IntegerPLSIDistribution` | `int_plsi` | yes | yes | yes | - | - | - | yes | - | yes | yes | yes | yes |
@@ -77,7 +77,7 @@ with docstring summaries, is in `capability-matrix.json`.
 | `SelectDistribution` | `select` | yes | yes | - | - | yes | - | yes | - | - | yes | - | yes |
 | `SequenceDistribution` | `sequence` | yes | yes | yes | - | yes | - | yes | yes | yes | yes | yes | yes |
 | `BernoulliSetDistribution` | `setdist` | yes | yes | yes | - | yes | - | yes | yes | - | yes | yes | yes |
-| `SparseMarkovAssociationDistribution` | `sparse_markov_transform` | yes | yes | yes | - | - | - | yes | - | - | yes | - | yes |
+| `SparseMarkovAssociationDistribution` | `sparse_markov_transform` | yes | yes | yes | - | yes | - | yes | - | - | yes | - | yes |
 | `SpearmanRankingDistribution` | `spearman_rho` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
 | `SemiSupervisedMixtureDistribution` | `ss_mixture` | yes | yes | yes | yes | yes | - | yes | - | - | yes | yes | yes |
 | `TreeHiddenMarkovModelDistribution` | `tree_hmm` | yes | yes | yes | yes | yes | - | yes | - | - | yes | - | yes |

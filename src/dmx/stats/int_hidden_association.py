@@ -28,6 +28,8 @@ import numba
 import numpy as np
 
 from dmx.arithmetic import exp, maxrandint
+from dmx.stats._fisher_latent import model_whitener
+from dmx.stats._fisher_lengths import length_score_dim
 from dmx.stats.null_dist import (
     NullAccumulator,
     NullAccumulatorFactory,
@@ -43,6 +45,9 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import length_weights
+from dmx.utils._fisher_mixture import dense_scores
+from dmx.utils.fisher import FisherScoreOptions, resolve_fisher_options
 from dmx.utils.optsutil import count_by_value
 
 E0 = Tuple[List[Tuple[np.ndarray, ...]], EncodedDataSequence, EncodedDataSequence]
@@ -259,6 +264,154 @@ class IntegerHiddenAssociationDistribution(SequenceEncodableProbabilityDistribut
             rv += self.len_dist.seq_log_density(nn)
 
         return rv
+
+    def _fisher_parts(self, options: FisherScoreOptions) -> List[Tuple[str, int]]:
+        """Return ``(name, width)`` of each score block in column order."""
+        if not 0.0 <= self.alpha < 1.0:
+            raise ValueError(f"alpha must be in [0, 1), got {self.alpha!r}.")
+        return [
+            ("given", length_score_dim(self.prev_dist, options)),
+            ("alpha", 1 if self.alpha > 0.0 else 0),
+            ("weights", self.num_vals1 * self.num_states),
+            ("states", self.num_states * self.num_vals2),
+            ("length", length_score_dim(self.len_dist, options)),
+        ]
+
+    def seq_fisher_score(
+        self,
+        x: "IntegerHiddenAssociationEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of each paired integer bag.
+
+        Per target occurrence the latent variable is either the uniform
+        background (probability ``alpha``) or a pair (source value ``v``,
+        state ``h``) with probability ``(1 - alpha) c_v / M * W_vh``. With
+        ``r`` the posterior of that latent variable, the raw score stacks the
+        source-bag score, the background block ``sum d_y r_uniform - N alpha``
+        (omitted if ``alpha == 0``), the weight block
+        ``n_vh - (sum_h n_vh) W_vh`` over ``(V1, K)``, the state block
+        ``m_hy - (sum_y m_hy) Q_hy`` over ``(K, V2)``, and the length score.
+        Here ``n`` and ``m`` are expected assignment counts. With
+        ``options.sequence_scaling == "conditional"`` the alpha, weight and
+        state blocks are divided by ``sqrt(N)``, ``N`` being the total target
+        count. The result is whitened with its covariance over
+        ``options.whitening_samples`` draws from this model (seed
+        ``options.whitening_seed``). The score follows :meth:`log_density`,
+        so for a Numba encoding it includes the ``alpha`` background that the
+        Numba density kernel omits.
+
+        Args:
+            x: Encoded sequence containing ``N`` paired bags (either encoding).
+            options: Score options, also passed to the source and length
+                distributions.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not an IntegerHiddenAssociationEncodedDataSequence.
+        """
+        if not isinstance(x, IntegerHiddenAssociationEncodedDataSequence):
+            raise TypeError(
+                "IntegerHiddenAssociationDistribution.seq_fisher_score() requires "
+                "IntegerHiddenAssociationEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+        parts = dict(self._fisher_parts(opts))
+
+        def raw_score(
+            encoded: "IntegerHiddenAssociationEncodedDataSequence",
+        ) -> np.ndarray:
+            return self._fisher_raw(encoded, parts, opts)
+
+        return model_whitener(self, raw_score, opts).transform(raw_score(x))
+
+    @staticmethod
+    def _fisher_records(
+        x: "IntegerHiddenAssociationEncodedDataSequence",
+    ) -> List[Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]]:
+        """Return ``(source values, counts, target values, counts)`` per bag."""
+        if not x.numba_enc:
+            return [(r[0], r[1], r[2], r[3]) for r in x.data[0]]
+        (s0, s1, x0, x1, c0, c1, _w0), _xv, _nn = x.data
+        t0 = np.concatenate([[0], np.cumsum(s0)])
+        t1 = np.concatenate([[0], np.cumsum(s1)])
+        return [
+            (
+                x0[t0[i] : t0[i + 1]],
+                c0[t0[i] : t0[i + 1]],
+                x1[t1[i] : t1[i + 1]],
+                c1[t1[i] : t1[i + 1]],
+            )
+            for i in range(len(s0))
+        ]
+
+    def _fisher_raw(
+        self,
+        x: "IntegerHiddenAssociationEncodedDataSequence",
+        parts: Dict[str, int],
+        options: FisherScoreOptions,
+    ) -> np.ndarray:
+        """Return the unwhitened score of an encoded batch."""
+        records = self._fisher_records(x)
+        n = len(records)
+        k, v1, v2 = self.num_states, self.num_vals1, self.num_vals2
+        a = self.alpha / v2
+        b = 1.0 - self.alpha
+        alpha_block = np.zeros((n, 1))
+        w_block = np.zeros((n, v1, k))
+        q_block = np.zeros((n, k, v2))
+        totals = np.zeros(n)
+        for i, (vx, cx, vy, cy) in enumerate(records):
+            totals[i] = cy.sum()
+            joint = (
+                (b * cx / cx.sum())[:, None, None]
+                * self.cond_weights[vx, :][:, :, None]
+                * self.state_prob_mat[:, vy][None, :, :]
+            )
+            total = a + joint.sum(axis=(0, 1))
+            post = joint / total
+            alpha_block[i, 0] = float(np.dot(cy, a / total)) - totals[i] * self.alpha
+            counts = np.einsum("y,vhy->vh", cy, post)
+            w_block[i, vx, :] = (
+                counts - counts.sum(axis=1, keepdims=True) * self.cond_weights[vx, :]
+            )
+            emitted = cy[None, :] * post.sum(axis=0)
+            q_block[i][:, vy] += emitted
+            q_block[i] -= emitted.sum(axis=1, keepdims=True) * self.state_prob_mat
+        scale = (
+            length_weights(totals, "conditional")
+            if options.sequence_scaling == "conditional"
+            else np.ones(n)
+        )
+        blocks: List[np.ndarray] = []
+        xv, nn = x.data[1], x.data[2]
+        if parts["given"]:
+            blocks.append(dense_scores(self.prev_dist.seq_fisher_score(xv, options)))
+        if parts["alpha"]:
+            blocks.append(alpha_block * scale[:, None])
+        blocks.append(w_block.reshape(n, -1) * scale[:, None])
+        blocks.append(q_block.reshape(n, -1) * scale[:, None])
+        if parts["length"]:
+            blocks.append(dense_scores(self.len_dist.seq_fisher_score(nn, options)))
+        return np.ascontiguousarray(np.hstack(blocks))
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the given, ``alpha``, weight, state and length dimensions."""
+        return sum(w for _, w in self._fisher_parts(resolve_fisher_options(options)))
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``given``, ``alpha``, ``weights``, ``states``, ``length`` to columns."""
+        slices: Dict[str, slice] = {}
+        offset = 0
+        for name, width in self._fisher_parts(resolve_fisher_options(options)):
+            if width:
+                slices[name] = slice(offset, offset + width)
+                offset += width
+        return slices
 
     def sampler(self, seed: Optional[int] = None) -> "IntegerHiddenAssociationSampler":
         """Create a sampler, requiring non-null source and length models."""

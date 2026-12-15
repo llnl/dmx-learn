@@ -12,21 +12,28 @@ from typing import Any
 
 import numpy as np
 import pytest
+from scipy.sparse import csr_matrix
 
 from dmx.stats import (
+    CategoricalDistribution,
     CompositeDistribution,
+    ConditionalDistribution,
     DiagonalGaussianDistribution,
     DiagonalGaussianMixtureDistribution,
     GaussianDistribution,
     GaussianMixtureDistribution,
+    HiddenAssociationDistribution,
     HierarchicalMixtureDistribution,
+    ICLTreeDistribution,
     IntegerCategoricalDistribution,
+    IntegerHiddenAssociationDistribution,
     JointMixtureDistribution,
     LookbackHiddenMarkovDistribution,
     MixtureDistribution,
     NullDistribution,
     PoissonDistribution,
     SemiSupervisedMixtureDistribution,
+    SparseMarkovAssociationDistribution,
 )
 from dmx.stats._fisher_latent import _raw_mixture_score
 from dmx.stats.tree_hmm import TreeHiddenMarkovModelDistribution
@@ -281,3 +288,146 @@ def test_lookback_hmm_state_blocks_match_enumeration() -> None:
     assert slices["initial"] == slice(0, 2)
     assert slices["transitions"] == slice(2, 6)
     assert raw.shape[1] == dist.fisher_dim()
+
+
+MARGINAL = FisherScoreOptions(sequence_scaling="marginal")
+
+
+def _softmax_shift(probs: np.ndarray, index: int, eps: float) -> np.ndarray:
+    """Return ``probs`` with the logit of entry ``index`` moved by ``eps``."""
+    logits = np.log(probs)
+    logits[index] += eps
+    out = np.exp(logits)
+    return np.asarray(out / out.sum())
+
+
+def test_icl_tree_score_matches_formula() -> None:
+    dist = ICLTreeDistribution(
+        [(0, None), (1, 0)],
+        [np.log([0.6, 0.4]), np.log([[0.7, 0.3], [0.2, 0.8]])],
+    )
+    encoded: Any = dist.dist_to_encoder().seq_encode(np.array([[1, 0]]))
+    score = dist.seq_fisher_score(encoded)[0]
+    q0 = np.array([0.6, 0.4])
+    root = np.array([0.0, 1.0]) / np.sqrt(q0) - np.sqrt(q0)
+    # Parent value 1 has marginal 0.4; the block of parent value 0 is zero.
+    q1 = np.array([0.2, 0.8])
+    child = (np.array([1.0, 0.0]) / np.sqrt(q1) - np.sqrt(q1)) / np.sqrt(0.4)
+    np.testing.assert_allclose(score[:2], root)
+    np.testing.assert_allclose(score[2:4], 0.0)
+    np.testing.assert_allclose(score[4:], child)
+    assert dist.fisher_field_slices() == {
+        "feature_0": slice(0, 2),
+        "feature_1": slice(2, 6),
+    }
+
+
+def test_hidden_association_conditional_block_matches_posterior() -> None:
+    dist = HiddenAssociationDistribution(
+        ConditionalDistribution(
+            {
+                "a": CategoricalDistribution({"a": 0.7, "b": 0.3}),
+                "b": CategoricalDistribution({"a": 0.2, "b": 0.8}),
+            }
+        )
+    )
+    record = ([("a", 1.0), ("b", 3.0)], [("b", 2.0)])
+    encoded: Any = dist.dist_to_encoder().seq_encode([record])
+    dims = dist._fisher_dims(MARGINAL)
+    raw = dist._fisher_raw(encoded.data, dims, MARGINAL)
+    # Posterior of source "a" for target "b": 1 * 0.3 / (1 * 0.3 + 3 * 0.8).
+    post_a = 0.3 / (0.3 + 2.4)
+    for slot, weight in (("a", post_a), ("b", 1.0 - post_a)):
+        child = dist.cond_dist.dmap[slot]
+        enc: Any = child.dist_to_encoder().seq_encode(["b"])
+        expected = 2.0 * weight * child.seq_fisher_score(enc, MARGINAL)[0]
+        block = dist.fisher_field_slices(MARGINAL)[f"key={slot}"]
+        np.testing.assert_allclose(raw[0, block], expected)
+
+
+def _int_association(alpha: float = 0.2) -> IntegerHiddenAssociationDistribution:
+    return IntegerHiddenAssociationDistribution(
+        np.array([[0.6, 0.3, 0.1], [0.1, 0.2, 0.7]]),
+        np.array([[0.8, 0.2], [0.3, 0.7], [0.5, 0.5]]),
+        alpha=alpha,
+    )
+
+
+# log_density adds the uniform term ``alpha / V2`` once per distinct source
+# value, which only matches the documented mixture for a one-value source bag
+# or ``alpha == 0``; the score follows the mixture (and the sampler).
+@pytest.mark.parametrize(
+    "alpha,record",
+    [
+        (0.0, ([(0, 2.0), (2, 1.0)], [(1, 2.0), (2, 1.0)])),
+        (0.2, ([(2, 3.0)], [(1, 2.0), (2, 1.0)])),
+    ],
+)
+def test_integer_hidden_association_blocks_are_log_likelihood_gradients(
+    alpha: float, record: Any
+) -> None:
+    dist = _int_association(alpha)
+    parts = dict(dist._fisher_parts(MARGINAL))
+    encoded: Any = dist.dist_to_encoder().seq_encode([record])
+    raw = dist._fisher_raw(encoded, parts, MARGINAL)[0]
+    slices = dist.fisher_field_slices(MARGINAL)
+    eps = 1e-6
+
+    def shifted(weights: Any = None, states: Any = None) -> float:
+        other = IntegerHiddenAssociationDistribution(
+            dist.state_prob_mat if states is None else states,
+            dist.cond_weights if weights is None else weights,
+            alpha=dist.alpha,
+        )
+        return other.log_density(record)
+
+    # Weight rows: d log p / d logit_vh = n_vh - (sum_h n_vh) W_vh.
+    weight_grad = raw[slices["weights"]].reshape(3, 2)
+    for v, h in itertools.product(range(3), range(2)):
+        up, down = dist.cond_weights.copy(), dist.cond_weights.copy()
+        up[v] = _softmax_shift(up[v], h, eps)
+        down[v] = _softmax_shift(down[v], h, -eps)
+        numeric = (shifted(weights=up) - shifted(weights=down)) / (2 * eps)
+        assert abs(numeric - weight_grad[v, h]) < 1e-6
+    state_grad = raw[slices["states"]].reshape(2, 3)
+    for h, y in itertools.product(range(2), range(3)):
+        up, down = dist.state_prob_mat.copy(), dist.state_prob_mat.copy()
+        up[h] = _softmax_shift(up[h], y, eps)
+        down[h] = _softmax_shift(down[h], y, -eps)
+        numeric = (shifted(states=up) - shifted(states=down)) / (2 * eps)
+        assert abs(numeric - state_grad[h, y]) < 1e-6
+
+
+def test_integer_hidden_association_layout() -> None:
+    dist = _int_association()
+    assert dist.fisher_dim() == 1 + 6 + 6
+    assert list(dist.fisher_field_slices()) == ["alpha", "weights", "states"]
+    assert _int_association(alpha=0.0).fisher_dim() == 12
+
+
+def test_sparse_association_block_is_log_likelihood_gradient() -> None:
+    cond = csr_matrix(np.array([[0.5, 0.5, 0.0], [0.0, 0.3, 0.7], [0.4, 0.0, 0.6]]))
+    dist = SparseMarkovAssociationDistribution([1 / 3] * 3, cond, alpha=0.1)
+    record = ([(0, 1.0), (2, 2.0)], [(0, 1.0), (1, 2.0)])
+    encoded: Any = dist.dist_to_encoder().seq_encode([record])
+    raw = dist._fisher_raw(encoded, MARGINAL)[0]
+    assert dist.fisher_dim() == 6
+    dense = cond.toarray()
+    eps = 1e-6
+    column = 0
+    for v in range(3):
+        support = np.flatnonzero(dense[v])
+        for y in support:
+            shifted = []
+            for sign in (1.0, -1.0):
+                other = dense.copy()
+                other[v, support] = _softmax_shift(
+                    dense[v, support], int(np.flatnonzero(support == y)[0]), sign * eps
+                )
+                moved = SparseMarkovAssociationDistribution(
+                    [1 / 3] * 3, csr_matrix(other), alpha=0.1
+                )
+                shifted.append(moved.log_density(record))
+            numeric = (shifted[0] - shifted[1]) / (2 * eps)
+            assert abs(numeric - raw[column]) < 1e-6
+            column += 1
