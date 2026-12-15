@@ -2,7 +2,7 @@
 status: active
 kind: quality
 epic: untracked
-updated: 2026-12-01
+updated: 2026-12-15
 ---
 
 # Quality score
@@ -65,7 +65,7 @@ unmeasured (TD-19). The refresher agent ([spec](agents/debt-quality-refresher.md
 | References (`_references/`, 12 pages) | **B** | Distilled notebooks, keys, posterior reweighting, init and pseudo-counts, scaling | No index page. No reference covers `dmx.bstats` |
 | Benchmarks (`_benchmarks/`) | **B** | Canonical prompts, rubric, and the Fisher humap benchmark | One live Claude Haiku run is scored, no local model (TD-42). Review issues #96, #97 open (TD-20) |
 | Harness (this directory) | **B** | `AGENTS.md`, `ARCHITECTURE.md`, plan index, issue map, debt tracker | Plan lint, link check, import layers, the capability matrix, and the modeling-rule check run in CI. No issue-state check yet. Old filenames in 12 open issue bodies (TD-15) |
-| CI and contributor docs | **C** | Format, types, lint, docstring, docs build, and tests run in CI | Python 3.10 job added in H7 but not yet run on GitHub (TD-13). No coverage gate (TD-19) |
+| CI and contributor docs | **C** | Format, types, lint, docstring, docs build, and tests run in CI | Python 3.10 job passes (TD-13 resolved). 3.13 jobs segfault intermittently (TD-48). No coverage gate (TD-19) |
 
 ## Evidence behind the grades
 
