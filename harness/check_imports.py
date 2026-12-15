@@ -7,8 +7,8 @@ or one below it. From lowest to highest:
 
     primitives < models < drivers < tabular < search < explore < agent
 
-Layers ``tabular`` and ``agent`` exist. ``search`` and ``explore`` don't exist
-yet; they are listed so the rule applies the day their packages appear.
+Layers ``tabular``, ``search`` and ``agent`` exist. ``explore`` doesn't exist
+yet; it is listed so the rule applies the day its package appears.
 
 The checker reads source with ``ast`` and imports nothing, so it needs no
 dependencies. It counts every import, including ones inside functions and
@@ -77,7 +77,7 @@ LAYERS: dict[str, tuple[str, ...]] = {
     "explore": ("dmx.explore.*",),
     "agent": ("dmx.agent.*",),
 }
-FUTURE_LAYERS = {"search", "explore"}
+FUTURE_LAYERS = {"explore"}
 BACKENDS = ("dmx.stats", "dmx.bstats", "dmx.torch_stats")
 
 # Known cross-backend imports: (importer, imported) -> debt row.

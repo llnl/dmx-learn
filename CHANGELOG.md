@@ -6,6 +6,11 @@ All notable changes to dmx-learn are recorded here.
 
 ### Added
 
+- `dmx.search` package (#233): serializable structure nodes (`Composite`,
+  `Mixture`, `Blocks`, `Coupled`, `Hierarchical`, `Keyed`, `TreeOverFields`,
+  `Sequence`) with a versioned JSON form, `build_estimator(schema, node)`, and
+  `node_records(table, schema, node)` to regroup rows for blocks. Builds only
+  existing `dmx.stats` classes (D4). The grammar for the structure search (#234).
 - Synthetic ground-truth benchmark suite (#237) in `tests/agent_bench/`: seeded
   generators with planted K, field families, field dependence, group-specific
   weights, anomalies, and an irrelevant field; held-out log-likelihood, adjusted
