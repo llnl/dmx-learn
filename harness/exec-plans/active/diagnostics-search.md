@@ -34,7 +34,7 @@ The headline claim is reported with the observed win rate, whatever it is
 
 | Issue | Slug | Depends on | Status | PR |
 |---|---|---|---|---|
-| #230 Per-field fit diagnostics and family-swap suggestions | `diag-per-field` | #208, #214 (done) | In review | |
+| #230 Per-field fit diagnostics and family-swap suggestions | `diag-per-field` | #208, #214 (done) | In review | #361 |
 | #231 Residual dependence matrix | `diag-residual-mi` | #215 (done) | Not started | |
 | #232 Component health diagnostics | `diag-component-health` | #208 (done) | Not started | |
 | #233 Structure grammar and candidate builder | `search-structure-grammar` | #216 (done) | Done | #358 |
