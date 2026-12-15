@@ -50,6 +50,7 @@ Contents
    agent.rst
    cli.rst
    seeds.rst
+   search.rst
    docstring_style.rst
    stats/index.rst
    bstats/index.rst

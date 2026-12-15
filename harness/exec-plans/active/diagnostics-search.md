@@ -37,15 +37,15 @@ The headline claim is reported with the observed win rate, whatever it is
 | #230 Per-field fit diagnostics and family-swap suggestions | `diag-per-field` | #208, #214 (done) | Not started | |
 | #231 Residual dependence matrix | `diag-residual-mi` | #215 (done) | Not started | |
 | #232 Component health diagnostics | `diag-component-health` | #208 (done) | Not started | |
-| #233 Structure grammar and candidate builder | `search-structure-grammar` | #216 (done) | Not started | |
+| #233 Structure grammar and candidate builder | `search-structure-grammar` | #216 (done) | In review | |
 | #234 Beam search driver | `search-beam-driver` | #230 to #233; acceptance also needs #237 | Not started | |
 | #235 SearchReport | `search-report` | #234 | Not started | |
 | #236 Agent tools and playbooks | `agent-search-tools` | #226 (done), #235 | Not started | |
-| #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | In review | |
+| #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Merged to `develop-1.3` (#357) | #357 |
 | #238 External baselines | `bench-external-baselines` | #237 | Not started | |
 
-Every dependency outside this epic is already closed, so **#230, #231, #232,
-#233, and #237 are all unblocked now**. The roadmap's Progress table named only
+Every dependency outside this epic is already closed, so **#230, #231, and #232
+are unblocked now** (#233 and #237 are done or in review). The roadmap's Progress table named only
 #237 as next; the others were also free.
 
 ## Order
@@ -127,6 +127,11 @@ Each issue is one PR, branched from the issue's "Suggested branch slug", with
 
 Module names below are proposals; the owning PR may choose different ones and
 should record the choice here.
+
+Chosen in #233: `src/dmx/search/structure.py` (nodes and JSON, D24),
+`src/dmx/search/build.py` (`build_estimator`, `node_records`, `node_fields`),
+`tests/search/`. #234 imports the nodes and the builder; moves are functions from
+one node to another.
 
 ### #237 Synthetic ground-truth benchmark suite
 

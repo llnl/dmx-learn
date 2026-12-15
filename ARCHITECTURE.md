@@ -11,7 +11,7 @@ non-goals are in [`docs/scope.rst`](docs/scope.rst).
 ```
  Layer 4  dmx.agent     MCP server, session, registry, tools      (done: #218)
  Layer 3  dmx.explore   profiles, queries, anomalies, embeddings  (planned: #239)
- Layer 2  dmx.search    scoring + structure search, SearchReport  (planned: #229)
+ Layer 2  dmx.search    scoring + structure search, SearchReport  (started: #233)
  Layer 1  dmx.tabular   load_table, Schema/FieldSpec, to_records  (done: #211)
  ───────────────────────────────────────────────────────────────────────────────
  Layer 0  engine (exists)
@@ -132,7 +132,7 @@ run two ways:
 | You are adding… | Put it in | Also update |
 |---|---|---|
 | A distribution family | `dmx/stats/<name>.py` (+ `bstats` twin if conjugate) | `__init__` exports, tests via the shared harness, `docs/stats/`, then regenerate `harness/generated/capability-matrix.md` |
-| A fitting or scoring helper | `dmx/utils/` now, `dmx/search/` once #229 lands | `docs/utils/` |
+| A fitting or scoring helper | `dmx/utils/`; structure nodes and builders in `dmx/search/` | `docs/utils/`, `docs/search.rst` |
 | CSV/DataFrame handling | `dmx/tabular/` (#211) | — |
 | A query or explore function | `dmx/explore/` (#239) | — |
 | An agent tool | `dmx/agent/`, with a privacy filter (D8) | `docs/agent.rst`, `skills/src/dmx-agent-workflow/` |
