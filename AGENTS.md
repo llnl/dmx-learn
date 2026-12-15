@@ -93,7 +93,7 @@ Short form. Each rule's check and fix message is in
 ```bash
 poetry install --with dev --extras "ci optional"     # dev env (torch, umap, mpi4py)
 poetry run pytest tests/stats/gaussian_test.py       # one file
-poetry run pytest tests/bstats tests/stats tests/torch_stats tests/utils tests/harness tests/agent tests/tabular  # CI set
+poetry run pytest tests/bstats tests/stats tests/torch_stats tests/utils tests/harness tests/agent tests/tabular tests/agent_bench  # CI set
 TEST_TORCH_DEVICE=cpu poetry run pytest -m torch     # torch tests on CPU
 NUMBA_DISABLE_JIT=1 mpiexec -n 4 python -m pytest tests/mpi4py/test_estimation.py
 poetry run black . && poetry run isort .             # format (line length 88)

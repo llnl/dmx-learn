@@ -95,3 +95,15 @@ practical compute judgment.
 
 For tool-driven runs, the same rule applies to dimensions 7, 9, and 10: an
 expert run has no failure on any of them.
+
+## Structure Recovery
+
+The synthetic suite (`tests/agent_bench/`, [synthetic_suite.md](synthetic_suite.md))
+scores recovered structure against what a generator planted. Decision D23 defines
+it as `0.5 * k_score + 0.5 * partition_score`, in `[0, 1]`:
+
+- `k_score = max(0, 1 - |K_hat - K_true| / K_true)`.
+- `partition_score` is the pair-counting F1 of the recovered partition of fields
+  into blocks against the planted one. It applies only to cases with planted
+  blocks and to methods that return blocks; otherwise the score is `k_score`.
+- `k_exact` and `partition_exact` report exact matches alongside.

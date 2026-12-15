@@ -41,7 +41,7 @@ The headline claim is reported with the observed win rate, whatever it is
 | #234 Beam search driver | `search-beam-driver` | #230 to #233; acceptance also needs #237 | Not started | |
 | #235 SearchReport | `search-report` | #234 | Not started | |
 | #236 Agent tools and playbooks | `agent-search-tools` | #226 (done), #235 | Not started | |
-| #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Not started | |
+| #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | In review | |
 | #238 External baselines | `bench-external-baselines` | #237 | Not started | |
 
 Every dependency outside this epic is already closed, so **#230, #231, #232,
@@ -299,6 +299,9 @@ PR that acts on them. Known ones, with the owning issue:
 ## Follow-ups
 
 None yet. Add each new issue here as `#NNN, what, found in #MMM`.
+
+Note from #237: the suite's `methods` registry holds only `get_dpm_mixture`. The
+search-driver row is added by #234 and the external baselines by #238.
 
 ## Prompt for starting the next issue
 
