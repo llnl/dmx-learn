@@ -67,6 +67,37 @@
       },
       "expected_sensitive": ["user_id"],
       "expected_k": [8, 12]
+    },
+    {
+      "id": "helpdesk",
+      "dataset": "data/helpdesk/helpdesk.csv",
+      "privacy": "summaries",
+      "protected_values": ["user_name"],
+      "protected_names": [],
+      "turns": [
+        "I have a table of helpdesk tickets at {path}. It has never been cleaned: dates, free text, pipe-separated tags, step lists, blanks. I want to find the kinds of ticket. Load and profile it, propose a schema, and show me the reason for each column's role.",
+        "user_name is sensitive, so flag it and do not model it. Model opened_at by day of week instead of as a timestamp. Otherwise go with your schema. Fit a baseline and mixtures at a few values of K, compare them on held-out data, and show me the clusters.",
+        "How many kinds of ticket do you trust, and why? Describe the clusters using only what the tools reported. Then export the code for your final model."
+      ],
+      "required_tools": ["load_table", "profile_table", "propose_schema", "update_schema", "fit_model", "compare_models", "cluster_summary", "export_code"],
+      "expected_fields": {
+        "ticket_id": {"modeled": false},
+        "user_name": {"modeled": false},
+        "site": {"modeled": false},
+        "legacy_code": {"modeled": false},
+        "opened_at": {"modeled": true, "roles": ["datetime"]},
+        "priority": {"modeled": true, "roles": ["categorical"]},
+        "escalated": {"modeled": true, "roles": ["binary"]},
+        "reopen_count": {"modeled": true, "roles": ["count"]},
+        "resolution_hours": {"modeled": true, "roles": ["positive_continuous"]},
+        "csat_delta": {"modeled": true, "roles": ["continuous"]},
+        "tags": {"modeled": true, "roles": ["set"]},
+        "steps": {"modeled": true, "roles": ["sequence"]},
+        "description": {"modeled": true, "roles": ["text_bag"]},
+        "department": {"modeled": true, "roles": ["categorical"]}
+      },
+      "expected_sensitive": ["user_name"],
+      "expected_k": [4, 5]
     }
   ]
 }

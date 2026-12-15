@@ -22,6 +22,19 @@ probabilistic or neural modeling platform. It aims to be exact, transparent,
 and easy to reproduce. See [Scope and Non-Goals](docs/scope.rst) for what is
 in scope, what is deliberately left out, and the rule for adding new models.
 
+### What's new in 1.2
+
+- **An expert agent for your table:** `dmx chat my_table.csv`, backed by the
+  `dmx-mcp` server with thirteen deterministic tools.
+- **Typed tables without one-hot encoding** (`dmx.tabular`), with exportable
+  code that reproduces every fit.
+- **Model selection primitives:** `num_params`, BIC, AIC, ICL, and held-out
+  scores.
+- **Fisher-geometry `humap`**, with MPI and Spark versions.
+- **Seeds reported everywhere**, and pyspark moved to the `spark` extra.
+
+See [What's new in 1.2](docs/whats_new.rst) and the [CHANGELOG](CHANGELOG.md).
+
 ### Workflow: from table to agent
 
 The primary user surface is a conversation with an expert agent backed by a
@@ -313,7 +326,7 @@ Then run with Spark:
 ```bash
 /path/to/spark/bin/spark-submit \
   --master local[*] \
-  --py-files /path/to/dmx-learn/dist/dmx_learn-1.1.1-py3-none-any.whl \
+  --py-files /path/to/dmx-learn/dist/dmx_learn-1.2.0-py3-none-any.whl \
   ./examples/spark_examples/mixture_example.py
 ```
 

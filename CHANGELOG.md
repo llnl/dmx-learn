@@ -2,7 +2,9 @@
 
 All notable changes to dmx-learn are recorded here.
 
-## Unreleased (1.2)
+## Unreleased
+
+## 1.2.0 (2026-12-15)
 
 ### Changed
 
@@ -180,6 +182,10 @@ All notable changes to dmx-learn are recorded here.
   `resolve_seed`, `resolve_sampler_seed`, and `resolve_rng`.
 
 ### Fixed
+
+- `dmx chat TABLE --client X -- ARGS` works on Python 3.10 and 3.11. Older
+  argparse rejected the client arguments after `--`; `dmx.agent.cli.main` now
+  splits at `--` itself.
 
 - `humap` no longer shares the module-level `DEFAULT_UMAP` dictionary with
   UMAP when `umap_kwargs` is None, so per-call changes do not leak into later

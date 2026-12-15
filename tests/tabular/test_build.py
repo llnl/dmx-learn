@@ -175,6 +175,8 @@ INTENTIONAL_DIFFERENCES = {
     ("count", "Poisson", "Categorical"),  # get_estimator never picks Poisson
     ("positive_continuous", "Gamma", "Gaussian"),  # schema knows skewed positive
     ("datetime", "Gaussian", "Categorical"),  # days since 1970 look like integers
+    # helpdesk tags: a set field gets BernoulliSet, get_estimator sees a list
+    ("set", "BernoulliSet", "Sequence(Categorical)"),
 }
 CSVS = sorted(DATA.rglob("*.csv"))
 

@@ -21,6 +21,7 @@ why, and what's left.
 | [`humap-fisher.md`](exec-plans/completed/humap-fisher.md) | Fisher-geometry `humap(representation="fisher")`, closed 2026-11-04. Follow-ups #312–#319 | #276 |
 | [`humap-fisher-issues.md`](exec-plans/completed/humap-fisher-issues.md) | Issue specs for #277–#292 | #276 |
 | [`agent-mvp.md`](exec-plans/completed/agent-mvp.md) | Agent MVP: `dmx-mcp`, `dmx chat`, `Session`, skills, and the Haiku 5.5 evaluation, closed 2026-12-01. Follow-ups #330 #333 #334 #336 #337 #338 | #218 |
+| [`byo-csv-demo.md`](exec-plans/completed/byo-csv-demo.md) | Release demo: bring your own CSV to `dmx chat` (synthetic helpdesk dataset, run sheet, notebook, scripted eval), closed 2026-12-15 | untracked |
 
 Also in `harness/`: [`exec-plans/tech-debt-tracker.md`](exec-plans/tech-debt-tracker.md)
 (known debt, one row each, owned by an issue), [`QUALITY_SCORE.md`](QUALITY_SCORE.md)

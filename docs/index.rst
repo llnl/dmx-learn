@@ -44,6 +44,7 @@ Contents
 .. toctree::
    :maxdepth: 1
 
+   whats_new.rst
    scope.rst
    installation.rst
    agent.rst
