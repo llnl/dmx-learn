@@ -21,6 +21,7 @@ import numpy as np
 from numpy.random import RandomState
 
 from dmx.arithmetic import maxrandint
+from dmx.stats._fisher_lengths import child_slices
 from dmx.stats.null_dist import (
     NullAccumulator,
     NullAccumulatorFactory,
@@ -38,6 +39,8 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import hstack_scores, place_rows
+from dmx.utils.fisher import FisherScoreArray, FisherScoreOptions
 
 T0 = TypeVar("T0")
 T1 = TypeVar("T1")
@@ -199,6 +202,95 @@ class ConditionalDistribution(SequenceEncodableProbabilityDistribution):
             rv += self.given_dist.seq_log_density(given_enc)
 
         return rv
+
+    def _fisher_children(self) -> List[Tuple[str, Any]]:
+        """Return ``(name, child)`` score blocks in column order."""
+        blocks: List[Tuple[str, Any]] = []
+        if self.has_given:
+            blocks.append(("given", self.given_dist))
+        blocks.extend((f"key={k}", d) for k, d in self.dmap.items())
+        if self.has_default:
+            blocks.append(("default", self.default_dist))
+        return blocks
+
+    def seq_fisher_score(
+        self,
+        x: "ConditionalEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> FisherScoreArray:
+        """Return ``[s_given, s_k for each key, s_default]`` for each pair.
+
+        ``given_dist`` scores the conditioning value ``x0`` (omitted when
+        null). Each conditional child, in ``dmap`` order and then
+        ``default_dist``, owns a block that holds its whitened score of the
+        response ``x1`` for the records routed to it and zero for all other
+        records. The score is thus whitened conditional on ``x0``, as for a
+        hard assignment: given the routing, the given block and the child
+        block are uncorrelated with identity covariance on their own rows.
+        Records whose key is not in ``dmap`` use ``default_dist``; without
+        one they get a zero response block.
+
+        Args:
+            x: Encoded sequence containing ``N`` pairs.
+            options: Score options, passed to every child.
+
+        Returns:
+            Array, or CSR matrix if a child's score is sparse, of shape
+            ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a ConditionalEncodedDataSequence.
+        """
+        if not isinstance(x, ConditionalEncodedDataSequence):
+            raise TypeError(
+                "Requires ConditionalEncodedDataSequence for "
+                "ConditionalDistribution.seq_fisher_score()"
+            )
+        sz, cond_vals, eobs_vals, idx_vals, given_enc = x.data
+        n = int(sz)
+        # Without a default, groups with unknown keys have no encoding.
+        pending = list(eobs_vals)
+        by_key: Dict[Any, Tuple[Any, np.ndarray]] = {}
+        default_group: List[Tuple[Any, np.ndarray]] = []
+        for key, rows in zip(cond_vals, idx_vals):
+            known = key in self.dmap
+            if known or self.has_default:
+                enc = pending.pop(0)
+                if known:
+                    by_key[key] = (enc, rows)
+                else:
+                    default_group.append((enc, rows))
+        blocks: List[FisherScoreArray] = []
+        if self.has_given:
+            blocks.append(self.given_dist.seq_fisher_score(given_enc, options))
+        for key, dist in self.dmap.items():
+            dim = int(dist.fisher_dim(options))
+            if key in by_key:
+                enc, rows = by_key[key]
+                blocks.append(place_rows(dist.seq_fisher_score(enc, options), rows, n))
+            else:
+                blocks.append(np.zeros((n, dim)))
+        if self.has_default:
+            dim = int(self.default_dist.fisher_dim(options))
+            parts = [
+                place_rows(self.default_dist.seq_fisher_score(enc, options), rows, n)
+                for enc, rows in default_group
+            ]
+            default_block: FisherScoreArray = (
+                sum(parts[1:], parts[0]) if parts else np.zeros((n, dim))
+            )
+            blocks.append(default_block)
+        return hstack_scores(blocks, n)
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the sum of the given, keyed, and default dimensions."""
+        return int(sum(d.fisher_dim(options) for _, d in self._fisher_children()))
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``given``, ``key=<k>``, and ``default`` to their columns."""
+        return child_slices(self, self._fisher_children(), options)
 
     def sampler(self, seed: Optional[int] = None) -> "ConditionalDistributionSampler":
         """Create ConditionalDistributionSampler for sampling from this distribution.

@@ -21,6 +21,12 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import bernoulli_set_score
+from dmx.utils.fisher import (
+    FisherScoreArray,
+    FisherScoreOptions,
+    resolve_fisher_options,
+)
 
 
 class IntegerBernoulliSetDistribution(SequenceEncodableProbabilityDistribution):
@@ -115,6 +121,51 @@ class IntegerBernoulliSetDistribution(SequenceEncodableProbabilityDistribution):
         rv += np.bincount(idx, weights=self.log_dvec[xs], minlength=sz)
         rv += self.log_nsum
         return rv
+
+    def seq_fisher_score(
+        self,
+        x: "IntegerBernoulliSetEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> FisherScoreArray:
+        """Return ``(1[k in set] - p_k) / sqrt(p_k (1 - p_k))`` for each integer.
+
+        Column ``k`` belongs to integer ``k``, with ``p_k = exp(log_pvec[k])``
+        clipped to ``[prob_floor, 1 - prob_floor]``. Integers outside
+        ``[0, K)`` are ignored. Above ``options.dense_category_limit``
+        integers the offset-free form ``1[k in set] / sqrt(p_k (1 - p_k))`` is
+        returned as a CSR matrix; it differs from the dense form by a constant.
+
+        Args:
+            x: Encoded sequence containing ``N`` sets.
+            options: Score options; ``prob_floor`` and
+                ``dense_category_limit`` are used.
+
+        Returns:
+            Array or CSR matrix of shape ``(N, K)``.
+
+        Raises:
+            TypeError: If ``x`` is not an IntegerBernoulliSetEncodedDataSequence.
+        """
+        if not isinstance(x, IntegerBernoulliSetEncodedDataSequence):
+            raise TypeError(
+                "IntegerBernoulliSetDistribution.seq_fisher_score() requires "
+                "IntegerBernoulliSetEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+        size, idx, xs = x.data
+        member = np.where((xs >= 0) & (xs < self.num_vals), xs, -1)
+        return bernoulli_set_score(
+            idx,
+            member,
+            size,
+            np.exp(self.log_pvec),
+            opts.prob_floor,
+            opts.dense_category_limit,
+        )
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the number of integers ``K`` in the support."""
+        return self.num_vals
 
     def sampler(self, seed: Optional[int] = None) -> "IntegerBernoulliSetSampler":
         """Create a sampler for this distribution."""

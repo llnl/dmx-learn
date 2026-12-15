@@ -217,7 +217,6 @@ the grade it affects.
 |---|---|---|---|
 | TD-01 | humap | NaN in UMAP spectral init when posteriors are one-hot | #312 (bug, fix first) |
 | TD-02 | stats/mvn | MVN log density depends on batch, so distributed Fisher rows aren't bit-identical | #313 |
-| TD-03 | Fisher coverage | Observed `dmx.stats` families have no Fisher score | #314 |
 | TD-04 | Fisher coverage | Latent `dmx.stats` families (LDA, HMM variants, trees) | #315 |
 | TD-05 | Fisher coverage | Remaining `dmx.bstats` observation families | #316 |
 | TD-06 | Fisher/Bayes | Fisher scores taken at plug-in values, not posterior expectations (F6) | #317 |
@@ -238,7 +237,7 @@ filled in the capability matrix). Start with these rows:
 
 | Unit | Layer | Notes / gaps | Linked issues |
 |---|---|---|---|
-| `dmx.stats` | 0 | `num_params` complete; Fisher and posterior parity partial | #240 #314 #315 |
+| `dmx.stats` | 0 | `num_params` complete; Fisher and posterior parity partial | #240 #315 |
 | `dmx.bstats` | 0 | DPM is good; Fisher partial; F6 open | #316 #317 |
 | `dmx.utils` (estimation, automatic, scores, progress, seeding) | 0 | Hardened in Epic 2 | — |
 | `dmx.utils.humap` / `htsne` | 0/3 | NaN bug, scaling guidance missing | #312 #318 #319 |

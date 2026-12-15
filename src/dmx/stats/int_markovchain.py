@@ -28,6 +28,7 @@ import numpy as np
 from numpy.random import RandomState
 
 from dmx.arithmetic import maxrandint
+from dmx.stats._fisher_lengths import length_score_dim, part_slices
 from dmx.stats.null_dist import (
     NullAccumulator,
     NullAccumulatorFactory,
@@ -43,6 +44,19 @@ from dmx.stats.pdist import (
     SequenceEncodableProbabilityDistribution,
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
+)
+from dmx.utils._fisher_kernels import (
+    categorical_score,
+    hstack_scores,
+    length_weights,
+    place_rows,
+    scale_rows,
+    sum_rows,
+)
+from dmx.utils.fisher import (
+    FisherScoreArray,
+    FisherScoreOptions,
+    resolve_fisher_options,
 )
 
 SS1 = TypeVar("SS1")  ## suff stat of init
@@ -200,6 +214,119 @@ class IntegerMarkovChainDistribution(SequenceEncodableProbabilityDistribution):
             rv += self.len_dist.seq_log_density(len_enc)
 
         return rv
+
+    def seq_fisher_score(
+        self,
+        x: "IntegerMarkovChainEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> FisherScoreArray:
+        r"""Return the whitened score ``[s_init, s_trans, s_len]`` of each chain.
+
+        - ``s_init`` is ``init_dist``'s own score of the first ``lag`` states
+          (zero for sequences shorter than ``lag``), omitted when null.
+        - ``s_trans`` has one block of ``num_values`` columns for each of the
+          ``num_values ** lag`` contexts, in the order of the rows of
+          ``cond_dist``. It sums the categorical score
+          ``e_b / sqrt(P_r) - sqrt(P_r)`` over the transitions out of
+          context ``r`` in the chain and divides by ``sqrt(c_r)``, where
+          ``c_r`` is the number of such transitions (a zero block when there
+          are none). Row probabilities are floored at ``options.prob_floor``
+          and normalized; blocks wider than ``options.dense_category_limit``
+          use the offset-free CSR form ``e_b / sqrt(P_rb)``. Under the
+          conditional scaling that differs from the dense form by
+          ``sqrt(c_r) sqrt(P_r)``, which varies with the visit count.
+        - ``s_len`` is ``len_dist``'s own score of the encoded length (which
+          is ``max(n - lag + 1, 0)``, see the module docstring), omitted when
+          null.
+
+        As for :class:`MarkovChainDistribution`, the conditional scaling is
+        whitened only approximately, because ``c_r`` depends on the
+        transitions it counts; the error shrinks with chain length.
+
+        Args:
+            x: Encoded sequence containing ``N`` chains.
+            options: Score options, also passed to ``init_dist`` and
+                ``len_dist``.
+
+        Returns:
+            Array, or CSR matrix if any block is sparse, of shape
+            ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not an IntegerMarkovChainEncodedDataSequence.
+            ValueError: If ``options.sequence_scaling`` is ``"marginal"``, which
+                needs expected visit counts that are not implemented here.
+        """
+        if not isinstance(x, IntegerMarkovChainEncodedDataSequence):
+            raise TypeError(
+                "IntegerMarkovChainDistribution.seq_fisher_score() requires "
+                "IntegerMarkovChainEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+        if opts.sequence_scaling == "marginal":
+            raise ValueError(
+                "IntegerMarkovChainDistribution supports only "
+                "sequence_scaling='conditional'."
+            )
+        seq_len, init_idx, seq_idx, u_seq_idx, u_seq_values, init_enc, len_enc = x.data
+        n = len(seq_len)
+        floor, limit = opts.prob_floor, opts.dense_category_limit
+        blocks: List[FisherScoreArray] = []
+
+        if self.init_dist.fisher_dim(opts) > 0:
+            init_scores = self.init_dist.seq_fisher_score(init_enc, opts)
+            blocks.append(place_rows(init_scores, init_idx, n))
+
+        num_contexts = self.num_values**self.lag
+        if len(u_seq_values) > 0:
+            shape = [self.num_values] * self.lag
+            unique_context = np.asarray(
+                [np.ravel_multi_index(u[0], shape) for u in u_seq_values], np.intp
+            )
+            unique_next = np.asarray([u[1] for u in u_seq_values], np.intp)
+            context = unique_context[u_seq_idx]
+            following = unique_next[u_seq_idx]
+        else:
+            context = following = np.zeros(0, np.intp)
+        owner = np.asarray(seq_idx, dtype=np.intp)
+        for row in range(num_contexts):
+            members = np.flatnonzero(context == row)
+            if len(members) == 0:
+                blocks.append(np.zeros((n, self.num_values)))
+                continue
+            row_scores = categorical_score(
+                following[members], self.cond_dist[row], floor, limit
+            )
+            counts = np.bincount(owner[members], minlength=n)
+            summed = sum_rows(row_scores, owner[members], n)
+            blocks.append(scale_rows(summed, length_weights(counts, "conditional")))
+
+        if length_score_dim(self.len_dist, opts) > 0:
+            blocks.append(self.len_dist.seq_fisher_score(len_enc, opts))
+        return hstack_scores(blocks, n)
+
+    def _fisher_parts(
+        self, options: Optional[FisherScoreOptions]
+    ) -> List[Tuple[str, int]]:
+        """Return the name and dimension of each part of the score."""
+        return [
+            ("initial", int(self.init_dist.fisher_dim(options))),
+            ("transitions", self.num_values ** (self.lag + 1)),
+            ("length", length_score_dim(self.len_dist, options)),
+        ]
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the initial, transition, and length columns.
+
+        The transition part has ``num_values ** (lag + 1)`` columns.
+        """
+        return sum(dim for _, dim in self._fisher_parts(options))
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``"initial"``, ``"transitions"``, and ``"length"`` to their columns."""
+        return part_slices(self, self._fisher_parts(options))
 
     def sampler(self, seed: Optional[int] = None) -> "IntegerMarkovChainSampler":
         """Create a sampler for complete integer state sequences."""

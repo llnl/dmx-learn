@@ -20,6 +20,12 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import bernoulli_score
+from dmx.utils.fisher import (
+    FisherScoreArray,
+    FisherScoreOptions,
+    resolve_fisher_options,
+)
 
 
 class SpikeAndSlabDistribution(SequenceEncodableProbabilityDistribution):
@@ -125,6 +131,41 @@ class SpikeAndSlabDistribution(SequenceEncodableProbabilityDistribution):
         rv[in_range] = rv1
 
         return rv
+
+    def seq_fisher_score(
+        self,
+        x: "SpikeAndSlabEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> FisherScoreArray:
+        """Return the Bernoulli score ``(1[x = k] - p) / sqrt(p (1 - p))``.
+
+        The only free parameter is the spike probability ``p``: the spike
+        location ``k`` and the support are discrete structure, and the slab
+        is uniform. Values outside the support have zero probability and are
+        scored like slab values. ``p`` is clipped to
+        ``[prob_floor, 1 - prob_floor]``.
+
+        Args:
+            x: Encoded sequence containing ``N`` integers.
+            options: Score options; only ``prob_floor`` is used.
+
+        Returns:
+            Array of shape ``(N, 1)``.
+
+        Raises:
+            TypeError: If ``x`` is not a SpikeAndSlabEncodedDataSequence.
+        """
+        if not isinstance(x, SpikeAndSlabEncodedDataSequence):
+            raise TypeError(
+                "SpikeAndSlabDistribution.seq_fisher_score() requires "
+                "SpikeAndSlabEncodedDataSequence."
+            )
+        floor = resolve_fisher_options(options).prob_floor
+        return bernoulli_score(np.asarray(x.data) == self.k, self.p, floor)
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return 1: the spike probability."""
+        return 1
 
     def sampler(self, seed: Optional[int] = None) -> "SpikeAndSlabSampler":
         """Create a sampler for this distribution."""

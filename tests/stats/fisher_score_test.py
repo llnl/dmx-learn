@@ -21,6 +21,7 @@ from dmx.stats import (
     CategoricalDistribution,
     CompositeDistribution,
     DiagonalGaussianDistribution,
+    DiracMixtureDistribution,
     DirichletDistribution,
     ExponentialDistribution,
     GammaDistribution,
@@ -29,9 +30,13 @@ from dmx.stats import (
     HeterogeneousMixtureDistribution,
     HiddenMarkovModelDistribution,
     IgnoredDistribution,
+    IntegerBernoulliEditDistribution,
+    IntegerBernoulliSetDistribution,
     IntegerCategoricalDistribution,
     IntegerHiddenMarkovModelDistribution,
+    IntegerMarkovChainDistribution,
     IntegerMultinomialDistribution,
+    IntegerStepBernoulliEditDistribution,
     LogGaussianDistribution,
     MarkovChainDistribution,
     MixtureDistribution,
@@ -40,6 +45,9 @@ from dmx.stats import (
     OptionalDistribution,
     PoissonDistribution,
     SequenceDistribution,
+    SpearmanRankingDistribution,
+    SpikeAndSlabDistribution,
+    VonMisesFisherDistribution,
 )
 from dmx.utils.fisher import FisherScoreOptions
 from tests.fisher_contract import (
@@ -58,6 +66,7 @@ COMBINATORS = 283
 VARIABLE_LENGTH = 284
 NESTED_MIXTURES = 285
 HMM = 286
+REMAINING_OBSERVED = 314
 
 LOCATION_ONLY = FisherScoreOptions(location_only=True)
 MARGINAL = FisherScoreOptions(sequence_scaling="marginal")
@@ -97,6 +106,38 @@ def _markov_chain(len_dist: Any) -> MarkovChainDistribution:
 def _long_chain() -> MarkovChainDistribution:
     """Return the 3-state chain with lengths 40..42."""
     return _markov_chain(IntegerCategoricalDistribution(40, [0.3, 0.4, 0.3]))
+
+
+# P(present | absent), P(present | present) for four integers.
+_EDIT_PMAT = np.log([[0.2, 0.7], [0.5, 0.4], [0.3, 0.6], [0.4, 0.5]])
+
+
+def _edit_set() -> IntegerBernoulliEditDistribution:
+    """Return an edit distribution whose initial set is Bernoulli."""
+    return IntegerBernoulliEditDistribution(
+        _EDIT_PMAT,
+        init_dist=IntegerBernoulliSetDistribution(np.log([0.4, 0.5, 0.6, 0.5])),
+    )
+
+
+def _int_chain(lag: int = 1) -> IntegerMarkovChainDistribution:
+    """Return a well-mixed 3-state integer chain of the given lag.
+
+    The length distribution sees ``n - lag + 1``, so for ``lag = 2`` the
+    support starts one below the sampled lengths.
+    """
+    rng = np.random.RandomState(7)
+    cond = rng.dirichlet([4.0, 4.0, 4.0], size=3**lag)
+    init = CompositeDistribution(
+        tuple(IntegerCategoricalDistribution(0, [0.3, 0.4, 0.3]) for _ in range(lag))
+    )
+    return IntegerMarkovChainDistribution(
+        3,
+        cond,
+        lag=lag,
+        init_dist=init,
+        len_dist=IntegerCategoricalDistribution(39, [0.2, 0.3, 0.3, 0.2]),
+    )
 
 
 STATS_CASES = [
@@ -352,6 +393,93 @@ STATS_CASES = [
         VARIABLE_LENGTH,
         options=SPARSE_CATEGORIES,
         centered=False,
+    ),
+    FisherCase(
+        "integer_bernoulli_set",
+        lambda: IntegerBernoulliSetDistribution(np.log([0.3, 0.6, 0.15, 0.5])),
+        REMAINING_OBSERVED,
+    ),
+    FisherCase(
+        "integer_bernoulli_set_sparse",
+        lambda: IntegerBernoulliSetDistribution(np.log([0.3, 0.6, 0.15, 0.5])),
+        REMAINING_OBSERVED,
+        options=SPARSE_CATEGORIES,
+        centered=False,
+    ),
+    FisherCase(
+        "integer_bernoulli_edit",
+        _edit_set,
+        REMAINING_OBSERVED,
+    ),
+    FisherCase(
+        "integer_bernoulli_edit_sparse",
+        _edit_set,
+        REMAINING_OBSERVED,
+        options=SPARSE_CATEGORIES,
+        centered=False,
+    ),
+    FisherCase(
+        "integer_step_bernoulli_edit",
+        lambda: IntegerStepBernoulliEditDistribution(
+            _EDIT_PMAT,
+            init_dist=IntegerBernoulliSetDistribution(np.log([0.4, 0.5, 0.6, 0.5])),
+        ),
+        REMAINING_OBSERVED,
+    ),
+    FisherCase(
+        "vmf_circle",
+        lambda: VonMisesFisherDistribution([1.0, 0.0], 2.0),
+        REMAINING_OBSERVED,
+    ),
+    FisherCase(
+        "vmf_sphere",
+        lambda: VonMisesFisherDistribution(np.array([1.0, 2.0, -2.0]) / 3.0, 5.0),
+        REMAINING_OBSERVED,
+    ),
+    FisherCase(
+        "vmf_high_dim_concentrated",
+        lambda: VonMisesFisherDistribution(np.eye(6)[2], 60.0),
+        REMAINING_OBSERVED,
+    ),
+    FisherCase(
+        "vmf_nearly_uniform",
+        lambda: VonMisesFisherDistribution(np.eye(4)[0], 0.01),
+        REMAINING_OBSERVED,
+    ),
+    FisherCase(
+        "spike_and_slab",
+        lambda: SpikeAndSlabDistribution(2, 6, 0.3),
+        REMAINING_OBSERVED,
+    ),
+    FisherCase(
+        "spearman_ranking",
+        lambda: SpearmanRankingDistribution([0.0, 1.0, 2.0, 3.0], rho=0.3),
+        REMAINING_OBSERVED,
+        # Ranks have a fixed sum, so the covariance is a projector.
+        rank_deficit=1,
+    ),
+    FisherCase(
+        "dirac_mixture",
+        lambda: DiracMixtureDistribution(PoissonDistribution(4.0), 0.6, v=0),
+        REMAINING_OBSERVED,
+        rank_deficit=1,
+    ),
+    FisherCase(
+        "dirac_mixture_categorical_lengths",
+        lambda: DiracMixtureDistribution(
+            IntegerCategoricalDistribution(1, [0.3, 0.4, 0.3]), 0.5, v=0
+        ),
+        REMAINING_OBSERVED,
+        # The categorical length block is over-complete by one.
+        rank_deficit=2,
+    ),
+    # Long chains: the conditional scaling is only approximately whitened.
+    FisherCase(
+        "integer_markov_chain",
+        _int_chain,
+        REMAINING_OBSERVED,
+        # Initial 1, three transition rows, and the categorical length.
+        rank_deficit=1 + 3 + 1,
     ),
     # Markov chains: one categorical block for the initial state, one per
     # transition row, and one for categorical lengths. Conditional scaling is

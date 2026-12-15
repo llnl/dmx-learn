@@ -22,6 +22,8 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import scale_rows
+from dmx.utils.fisher import FisherScoreArray, FisherScoreOptions
 
 T = TypeVar("T")
 SS = TypeVar("SS")
@@ -98,6 +100,48 @@ class WeightedDistribution(SequenceEncodableProbabilityDistribution):
             )
 
         return np.asarray(self.dist.seq_log_density(x.data[0]) * x.data[1])
+
+    def seq_fisher_score(
+        self,
+        x: "WeightedEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> FisherScoreArray:
+        """Return the child's score multiplied by the embedded weight.
+
+        ``log_density`` is ``w * log f(x)``, so the score of that objective
+        is ``w * s(x)``, where ``s`` is the child's whitened score. A weight
+        counts replicates of one observation, so distances between records
+        scale with their weights; normalize the weights to make records
+        comparable. With unit weights the score equals the child's. The
+        covariance under the child is ``w^2 I``, not the identity.
+
+        Args:
+            x: Encoded sequence containing ``N`` value-weight pairs.
+            options: Score options, passed to the child.
+
+        Returns:
+            Array, or CSR matrix if the child's score is sparse, of shape
+            ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a WeightedEncodedDataSequence.
+        """
+        if not isinstance(x, WeightedEncodedDataSequence):
+            raise TypeError(
+                "WeightedDistribution.seq_fisher_score() requires "
+                "WeightedEncodedDataSequence."
+            )
+        return scale_rows(self.dist.seq_fisher_score(x.data[0], options), x.data[1])
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the child's score dimension."""
+        return int(self.dist.fisher_dim(options))
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Return the child's field slices."""
+        return self.dist.fisher_field_slices(options)
 
     def _num_params(self, seen_keys: Set[str]) -> int:
         """Count the parameters of the weighted distribution."""

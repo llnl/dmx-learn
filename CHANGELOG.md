@@ -4,6 +4,17 @@ All notable changes to dmx-learn are recorded here.
 
 ## Unreleased
 
+### Added
+
+- Fisher scores (`seq_fisher_score`, `fisher_dim`, `fisher_field_slices`) for
+  the remaining observed `dmx.stats` families (#314): `VonMisesFisherDistribution`,
+  `IntegerBernoulliSetDistribution`, `IntegerBernoulliEditDistribution`,
+  `IntegerStepBernoulliEditDistribution`, `SpearmanRankingDistribution`,
+  `IntegerMarkovChainDistribution`, `SpikeAndSlabDistribution`,
+  `DiracMixtureDistribution`, and the wrappers `WeightedDistribution`,
+  `SelectDistribution`, and `ConditionalDistribution`. These families no longer
+  raise `NotImplementedError` in `humap(representation="fisher")`.
+
 ## 1.2.0 (2026-12-15)
 
 ### Changed

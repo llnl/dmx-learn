@@ -24,6 +24,8 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import vmf_score
+from dmx.utils.fisher import FisherScoreArray, FisherScoreOptions
 from dmx.utils.special import gammaln, ive
 
 
@@ -172,6 +174,44 @@ class VonMisesFisherDistribution(SequenceEncodableProbabilityDistribution):
                 "VonMisesFisherEncodedDataSequence required for seq_log_density()."
             )
         return np.asarray(np.dot(x.data, self.mu) * self.kappa + self.log_const)
+
+    def seq_fisher_score(
+        self,
+        x: "VonMisesFisherEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> FisherScoreArray:
+        r"""Return the whitened score of the unit vectors ``x``.
+
+        The family is exponential in the natural parameter
+        :math:`\theta = \kappa\mu` with sufficient statistic ``x``. Its mean
+        is :math:`A\mu` with the Bessel ratio
+        :math:`A = I_{p/2}(\kappa) / I_{p/2-1}(\kappa)`, and its covariance
+        is :math:`(A/\kappa)(I - \mu\mu^\mathsf{T}) + (1 - A^2 - (p-1)A/\kappa)
+        \mu\mu^\mathsf{T}`. The score is ``x - A mu`` multiplied by the inverse
+        square root of that covariance, which has identity covariance under
+        the distribution. ``mu`` is normalized first. At ``kappa = 0`` the
+        score is ``sqrt(p) x``.
+
+        Args:
+            x: Encoded sequence containing ``N`` unit vectors.
+            options: Accepted for the shared interface; unused.
+
+        Returns:
+            Array of shape ``(N, p)``.
+
+        Raises:
+            TypeError: If ``x`` is not a VonMisesFisherEncodedDataSequence.
+        """
+        if not isinstance(x, VonMisesFisherEncodedDataSequence):
+            raise TypeError(
+                "VonMisesFisherDistribution.seq_fisher_score() requires "
+                "VonMisesFisherEncodedDataSequence."
+            )
+        return vmf_score(x.data, self.mu, self.kappa)
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the ambient dimension ``p``."""
+        return int(self.dim)
 
     def sampler(self, seed: Optional[int] = None) -> "VonMisesFisherSampler":
         """Create a sampler, optionally initialized with ``seed``."""

@@ -30,6 +30,9 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import clamp_probability
+from dmx.utils._fisher_mixture import model_whitener
+from dmx.utils.fisher import FisherScoreOptions, resolve_fisher_options
 
 SS0 = TypeVar("SS0")  # Type of component suff_stat
 key_type = Union[Tuple[str, str], Tuple[None, None]]
@@ -279,6 +282,76 @@ class DiracMixtureDistribution(SequenceEncodableProbabilityDistribution):
         rv[idx_nv, 1] = 0.0
 
         return rv
+
+    def _raw_fisher_score(
+        self, x: "DiracMixtureEncodedDataSequence", options: FisherScoreOptions
+    ) -> np.ndarray:
+        """Return ``[(z - w) / sqrt(w), z_0 s_dist / sqrt(p)]`` before whitening."""
+        weights = np.asarray(
+            [clamp_probability(w, options.prob_floor) for w in (self.p, 1.0 - self.p)]
+        )
+        posteriors = np.asarray(self.seq_posterior(x), dtype=np.float64)
+        blocks = [(posteriors - weights) / np.sqrt(weights)]
+        if self.dist.fisher_dim(options) > 0:
+            child = self.dist.seq_fisher_score(x.data[3], options)
+            if hasattr(child, "toarray"):
+                child = child.toarray()
+            blocks.append(
+                np.asarray(child) * (posteriors[:, 0] / np.sqrt(weights[0]))[:, None]
+            )
+        return np.ascontiguousarray(np.hstack(blocks))
+
+    def seq_fisher_score(
+        self,
+        x: "DiracMixtureEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the empirically whitened score of the two-component mixture.
+
+        The Dirac spike has no parameters, so the mixture is scored like a
+        nested :class:`MixtureDistribution` with components ``[dist, spike]``
+        and weights ``[p, 1 - p]``. The raw score is
+        ``[(z - w) / sqrt(w), z_0 s_dist(x) / sqrt(p)]``, where ``z`` are the
+        posterior probabilities of the two components and ``s_dist`` is the
+        whitened score of ``dist``. It is whitened with the covariance of raw
+        scores over deterministic draws from the model
+        (``options.whitening_samples``, ``options.whitening_seed``), which
+        removes the null direction of the weight block, so the score depends
+        only on the model, not on the batch.
+
+        Args:
+            x: Encoded sequence containing ``N`` integers.
+            options: Score options, also passed to ``dist``.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a DiracMixtureEncodedDataSequence.
+        """
+        if not isinstance(x, DiracMixtureEncodedDataSequence):
+            raise TypeError(
+                "DiracMixtureEncodedDataSequence required for `seq_` function calls."
+            )
+        opts = resolve_fisher_options(options)
+        whitener = model_whitener(
+            self, lambda enc: self._raw_fisher_score(enc, opts), opts
+        )
+        return np.ascontiguousarray(whitener.transform(self._raw_fisher_score(x, opts)))
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return two weight columns plus the length distribution's dimension."""
+        return 2 + int(self.dist.fisher_dim(options))
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``weights`` and ``dist`` to their score columns."""
+        dim = int(self.dist.fisher_dim(options))
+        slices = {"weights": slice(0, 2)}
+        if dim > 0:
+            slices["dist"] = slice(2, 2 + dim)
+        return slices
 
     def sampler(self, seed: Optional[int] = None) -> "DiracMixtureSampler":
         """Return a DiracMixtureSampler for this distribution.

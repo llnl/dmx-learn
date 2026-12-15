@@ -19,6 +19,7 @@ import numpy as np
 from numpy.random import RandomState
 
 from dmx.arithmetic import exp, maxrandint
+from dmx.stats._fisher_lengths import part_slices
 from dmx.stats.null_dist import (
     NullAccumulator,
     NullAccumulatorFactory,
@@ -33,6 +34,12 @@ from dmx.stats.pdist import (
     SequenceEncodableProbabilityDistribution,
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
+)
+from dmx.utils._fisher_kernels import bernoulli_edit_score, hstack_scores
+from dmx.utils.fisher import (
+    FisherScoreArray,
+    FisherScoreOptions,
+    resolve_fisher_options,
 )
 
 T = Tuple[Union[Sequence[int], np.ndarray], Union[Sequence[int], np.ndarray]]
@@ -162,6 +169,77 @@ class IntegerBernoulliEditDistribution(SequenceEncodableProbabilityDistribution)
         rv += self.init_dist.seq_log_density(init_enc)
 
         return np.asarray(rv, dtype=float)
+
+    def seq_fisher_score(
+        self,
+        x: "IntegerBernoulliEditEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> FisherScoreArray:
+        """Return the initial-set score followed by one edit score per integer.
+
+        The first block is ``init_dist``'s own score of the ``before`` set,
+        omitted when it is null. Column ``e`` of the second block is
+        ``(a_e - q) / sqrt(q (1 - q))``, where ``a_e`` indicates that integer
+        ``e`` is in the ``after`` set and ``q = P(present | before state of e)``
+        is the transition probability in force, normalized over the two
+        ``after`` outcomes and clipped to ``[prob_floor, 1 - prob_floor]``.
+        Given the ``before`` set this has mean zero and unit variance, so the
+        score has identity covariance whatever ``init_dist`` is; the price is
+        that one column serves both ``before`` states. Above
+        ``options.dense_category_limit`` integers the edit block is returned
+        as CSR with the all-absent baseline subtracted, which differs from
+        the dense form by a constant.
+
+        Args:
+            x: Encoded sequence containing ``N`` set pairs.
+            options: Score options, also passed to ``init_dist``.
+
+        Returns:
+            Array, or CSR matrix if a block is sparse, of shape
+            ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not an encoded set-pair sequence.
+        """
+        if not isinstance(x, IntegerBernoulliEditEncodedDataSequence):
+            raise TypeError(
+                "IntegerBernoulliEditDistribution.seq_fisher_score() requires "
+                "IntegerBernoulliEditEncodedDataSequence."
+            )
+        opts = resolve_fisher_options(options)
+        size, idx, xs, ys, _ym, init_enc = x.data
+        blocks = []
+        if self.init_dist.fisher_dim(opts) > 0:
+            blocks.append(self.init_dist.seq_fisher_score(init_enc, opts))
+        member = np.where((xs >= 0) & (xs < self.num_vals), xs, -1)
+        blocks.append(
+            bernoulli_edit_score(
+                idx,
+                member,
+                ys,
+                size,
+                self.log_edit_pmat,
+                opts.prob_floor,
+                opts.dense_category_limit,
+            )
+        )
+        return hstack_scores(blocks, size)
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return ``init_dist``'s dimension plus one column per integer."""
+        return int(self.init_dist.fisher_dim(options)) + self.num_vals
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``init`` and ``edits`` to their score columns."""
+        return part_slices(
+            self,
+            [
+                ("init", int(self.init_dist.fisher_dim(options))),
+                ("edits", self.num_vals),
+            ],
+        )
 
     def sampler(self, seed: Optional[int] = None) -> "IntegerBernoulliEditSampler":
         """Create a sampler for initial sets and one-step edits."""
