@@ -56,7 +56,21 @@ jobs:
 
       - name: Run tests (core + torch + utils, no mpi4py, CPU-only)
         run: |
-          poetry run pytest tests/bstats/ tests/stats/ tests/torch_stats/ tests/utils/ tests/harness/ tests/agent/ tests/tabular/ -v --tb=short
+          # -X faulthandler prints the Python stack if a native library crashes.
+          # The 3.13 jobs have segfaulted before pytest's header, intermittently
+          # and with a fresh venv (not a stale cache). If that happens (exit
+          # 139), retry once without coverage: a pass points at the coverage
+          # tracer, and the warning keeps the flake visible instead of hiding it.
+          TESTS="tests/bstats/ tests/stats/ tests/torch_stats/ tests/utils/ tests/harness/ tests/agent/ tests/tabular/"
+          set +e
+          poetry run python -X faulthandler -m pytest $TESTS -v --tb=short
+          rc=$?
+          if [ "$rc" -eq 139 ]; then
+            echo "::warning::pytest segfaulted (exit 139); retrying once with --no-cov"
+            poetry run python -X faulthandler -m pytest $TESTS -v --tb=short --no-cov
+            rc=$?
+          fi
+          exit $rc
         env:
           # Torch tests default to CPU, but explicitly set to ensure no MPS/CUDA
           TEST_TORCH_DEVICE: cpu
