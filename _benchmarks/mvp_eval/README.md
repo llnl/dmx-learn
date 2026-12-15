@@ -1,14 +1,15 @@
 # MVP evaluation: agents driving `dmx-mcp`
 
-Three scripted conversations check that a model can use the `dmx-mcp` tools and
+Four scripted conversations check that a model can use the `dmx-mcp` tools and
 the `dmx-agent-workflow` skill end to end (#228). The user turns are fixed, so
-every model gets the same three conversations.
+every model gets the same conversations. The first three are the 1.2 evaluation; `helpdesk` is the release demo (W5 of `harness/exec-plans/active/byo-csv-demo.md`) and has no stored run yet.
 
 | Conversation | Table | Privacy | What it exercises |
 |---|---|---|---|
 | `search_depth` | `data/search_depth/search_depth_train_data.csv` | `summaries` | identifier handling, baseline and latent-class fit, `search_depth` retrieval |
 | `subset_keys` | `data/subset_keys/subset_keys_train.csv` | `summaries` | a sequence field, the unseen-category validation failure (TD-32), K choice, `cluster_summary` |
 | `malware` | `data/malware/malware_conditional_train.csv` | `aliased` | token-only column names, flagging `sensitive`, K choice with an expected range, `embed` |
+| `helpdesk` | `data/helpdesk/helpdesk.csv` | `summaries` | the demo's user turns: every role (id, set vs sequence, text bag, datetime by day of week, optional), `sensitive`, K in 4 to 5, export |
 
 `data/process_sequences` is not used: its field of `[time, process]` pairs is
 ignored by schema inference, so no tool can model it (see the follow-up in the

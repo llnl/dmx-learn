@@ -8,7 +8,8 @@ updated: 2026-12-14
 
 # Release demo: bring your own CSV to `dmx chat`
 
-**Status:** planned, nothing built yet.
+**Status:** W1 to W5 built and tested on branch `byo-csv-demo` (not yet
+committed). W6 (rehearsal and recording) and W7 (Titanic) are still open.
 
 **Goal:** a 10–12 minute release demo of dmx-learn as an agent and MCP server.
 A user brings a messy CSV to `dmx chat`. The agent profiles it, proposes a
@@ -59,11 +60,11 @@ day      datetime     Gaussian      strings that parse as datetimes
 
 | # | Item | Owner | Status |
 |---|---|---|---|
-| W1 | Seeded generator and dataset (§3) | untracked | todo |
-| W2 | Check inference and a fit on the dataset (§4) | untracked | todo |
-| W3 | Run sheet with exact prompts and talking points (§5) | untracked | todo |
-| W4 | `Session` notebook version of the demo, with a test (§6) | untracked | todo |
-| W5 | Scripted conversation in `_benchmarks/mvp_eval/` (§6) | untracked | todo |
+| W1 | Seeded generator and dataset (§3) | untracked | done |
+| W2 | Check inference and a fit on the dataset (§4) | untracked | done |
+| W3 | Run sheet with exact prompts and talking points (§5) | untracked | done |
+| W4 | `Session` notebook version of the demo, with a test (§6) | untracked | done |
+| W5 | Scripted conversation in `_benchmarks/mvp_eval/` (§6) | untracked | done |
 | W6 | Rehearsal runs and a recorded backup (§7) | untracked | todo |
 | W7 | Optional second act on a real public CSV (§8) | untracked | todo |
 
@@ -245,4 +246,24 @@ whether to commit it or download it at demo time.
 
 ## 10. Decision log
 
-(None yet. Number new entries DM5 and up, or record answers to DM1–DM4 here.)
+Answers to DM1 to DM4 are still open (defaults apply). Findings from building
+W1 to W5:
+
+- **DM5, the generator needed no tuning.** At the default seed (2026) every
+  column got its expected role, the K=4 mixture's held-out score is finite, and
+  the adjusted Rand index against `answer_key.csv` is 1.0. Nothing was loosened.
+- **DM6, no DPM on this table.** `tags` is a `set` field and `dmx.bstats` has no
+  set family, so `fit_model(structure="dpm")` stops with an error (and so does
+  a `Gamma` family on `resolution_hours`). The run sheet asks for `composite` and
+  `mixture` only. Act 5's "or a DPM" is dropped.
+- **DM7, K=4 and K=5 are close.** Held-out log-likelihood per row is -60.80 at
+  K=4 and -60.84 at K=5 (seed 1), so the scripted conversation accepts K in
+  4 to 5 and the notebook test accepts either.
+- **DM8, the agent cannot describe cluster content.** `cluster_summary` returns
+  weights, counts, and confidence, no component parameters. Act 6 therefore
+  relies on the answer key for the reveal. Follow-up for the tool layer, not
+  changed here (1.x is additive).
+- **DM9, one existing test changed.** `test_the_stored_run_is_complete_and_scored`
+  in `tests/harness/test_mvp_eval.py` required stored runs to cover every
+  conversation. It now requires them to be a subset, because the `helpdesk` run
+  waits for W6.
