@@ -21,6 +21,16 @@ import numpy as np
 from numpy.random import RandomState
 
 from dmx.arithmetic import maxrandint
+from dmx.stats._fisher_latent import (
+    MixtureView,
+    nested_mixture_dim,
+    nested_mixture_score,
+    nested_mixture_slices,
+)
+from dmx.stats.dmvn import (
+    DiagonalGaussianDistribution,
+    DiagonalGaussianEncodedDataSequence,
+)
 from dmx.stats.pdist import (
     DataSequenceEncoder,
     DistributionSampler,
@@ -30,6 +40,7 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils.fisher import FisherScoreOptions, resolve_fisher_options
 
 E = np.ndarray
 SS = Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]
@@ -299,6 +310,67 @@ class DiagonalGaussianMixtureDistribution(SequenceEncodableProbabilityDistributi
             x=x.data, mu=self.mu, covar=self.covar, log_w=self.log_w, zw=self.zw, out=rv
         )
         return rv
+
+    def _fisher_view(self) -> MixtureView:
+        """Return the component distributions as a plain mixture view."""
+        return MixtureView(
+            self,
+            [
+                DiagonalGaussianDistribution(self.mu[k], self.covar[k])
+                for k in range(self.num_components)
+            ],
+        )
+
+    def seq_fisher_score(
+        self,
+        x: "DiagonalGaussianMixtureEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> np.ndarray:
+        """Return the whitened score of this mixture used as a component.
+
+        Components are scored as diagonal Gaussians, honoring
+        ``options.location_only``.
+        The score stacks the weight block ``(z_j - w_j) / sqrt(w_j)`` and the
+        component blocks ``z_j s_j(x) / sqrt(w_j)``, then whitens the result
+        with its covariance over ``options.whitening_samples`` draws from this
+        mixture (seed ``options.whitening_seed``), so it depends only on the
+        model. Posteriors come from :meth:`seq_posterior`.
+
+        Args:
+            x: Encoded sequence containing ``N`` observations.
+            options: Score options, also passed to the components.
+
+        Returns:
+            Array of shape ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` is not a DiagonalGaussianMixtureEncodedDataSequence.
+            NotImplementedError: If a component has no score and
+                ``options.on_missing == "raise"``.
+        """
+        if not isinstance(x, DiagonalGaussianMixtureEncodedDataSequence):
+            raise TypeError(
+                "DiagonalGaussianMixtureDistribution.seq_fisher_score() requires "
+                "DiagonalGaussianMixtureEncodedDataSequence."
+            )
+        return nested_mixture_score(
+            self._fisher_view(),
+            x,
+            lambda enc, _: DiagonalGaussianEncodedDataSequence(enc.data),
+            resolve_fisher_options(options),
+        )
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return ``K`` plus the components' score dimensions."""
+        return nested_mixture_dim(self._fisher_view(), resolve_fisher_options(options))
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``"weights"`` and ``"component_<j>"`` to their score columns."""
+        return nested_mixture_slices(
+            self._fisher_view(), resolve_fisher_options(options)
+        )
 
     def sampler(self, seed: Optional[int] = None) -> "DiagonalGaussianMixtureSampler":
         """Return a DiagonalGaussianMixtureSampler for this distribution.

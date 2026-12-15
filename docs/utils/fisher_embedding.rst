@@ -287,7 +287,15 @@ and are not in the table.
      - yes
      - yes
    * - Latent (empirically whitened)
+     - ``DiagonalGaussianMixtureDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
      - ``DiracMixtureDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``GaussianMixtureDistribution``
      - yes
      - -
    * - Latent (empirically whitened)

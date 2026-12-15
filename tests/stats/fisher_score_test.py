@@ -21,11 +21,13 @@ from dmx.stats import (
     CategoricalDistribution,
     CompositeDistribution,
     DiagonalGaussianDistribution,
+    DiagonalGaussianMixtureDistribution,
     DiracMixtureDistribution,
     DirichletDistribution,
     ExponentialDistribution,
     GammaDistribution,
     GaussianDistribution,
+    GaussianMixtureDistribution,
     GeometricDistribution,
     HeterogeneousMixtureDistribution,
     HiddenMarkovModelDistribution,
@@ -67,6 +69,7 @@ VARIABLE_LENGTH = 284
 NESTED_MIXTURES = 285
 HMM = 286
 REMAINING_OBSERVED = 314
+LATENT_REMAINING = 315
 
 LOCATION_ONLY = FisherScoreOptions(location_only=True)
 MARGINAL = FisherScoreOptions(sequence_scaling="marginal")
@@ -550,6 +553,26 @@ STATS_CASES = [
             [0.5, 0.5],
         ),
         NESTED_MIXTURES,
+        rank_deficit=1,
+    ),
+    FisherCase(
+        "gaussian_mixture",
+        lambda: GaussianMixtureDistribution([0.0, 3.0], [1.0, 2.0], [0.4, 0.6]),
+        LATENT_REMAINING,
+        rank_deficit=1,
+    ),
+    FisherCase(
+        "gaussian_mixture_tied",
+        lambda: GaussianMixtureDistribution([-1.0, 2.0, 5.0], 1.5, [0.3, 0.3, 0.4]),
+        LATENT_REMAINING,
+        rank_deficit=1,
+    ),
+    FisherCase(
+        "diagonal_gaussian_mixture",
+        lambda: DiagonalGaussianMixtureDistribution(
+            [[0.0, 0.0], [3.0, 2.0]], [[1.0, 2.0], [1.5, 0.5]], [0.5, 0.5]
+        ),
+        LATENT_REMAINING,
         rank_deficit=1,
     ),
     FisherCase(

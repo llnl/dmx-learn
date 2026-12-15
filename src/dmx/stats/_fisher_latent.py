@@ -6,7 +6,7 @@ score and whitened with a covariance estimated from draws of the mixture
 itself, so the result depends only on the model, not on the records scored.
 """
 
-from typing import Any, Dict, NamedTuple, Optional, Sequence
+from typing import Any, Callable, Dict, NamedTuple, Optional, Sequence
 
 import numpy as np
 
@@ -23,6 +23,7 @@ from dmx.utils._fisher_mixture import (
 from dmx.utils.fisher import FisherScoreArray, FisherScoreOptions
 
 __all__ = [
+    "MixtureView",
     "_raw_mixture_score",
     "hmm_raw_score",
     "hmm_slices",
@@ -32,6 +33,75 @@ __all__ = [
     "nested_mixture_score",
     "nested_mixture_slices",
 ]
+
+
+class MixtureView:
+    """Plain-mixture view of a specialized mixture, for Fisher scores.
+
+    Specialized mixtures (Gaussian, diagonal Gaussian, semi-supervised) keep
+    their parameters in arrays or use their own encoding. The view exposes
+    them as ``components`` and ``w`` and delegates posteriors, sampling and
+    encoding to the owner, so :func:`nested_mixture_score` applies unchanged.
+
+    Attributes:
+        owner: The specialized mixture.
+        components: One ordinary distribution per mixture component.
+        w: Mixture weights of the owner.
+        fisher_label: Class name used in error messages.
+    """
+
+    def __init__(
+        self,
+        owner: Any,
+        components: Sequence[Any],
+        draw_to_record: Optional[Callable[[Any], Any]] = None,
+        posterior: Optional[Callable[[Any], np.ndarray]] = None,
+    ) -> None:
+        """Wrap ``owner`` with its component distributions.
+
+        Args:
+            owner: The specialized mixture.
+            components: One ordinary distribution per component.
+            draw_to_record: Maps one draw of the owner's sampler to a record
+                its encoder accepts, if they differ.
+            posterior: Replaces the owner's ``seq_posterior``.
+        """
+        self.owner = owner
+        self._posterior = posterior
+        self.draw_to_record = draw_to_record
+        self.components = list(components)
+        self.w = owner.w
+        self.fisher_label = type(owner).__name__
+
+    def seq_posterior(self, encoded: Any) -> np.ndarray:
+        """Return the posteriors."""
+        if self._posterior is not None:
+            return self._posterior(encoded)
+        return np.asarray(self.owner.seq_posterior(encoded))
+
+    def sampler(self, seed: Optional[int] = None) -> Any:
+        """Return the owner's sampler."""
+        return self.owner.sampler(seed)
+
+    def dist_to_encoder(self) -> Any:
+        """Return the owner's encoder, accepting the sampler's draws."""
+        encoder = self.owner.dist_to_encoder()
+        if self.draw_to_record is None:
+            return encoder
+        return _DrawEncoder(encoder, self.draw_to_record)
+
+
+class _DrawEncoder:
+    """Encode sampler draws after mapping each to an encodable record."""
+
+    def __init__(self, encoder: Any, draw_to_record: Callable[[Any], Any]) -> None:
+        """Wrap ``encoder``."""
+        self.encoder = encoder
+        self.draw_to_record = draw_to_record
+
+    def seq_encode(self, draws: Sequence[Any]) -> Any:
+        """Encode ``draws``."""
+        return self.encoder.seq_encode([self.draw_to_record(d) for d in draws])
 
 
 class HmmPosteriors(NamedTuple):

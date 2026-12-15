@@ -26,7 +26,7 @@ with docstring summaries, is in `capability-matrix.json`.
 
 | Backend | Families | sampler | num_params | keys | seq_posterior | fisher | to_spec | accumulator | docs | tests |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `dmx.stats` | 49 | 49/49 | 49/49 | 48/49 | 12/49 | 36/49 | 0/49 | 49/49 | 49/49 | 49/49 |
+| `dmx.stats` | 49 | 49/49 | 49/49 | 48/49 | 12/49 | 39/49 | 0/49 | 49/49 | 49/49 | 49/49 |
 | `dmx.bstats` | 25 | 25/25 | 25/25 | 24/25 | 1/25 | 13/25 | 0/25 | 22/25 | 25/25 | 25/25 |
 | `dmx.torch_stats` | 20 | 20/20 | n/a | 20/20 | 2/20 | n/a | n/a | 20/20 | 20/20 | 20/20 |
 
@@ -42,12 +42,12 @@ with docstring summaries, is in `capability-matrix.json`.
 | `DiracMixtureDistribution` | `dirac_length` | yes | yes | yes | yes | yes | - | yes | - | - | yes | yes | yes |
 | `DirichletDistribution` | `dirichlet` | yes | yes | yes | - | yes | - | yes | yes | - | yes | yes | yes |
 | `DiagonalGaussianDistribution` | `dmvn` | yes | yes | yes | - | yes | - | yes | yes | yes | yes | yes | yes |
-| `DiagonalGaussianMixtureDistribution` | `dmvn_mixture` | yes | yes | yes | yes | - | - | yes | - | - | yes | yes | yes |
+| `DiagonalGaussianMixtureDistribution` | `dmvn_mixture` | yes | yes | yes | yes | yes | - | yes | - | - | yes | yes | yes |
 | `ExponentialDistribution` | `exponential` | yes | yes | yes | - | yes | - | yes | yes | yes | yes | yes | yes |
 | `GammaDistribution` | `gamma` | yes | yes | yes | - | yes | - | yes | yes | yes | yes | yes | yes |
 | `GaussianDistribution` | `gaussian` | yes | yes | yes | - | yes | - | yes | yes | yes | yes | yes | yes |
 | `GeometricDistribution` | `geometric` | yes | yes | yes | - | yes | - | yes | yes | yes | yes | yes | yes |
-| `GaussianMixtureDistribution` | `gmm` | yes | yes | yes | yes | - | - | yes | - | - | yes | yes | yes |
+| `GaussianMixtureDistribution` | `gmm` | yes | yes | yes | yes | yes | - | yes | - | - | yes | yes | yes |
 | `HeterogeneousMixtureDistribution` | `heterogeneous_mixture` | yes | yes | yes | yes | yes | - | yes | - | yes | yes | yes | yes |
 | `HiddenAssociationDistribution` | `hidden_association` | yes | yes | yes | - | - | - | yes | - | - | yes | yes | yes |
 | `HiddenMarkovModelDistribution` | `hidden_markov` | yes | yes | yes | yes | yes | - | yes | - | yes | yes | yes | yes |
@@ -79,7 +79,7 @@ with docstring summaries, is in `capability-matrix.json`.
 | `BernoulliSetDistribution` | `setdist` | yes | yes | yes | - | yes | - | yes | yes | - | yes | yes | yes |
 | `SparseMarkovAssociationDistribution` | `sparse_markov_transform` | yes | yes | yes | - | - | - | yes | - | - | yes | - | yes |
 | `SpearmanRankingDistribution` | `spearman_rho` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
-| `SemiSupervisedMixtureDistribution` | `ss_mixture` | yes | yes | yes | yes | - | - | yes | - | - | yes | yes | yes |
+| `SemiSupervisedMixtureDistribution` | `ss_mixture` | yes | yes | yes | yes | yes | - | yes | - | - | yes | yes | yes |
 | `TreeHiddenMarkovModelDistribution` | `tree_hmm` | yes | yes | yes | yes | - | - | yes | - | - | yes | - | yes |
 | `VonMisesFisherDistribution` | `vmf` | yes | yes | yes | - | yes | - | yes | - | - | yes | - | yes |
 | `WeightedDistribution` | `weighted` | yes | yes | yes | - | yes | - | yes | - | - | yes | - | yes |
