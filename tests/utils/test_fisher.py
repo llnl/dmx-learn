@@ -9,7 +9,7 @@ import pytest
 
 from dmx.bstats import GaussianDistribution as BstatsGaussianDistribution
 from dmx.bstats.pdist import ProbabilityDistribution as BstatsProbabilityDistribution
-from dmx.stats import GaussianDistribution, VonMisesFisherDistribution
+from dmx.stats import GaussianDistribution, LogGaussianDistribution
 from dmx.stats.pdist import ProbabilityDistribution
 from dmx.utils._fisher_kernels import trigamma_minus_reciprocal
 from dmx.utils.fisher import (
@@ -52,6 +52,13 @@ class _UnscoredStats(GaussianDistribution):
     fisher_dim = ProbabilityDistribution.fisher_dim
 
 
+class _UnscoredLogGaussian(LogGaussianDistribution):
+    """A second dmx.stats distribution without a Fisher score."""
+
+    seq_fisher_score = ProbabilityDistribution.seq_fisher_score
+    fisher_dim = ProbabilityDistribution.fisher_dim
+
+
 # pylint: disable-next=abstract-method
 class _UnscoredBstats(BstatsProbabilityDistribution):
     """dmx.bstats distribution without a Fisher score."""
@@ -59,11 +66,7 @@ class _UnscoredBstats(BstatsProbabilityDistribution):
 
 def _unsupported_stats() -> list[Any]:
     """Return dmx.stats distributions without a Fisher score."""
-    # VonMisesFisherDistribution is outside the humap-fisher plan.
-    return [
-        _UnscoredStats(0.0, 1.0),
-        VonMisesFisherDistribution([1.0, 0.0], 2.0),
-    ]
+    return [_UnscoredStats(0.0, 1.0), _UnscoredLogGaussian(0.0, 1.0)]
 
 
 def test_options_defaults() -> None:

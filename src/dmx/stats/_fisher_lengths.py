@@ -161,3 +161,42 @@ def part_slices(dist: Any, parts: Sequence[Tuple[str, int]]) -> Dict[str, slice]
         slices[name] = slice(offset, offset + dim)
         offset += dim
     return slices
+
+
+def child_slices(
+    dist: Any,
+    children: Sequence[Tuple[str, Any]],
+    options: Optional[FisherScoreOptions],
+) -> Dict[str, slice]:
+    """Return named column slices for consecutive child score blocks.
+
+    Children with no columns are omitted. A child whose own slices name
+    several parts contributes ``name.part`` entries, as a composite does.
+    With no columns at all the distribution keeps the default single field.
+
+    Args:
+        dist: Distribution that owns the blocks.
+        children: ``(name, child)`` pairs in column order.
+        options: Score options passed to the children.
+
+    Returns:
+        Field name to column slice.
+    """
+    slices: Dict[str, slice] = {}
+    offset = 0
+    for name, child in children:
+        dim = int(child.fisher_dim(options))
+        if dim == 0:
+            continue
+        parts = child.fisher_field_slices(options)
+        if len(parts) == 1:
+            slices[name] = slice(offset, offset + dim)
+        else:
+            for part, columns in parts.items():
+                slices[f"{name}.{part}"] = slice(
+                    offset + columns.start, offset + columns.stop
+                )
+        offset += dim
+    if not slices:
+        return {getattr(dist, "name", None) or type(dist).__name__: slice(0, 0)}
+    return slices

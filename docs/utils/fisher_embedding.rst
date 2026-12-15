@@ -98,7 +98,8 @@ Choosing the options
 Variable-length data
 ~~~~~~~~~~~~~~~~~~~~
 
-Sequences, sets, multinomial counts and Markov chains are supported. Each
+Sequences, sets (including integer sets and edit sets), multinomial counts and
+Markov chains (including fixed-lag integer chains) are supported. Each
 record's element scores are summed and scaled by its length (see
 ``sequence_scaling``), and the length distribution adds its own score block.
 Nested mixtures and hidden Markov models are whitened empirically with
@@ -120,8 +121,44 @@ Supported distributions
 
 This table is generated from the Fisher contract-test registries, so every
 listed family passes the score contract. Families not listed, such as
-von Mises-Fisher, integer sets, edit-distance sets, LDA, PLSI, tree HMMs and
-conditional distributions, raise until they are implemented.
+LDA, PLSI, tree HMMs and hidden association models, raise until they are
+implemented. The wrappers below have no sampler that returns their own
+observations, so they are checked by dedicated tests instead of the contract
+and are not in the table.
+
+``WeightedDistribution``
+    The child's score multiplied by the embedded weight, which is the score of
+    the weighted log density. Distances between records therefore scale with
+    their weights.
+
+``SelectDistribution``
+    One block per child, in child order. A record's own route block holds the
+    selected child's score and the other blocks are zero, so the score is
+    whitened conditional on the route.
+
+``ConditionalDistribution``
+    The given distribution's block, then one block per key of ``dmap`` and one
+    for ``default_dist``. A record fills only the block of its key (or the
+    default), so the score is whitened conditional on the key.
+
+``IntegerBernoulliEditDistribution`` and ``IntegerStepBernoulliEditDistribution``
+    The initial set's score, then one column per integer: the standardized
+    ``after`` indicator under the transition in force. It has identity
+    covariance given the ``before`` set.
+
+``SpearmanRankingDistribution``
+    Exact, using the mean and covariance of the rank vector over all
+    permutations (the distribution already enumerates them), so it suits small
+    rankings only.
+
+``DiracMixtureDistribution``
+    Scored like a two-component nested mixture and whitened empirically with
+    draws from the model.
+
+``IntegerMarkovChainDistribution``
+    Supports ``sequence_scaling="conditional"`` only. Each of the
+    ``num_values ** lag`` contexts has its own block, so the score is wide for
+    large lags.
 
 .. fisher-support-table-start
 
@@ -173,6 +210,10 @@ conditional distributions, raise until they are implemented.
      - ``IntegerCategoricalDistribution``
      - yes
      - -
+   * - Categorical leaves
+     - ``SpikeAndSlabDistribution``
+     - yes
+     - -
    * - Multivariate leaves
      - ``DiagonalGaussianDistribution``
      - yes
@@ -183,6 +224,14 @@ conditional distributions, raise until they are implemented.
      - -
    * - Multivariate leaves
      - ``MultivariateGaussianDistribution``
+     - yes
+     - -
+   * - Multivariate leaves
+     - ``SpearmanRankingDistribution``
+     - yes
+     - -
+   * - Multivariate leaves
+     - ``VonMisesFisherDistribution``
      - yes
      - -
    * - Combinators
@@ -206,7 +255,23 @@ conditional distributions, raise until they are implemented.
      - yes
      - -
    * - Variable-length
+     - ``IntegerBernoulliEditDistribution``
+     - yes
+     - -
+   * - Variable-length
+     - ``IntegerBernoulliSetDistribution``
+     - yes
+     - -
+   * - Variable-length
+     - ``IntegerMarkovChainDistribution``
+     - yes
+     - -
+   * - Variable-length
      - ``IntegerMultinomialDistribution``
+     - yes
+     - -
+   * - Variable-length
+     - ``IntegerStepBernoulliEditDistribution``
      - yes
      - -
    * - Variable-length
@@ -221,6 +286,10 @@ conditional distributions, raise until they are implemented.
      - ``SequenceDistribution``
      - yes
      - yes
+   * - Latent (empirically whitened)
+     - ``DiracMixtureDistribution``
+     - yes
+     - -
    * - Latent (empirically whitened)
      - ``HeterogeneousMixtureDistribution``
      - yes

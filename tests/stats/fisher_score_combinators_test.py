@@ -20,12 +20,19 @@ from dmx.stats import (
     NullDistribution,
     OptionalDistribution,
     PoissonDistribution,
-    VonMisesFisherDistribution,
 )
+from dmx.stats.pdist import ProbabilityDistribution
 from dmx.utils.fisher import FisherScoreOptions, has_fisher_score
 
 BALANCED = FisherScoreOptions(balance_fields=True)
 ABC = {"a": 0.5, "b": 0.25, "c": 0.25}
+
+
+class _Unscored(GaussianDistribution):
+    """Gaussian with the base-class Fisher methods: a family without a score."""
+
+    seq_fisher_score = ProbabilityDistribution.seq_fisher_score
+    fisher_dim = ProbabilityDistribution.fisher_dim
 
 
 def _encode(dist: Any, data: list) -> Any:
@@ -198,7 +205,7 @@ def test_composite_of_only_empty_fields() -> None:
 
 
 def test_support_check_recurses_into_children() -> None:
-    unscored = VonMisesFisherDistribution([1.0, 0.0], 2.0)
+    unscored = _Unscored(0.0, 1.0)
     assert has_fisher_score(_mixed())
     assert not has_fisher_score(
         CompositeDistribution((GaussianDistribution(0.0, 1.0), unscored))

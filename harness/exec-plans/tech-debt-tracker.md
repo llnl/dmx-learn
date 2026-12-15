@@ -30,7 +30,6 @@ holds down. Evidence is dated 2026-11-30 unless noted.
 
 | ID | Area | Debt | Impact | Issue | Size | Grade |
 |---|---|---|---|---|---|---|
-| TD-03 | Fisher, `dmx.stats` observed | 25 of 49 families define `seq_fisher_score`. None for VMF, integer sets, edit sets, rankings, wrappers | `humap(representation="fisher")` raises `NotImplementedError` for these | #314 | M | stats |
 | TD-04 | Fisher, `dmx.stats` latent | No Fisher score for topic models, HMM variants, trees, specialized mixtures | Same, for latent-structure models | #315 | L | stats |
 | TD-05 | Fisher, `dmx.bstats` | Remaining observation families lack Fisher scores | A bstats model built from them can't use Fisher humap | #316 | M | bstats |
 | TD-06 | Fisher, bstats | Scores use plug-in parameters (posterior means) instead of expectations under the parameter posterior (decision F6) | The default DPM path ignores parameter uncertainty | #317 | M | bstats |
@@ -83,6 +82,7 @@ holds down. Evidence is dated 2026-11-30 unless noted.
 
 | ID | Debt | Resolved by |
 |---|---|---|
+| TD-03 | Observed `dmx.stats` families without a Fisher score (VMF, integer sets, edit sets, rankings, wrappers) | #314 (2026-12-15): 36 of 49 families define `seq_fisher_score`. The 13 left are latent-structure models (#315). Spearman is exact by enumeration, so it suits only small rankings; `IntegerMarkovChainDistribution` supports only `sequence_scaling="conditional"` |
 | TD-13 | CI tested only Python 3.13 and the 3.10 job had never passed on GitHub | #346 (2026-12-15): the 3.10 job passed (it also found a real bug: `dmx chat -- ARGS` failed on Python < 3.12). 3.11 and 3.12 stay untested |
 | TD-11 | Local "Issue N" dependency numbers in specs and issue bodies | H3 (2026-11-30): specs and 39 issue bodies use `#NNN`; map in `harness/generated/issue-map.md` |
 | TD-12 | Tracked clutter at the root | H7 (2026-11-30): removed `pyproject.toml.backup`, `requirements.txt.backup`, `requirements.txt` (stale: no `mcp` or `matplotlib` extras, unreferenced) and `setup_and_test.py` (installed a `test` extra that no longer exists). Kept `doc_v1.1.1.pdf` (published docs artifact, may be linked; see #259) and `test_runner.sh` (documented in the README) |

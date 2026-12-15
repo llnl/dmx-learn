@@ -23,7 +23,7 @@ from scipy.sparse import hstack as sparse_hstack
 from scipy.sparse import issparse
 
 from dmx.utils.fisher import FisherScoreArray, as_score_array
-from dmx.utils.special import digamma, trigamma
+from dmx.utils.special import digamma, ive, trigamma
 
 _SQRT_HALF = float(np.sqrt(0.5))
 
@@ -580,3 +580,120 @@ def bernoulli_set_score(
     scores = np.tile(-p * inv_sd, (n, 1))
     scores[rows, cols] += inv_sd[cols]
     return as_score_array(scores, len(p))
+
+
+def bernoulli_edit_score(
+    owner: Any,
+    member: Any,
+    state: Any,
+    n: int,
+    log_edit_pmat: Any,
+    floor: float,
+    dense_limit: int,
+) -> FisherScoreArray:
+    """Return the whitened score of independent per-element set edits.
+
+    Element ``e`` is present in the ``before`` set or not, and then present in
+    the ``after`` set with probability ``q_{e,b}`` that depends on its
+    ``before`` state ``b``. The score has one column per element: the
+    standardized ``after`` indicator under the transition actually in force,
+    ``(a - q_{e,b}) / sqrt(q_{e,b} (1 - q_{e,b}))``. Given the ``before`` set
+    it has mean zero and unit variance, whatever distribution generates the
+    ``before`` set, and elements are independent, so the covariance is the
+    identity.
+
+    Elements that are in neither set are implicit and share the baseline
+    ``-q_{e,0} / sqrt(q_{e,0} (1 - q_{e,0}))``. Above ``dense_limit``
+    elements the baseline is subtracted and the offset-free form is returned
+    as CSR; it differs from the dense form by a constant.
+
+    Args:
+        owner: Record index of each event.
+        member: Element column of each event, or ``-1`` outside the support.
+        state: Event type: ``0`` removed (present before, absent after),
+            ``1`` added, ``2`` kept.
+        n: Number of records.
+        log_edit_pmat: Log transition probabilities, shape ``(C, 4)``, with
+            columns ``absent|absent, absent|present, present|absent,
+            present|present`` written ``after|before``.
+        floor: Probability floor.
+        dense_limit: Largest number of elements returned densely.
+
+    Returns:
+        Float64 array, or CSR above ``dense_limit``, of shape ``(n, C)``.
+    """
+    pmat = np.exp(np.asarray(log_edit_pmat, dtype=np.float64))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        q0 = pmat[:, 2] / (pmat[:, 0] + pmat[:, 2])
+        q1 = pmat[:, 3] / (pmat[:, 1] + pmat[:, 3])
+    q = np.clip(np.nan_to_num(np.stack([q0, q1], axis=1), nan=0.5), floor, 1 - floor)
+    inv_sd = 1.0 / np.sqrt(q * (1.0 - q))
+    baseline = -q[:, 0] * inv_sd[:, 0]
+    owner = np.asarray(owner, dtype=np.intp)
+    member = np.asarray(member, dtype=np.intp)
+    state = np.asarray(state, dtype=np.intp)
+    keep = member >= 0
+    rows, cols, kind = owner[keep], member[keep], state[keep]
+    # Events: removed (before 1, after 0), added (before 0, after 1), kept.
+    before = np.where(kind == 1, 0, 1)
+    after = np.where(kind == 0, 0.0, 1.0)
+    values = (after - q[cols, before]) * inv_sd[cols, before]
+    if len(baseline) > dense_limit:
+        return csr_matrix(
+            (values - baseline[cols], (rows, cols)), shape=(n, len(baseline))
+        )
+    scores = np.tile(baseline, (n, 1))
+    scores[rows, cols] = values
+    return as_score_array(scores, len(baseline))
+
+
+def vmf_moments(dim: int, kappa: float) -> tuple[float, float, float]:
+    """Return the moments of the von Mises-Fisher sufficient statistic ``x``.
+
+    With ``A = I_{d/2}(kappa) / I_{d/2-1}(kappa)``, the mean of ``x`` is
+    ``A mu`` and its covariance is ``v_perp (I - mu mu') + v_par mu mu'``
+    with ``v_perp = A / kappa`` and ``v_par = 1 - A^2 - (d - 1) A / kappa``.
+
+    Args:
+        dim: Dimension ``d`` of the sphere's ambient space, at least 2.
+        kappa: Nonnegative concentration.
+
+    Returns:
+        ``(A, v_perp, v_par)``. At ``kappa = 0`` (and the series for tiny
+        ``kappa``) these are ``0``, ``1/d`` and ``1/d``.
+    """
+    if kappa < 1.0e-6:
+        return kappa / dim, 1.0 / dim, 1.0 / dim
+    # The exponential scaling of ive cancels in the ratio.
+    ratio = float(ive(dim / 2.0, kappa) / ive(dim / 2.0 - 1.0, kappa))
+    v_perp = ratio / kappa
+    v_par = 1.0 - ratio * ratio - (dim - 1.0) * ratio / kappa
+    # v_par is a difference of nearly equal terms at large kappa.
+    return ratio, v_perp, max(v_par, 1.0e-12)
+
+
+def vmf_score(x: Any, mu: Any, kappa: float) -> np.ndarray:
+    """Return the whitened score ``Cov[x]^{-1/2} (x - A mu)`` of unit vectors.
+
+    The vector ``x`` is the sufficient statistic of the natural parameter
+    ``kappa mu``. Its covariance has eigenvalue ``v_par`` along ``mu`` and
+    ``v_perp`` on the orthogonal complement (see :func:`vmf_moments`), so the
+    whitened score is
+    ``(x.mu - A) / sqrt(v_par) mu + (x - (x.mu) mu) / sqrt(v_perp)``.
+
+    Args:
+        x: Unit vectors, shape ``(N, d)``.
+        mu: Mean direction, shape ``(d,)``; normalized here.
+        kappa: Nonnegative concentration.
+
+    Returns:
+        Float64 array of shape ``(N, d)``.
+    """
+    x = np.asarray(x, dtype=np.float64)
+    mu = np.asarray(mu, dtype=np.float64)
+    mu = mu / np.linalg.norm(mu)
+    mean, v_perp, v_par = vmf_moments(len(mu), float(kappa))
+    inv_perp, inv_par = 1.0 / np.sqrt(v_perp), 1.0 / np.sqrt(v_par)
+    along = x @ mu
+    scores = x * inv_perp + np.outer(along * (inv_par - inv_perp) - mean * inv_par, mu)
+    return as_score_array(scores, len(mu))

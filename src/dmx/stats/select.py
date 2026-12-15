@@ -16,6 +16,7 @@ import numpy as np
 from numpy.random import RandomState
 
 from dmx.arithmetic import maxint, maxrandint, zero
+from dmx.stats._fisher_lengths import child_slices
 from dmx.stats.pdist import (
     DataSequenceEncoder,
     DistributionSampler,
@@ -25,6 +26,8 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils._fisher_kernels import hstack_scores, place_rows
+from dmx.utils.fisher import FisherScoreArray, FisherScoreOptions
 
 
 class SelectDistribution(SequenceEncodableProbabilityDistribution):
@@ -91,6 +94,59 @@ class SelectDistribution(SequenceEncodableProbabilityDistribution):
         for i, _ in enumerate(idx):
             rv[xi[i]] = self.dists[i].seq_log_density(enc_tuple[i])
         return rv
+
+    def seq_fisher_score(
+        self,
+        x: "SelectEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> FisherScoreArray:
+        """Return one score block per route, filled only for routed records.
+
+        Child ``k`` owns the columns after those of children ``0..k-1``. A
+        record's own block holds the selected child's whitened score and
+        every other block is zero, so the score is whitened conditional on
+        the route, as for a hard assignment. The route is read from the
+        encoding (the key of each group), so unlike ``seq_log_density`` the
+        score does not depend on the order in which routes first appear.
+
+        Args:
+            x: Encoded sequence containing ``N`` routed observations.
+            options: Score options, passed to every child.
+
+        Returns:
+            Array, or CSR matrix if a child's score is sparse, of shape
+            ``(N, fisher_dim(options))``.
+
+        Raises:
+            TypeError: If ``x`` was not produced by a select encoder.
+        """
+        if not isinstance(x, SelectEncodedDataSequence):
+            raise TypeError("Requires SelectEncodedDataSequence for `seq_` calls.")
+        xi, idx, enc_tuple = x.data
+        n = int(sum(len(rows) for rows in xi))
+        routed = {int(route): i for i, route in enumerate(idx)}
+        blocks: List[FisherScoreArray] = []
+        for route, dist in enumerate(self.dists):
+            dim = int(dist.fisher_dim(options))
+            if route in routed:
+                i = routed[route]
+                block = dist.seq_fisher_score(enc_tuple[i], options)
+                blocks.append(place_rows(block, xi[i], n))
+            else:
+                blocks.append(np.zeros((n, dim)))
+        return hstack_scores(blocks, n)
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return the sum of the children's score dimensions."""
+        return int(sum(dist.fisher_dim(options) for dist in self.dists))
+
+    def fisher_field_slices(
+        self, options: Optional[FisherScoreOptions] = None
+    ) -> Dict[str, slice]:
+        """Map ``route_<k>`` to the columns of child ``k``."""
+        return child_slices(
+            self, [(f"route_{k}", d) for k, d in enumerate(self.dists)], options
+        )
 
     def sampler(self, seed: Optional[int] = None) -> "SelectSampler":
         """Create a sampler that draws from every child."""

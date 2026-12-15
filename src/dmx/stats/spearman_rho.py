@@ -24,6 +24,11 @@ from dmx.stats.pdist import (
     SequenceEncodableStatisticAccumulator,
     StatisticAccumulatorFactory,
 )
+from dmx.utils.fisher import (
+    EmpiricalFisherWhitener,
+    FisherScoreArray,
+    FisherScoreOptions,
+)
 
 
 class SpearmanRankingDistribution(SequenceEncodableProbabilityDistribution):
@@ -94,6 +99,53 @@ class SpearmanRankingDistribution(SequenceEncodableProbabilityDistribution):
         rv = np.sum(temp, axis=1) * -self.rho
         rv -= self.log_const
         return np.asarray(rv, dtype=float)
+
+    def seq_fisher_score(
+        self,
+        x: "SpearmanRankingEncodedDataSequence",
+        options: Optional[FisherScoreOptions] = None,
+    ) -> FisherScoreArray:
+        r"""Return the whitened score of each ranking, exact by enumeration.
+
+        With ``rho`` fixed, the mass :math:`\exp(-\rho\lVert x-\sigma\rVert^2)`
+        is an exponential family in :math:`\theta = 2\rho\sigma` with
+        sufficient statistic ``x``, because :math:`\lVert x\rVert^2` is the
+        same for every permutation. The score is
+        :math:`C^{+1/2}(x - m)` with ``m`` and ``C`` the exact mean and
+        covariance of ``x`` over all ``dim!`` permutations (the same
+        enumeration that normalizes the distribution). Ranks have a fixed sum,
+        so ``C`` has one null direction and the score covariance is a projector
+        of rank ``dim - 1``.
+
+        Args:
+            x: Encoded sequence containing ``N`` rankings.
+            options: Accepted for the shared interface; unused.
+
+        Returns:
+            Array of shape ``(N, dim)``.
+
+        Raises:
+            TypeError: If ``x`` is not a SpearmanRankingEncodedDataSequence.
+        """
+        if not isinstance(x, SpearmanRankingEncodedDataSequence):
+            raise TypeError(
+                "SpearmanRankingDistribution.seq_fisher_score() requires "
+                "SpearmanRankingEncodedDataSequence."
+            )
+        perms = np.asarray(list(itertools.permutations(range(self.dim))), np.float64)
+        diff = perms - self.sigma
+        logits = -self.rho * np.einsum("ij,ij->i", diff, diff)
+        probs = np.exp(logits - logits.max())
+        probs /= probs.sum()
+        mean = probs @ perms
+        centered = perms - mean
+        covariance = (centered * probs[:, None]).T @ centered
+        whitener = EmpiricalFisherWhitener("full").fit_covariance(covariance, mean)
+        return np.ascontiguousarray(whitener.transform(np.asarray(x.data, float)))
+
+    def fisher_dim(self, options: Optional[FisherScoreOptions] = None) -> int:
+        """Return ``dim``, the length of a ranking."""
+        return int(self.dim)
 
     def sampler(self, seed: Optional[int] = None) -> "SpearmanRankingSampler":
         """Create an exact enumerative ranking sampler."""
