@@ -307,7 +307,15 @@ and are not in the table.
      - yes
      - -
    * - Latent (empirically whitened)
+     - ``HierarchicalMixtureDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
      - ``IntegerHiddenMarkovModelDistribution``
+     - yes
+     - -
+   * - Latent (empirically whitened)
+     - ``JointMixtureDistribution``
      - yes
      - -
    * - Latent (empirically whitened)

@@ -25,7 +25,9 @@ from dmx.utils.fisher import FisherScoreArray, FisherScoreOptions
 __all__ = [
     "MixtureView",
     "_raw_mixture_score",
+    "hierarchical_raw_score",
     "hmm_raw_score",
+    "joint_mixture_raw_score",
     "hmm_slices",
     "mixture_fisher_embedding",
     "model_whitener",
@@ -102,6 +104,117 @@ class _DrawEncoder:
     def seq_encode(self, draws: Sequence[Any]) -> Any:
         """Encode ``draws``."""
         return self.encoder.seq_encode([self.draw_to_record(d) for d in draws])
+
+
+def joint_mixture_raw_score(
+    joint: np.ndarray,
+    prior: np.ndarray,
+    scores1: Sequence[Optional[FisherScoreArray]],
+    scores2: Sequence[Optional[FisherScoreArray]],
+    floor: float,
+) -> np.ndarray:
+    """Return the unwhitened score of a two-view joint mixture.
+
+    The latent state is a pair ``(i, j)`` with prior ``pi_ij``. Blocks:
+
+    - joint: ``(z_ij - pi_ij) / sqrt(pi_ij)`` flattened, from the posterior
+      ``z`` of the pair;
+    - view 1: ``gamma_i s_i(x_1) / sqrt(pi_i.)`` for each scored component,
+      with ``gamma_i = sum_j z_ij``;
+    - view 2: the same with ``gamma_j = sum_i z_ij``.
+
+    Args:
+        joint: Posterior of the latent pair, shape ``(N, K1, K2)``.
+        prior: Prior ``pi_ij``, shape ``(K1, K2)``.
+        scores1: Per-component scores of view 1 (None to skip a component).
+        scores2: Per-component scores of view 2 (None to skip a component).
+        floor: Lower bound for the prior probabilities in the scaling.
+
+    Returns:
+        Array of shape ``(N, K1 K2 + sum of the score dimensions)``.
+    """
+    n = joint.shape[0]
+    safe = np.maximum(prior, floor)
+    blocks = [((joint - prior[None]) / np.sqrt(safe)[None]).reshape(n, -1)]
+    for scores, gamma, marginal in (
+        (scores1, joint.sum(axis=2), safe.sum(axis=1)),
+        (scores2, joint.sum(axis=1), safe.sum(axis=0)),
+    ):
+        for index, block in enumerate(scores):
+            if block is None:
+                continue
+            weight = gamma[:, index] / np.sqrt(marginal[index])
+            blocks.append(dense_scores(block) * weight[:, None])
+    return np.ascontiguousarray(np.hstack(blocks))
+
+
+def hierarchical_raw_score(
+    outer: np.ndarray,
+    item_topics: np.ndarray,
+    owner: np.ndarray,
+    counts: np.ndarray,
+    w: np.ndarray,
+    taus: np.ndarray,
+    emission_scores: Sequence[Optional[FisherScoreArray]],
+    length_block: Optional[FisherScoreArray],
+    options: FisherScoreOptions,
+) -> np.ndarray:
+    """Return the unwhitened score of hierarchical-mixture sequences.
+
+    Each sequence picks an outer component ``m`` (prior ``w``), then draws
+    each item's topic from ``taus[m]``. Blocks, each an expected complete-data
+    statistic minus its model mean:
+
+    - outer: ``(z_m - w_m) / sqrt(w_m)``;
+    - topic weights: ``z_m (sum_e r_emt - n tau_mt)`` flattened over ``(m, t)``,
+      with ``r_emt`` the posterior of topic ``t`` for item ``e`` given ``m``
+      and ``n`` the sequence length;
+    - emissions: ``sum_e gamma_et s_t(x_e)`` for each topic ``t`` with a score,
+      with ``gamma_et = sum_m z_m r_emt``;
+    - length: ``length_block`` if given.
+
+    With ``sequence_scaling == "conditional"`` the topic-weight and emission
+    blocks are divided by ``sqrt(n)``; ``"marginal"`` leaves them unscaled
+    since the scores are whitened afterwards.
+
+    Args:
+        outer: Posterior of the outer component of each sequence, ``(N, M)``.
+        item_topics: ``r_emt`` of each item, shape ``(E, M, T)``.
+        owner: Sequence index of each item, shape ``(E,)``.
+        counts: Length of each sequence, shape ``(N,)``.
+        w: Outer weights, shape ``(M,)``.
+        taus: Topic weights of each outer component, shape ``(M, T)``.
+        emission_scores: Per-topic item scores ``(E, d_t)``, or None to skip.
+        length_block: Length distribution scores ``(N, d)``, or None.
+        options: Resolved score options.
+
+    Returns:
+        Array of shape ``(N, M + M T + sum_t d_t + d)``.
+    """
+    n, num_outer = outer.shape
+    safe_w = np.maximum(w, options.prob_floor)
+    summed = np.zeros((n,) + item_topics.shape[1:])
+    np.add.at(summed, owner, item_topics)
+    topic_block = outer[:, :, None] * (
+        summed - counts[:, None, None].astype(np.float64) * taus[None]
+    )
+    conditional = options.sequence_scaling == "conditional"
+    scale = length_weights(counts, "conditional") if conditional else None
+    topic_block = topic_block.reshape(n, -1)
+    if scale is not None:
+        topic_block = topic_block * scale[:, None]
+    blocks = [(outer - w[None]) / np.sqrt(safe_w)[None], topic_block]
+    gamma = np.einsum("em,emt->et", outer[owner], item_topics)
+    for topic, scores in enumerate(emission_scores):
+        if scores is None:
+            continue
+        total = sum_rows(scores, owner, n, gamma[:, topic])
+        if scale is not None:
+            total = scale_rows(total, scale)
+        blocks.append(dense_scores(total))
+    if length_block is not None:
+        blocks.append(dense_scores(length_block))
+    return np.ascontiguousarray(np.hstack(blocks))
 
 
 class HmmPosteriors(NamedTuple):

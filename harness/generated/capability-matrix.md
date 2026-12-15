@@ -26,7 +26,7 @@ with docstring summaries, is in `capability-matrix.json`.
 
 | Backend | Families | sampler | num_params | keys | seq_posterior | fisher | to_spec | accumulator | docs | tests |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `dmx.stats` | 49 | 49/49 | 49/49 | 48/49 | 12/49 | 39/49 | 0/49 | 49/49 | 49/49 | 49/49 |
+| `dmx.stats` | 49 | 49/49 | 49/49 | 48/49 | 12/49 | 41/49 | 0/49 | 49/49 | 49/49 | 49/49 |
 | `dmx.bstats` | 25 | 25/25 | 25/25 | 24/25 | 1/25 | 13/25 | 0/25 | 22/25 | 25/25 | 25/25 |
 | `dmx.torch_stats` | 20 | 20/20 | n/a | 20/20 | 2/20 | n/a | n/a | 20/20 | 20/20 | 20/20 |
 
@@ -51,7 +51,7 @@ with docstring summaries, is in `capability-matrix.json`.
 | `HeterogeneousMixtureDistribution` | `heterogeneous_mixture` | yes | yes | yes | yes | yes | - | yes | - | yes | yes | yes | yes |
 | `HiddenAssociationDistribution` | `hidden_association` | yes | yes | yes | - | - | - | yes | - | - | yes | yes | yes |
 | `HiddenMarkovModelDistribution` | `hidden_markov` | yes | yes | yes | yes | yes | - | yes | - | yes | yes | yes | yes |
-| `HierarchicalMixtureDistribution` | `hmixture` | yes | yes | yes | yes | - | - | yes | - | - | yes | yes | yes |
+| `HierarchicalMixtureDistribution` | `hmixture` | yes | yes | yes | yes | yes | - | yes | - | - | yes | yes | yes |
 | `ICLTreeDistribution` | `icltree` | yes | yes | yes | - | - | - | yes | - | - | yes | yes | yes |
 | `IgnoredDistribution` | `ignored` | yes | yes | yes | - | yes | - | yes | yes | - | yes | yes | yes |
 | `IntegerBernoulliEditDistribution` | `int_edit_setdist` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
@@ -64,7 +64,7 @@ with docstring summaries, is in `capability-matrix.json`.
 | `IntegerMultinomialDistribution` | `intmultinomial` | yes | yes | yes | - | yes | - | yes | - | yes | yes | yes | yes |
 | `IntegerCategoricalDistribution` | `intrange` | yes | yes | yes | - | yes | - | yes | yes | yes | yes | yes | yes |
 | `IntegerBernoulliSetDistribution` | `intsetdist` | yes | yes | yes | - | yes | - | yes | - | yes | yes | yes | yes |
-| `JointMixtureDistribution` | `jmixture` | yes | yes | yes | - | - | - | yes | - | yes | yes | yes | yes |
+| `JointMixtureDistribution` | `jmixture` | yes | yes | yes | - | yes | - | yes | - | yes | yes | yes | yes |
 | `LDADistribution` | `lda` | yes | yes | yes | yes | - | - | yes | - | - | yes | yes | yes |
 | `LogGaussianDistribution` | `log_gaussian` | yes | yes | yes | - | yes | - | yes | - | - | yes | yes | yes |
 | `LookbackHiddenMarkovDistribution` | `look_back_hmm` | yes | yes | yes | yes | - | - | yes | - | - | yes | - | yes |

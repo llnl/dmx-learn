@@ -31,6 +31,7 @@ from dmx.stats import (
     GeometricDistribution,
     HeterogeneousMixtureDistribution,
     HiddenMarkovModelDistribution,
+    HierarchicalMixtureDistribution,
     IgnoredDistribution,
     IntegerBernoulliEditDistribution,
     IntegerBernoulliSetDistribution,
@@ -39,6 +40,7 @@ from dmx.stats import (
     IntegerMarkovChainDistribution,
     IntegerMultinomialDistribution,
     IntegerStepBernoulliEditDistribution,
+    JointMixtureDistribution,
     LogGaussianDistribution,
     MarkovChainDistribution,
     MixtureDistribution,
@@ -574,6 +576,36 @@ STATS_CASES = [
         ),
         LATENT_REMAINING,
         rank_deficit=1,
+    ),
+    FisherCase(
+        "joint_mixture",
+        lambda: JointMixtureDistribution(
+            [GaussianDistribution(0.0, 1.0), GaussianDistribution(3.0, 1.0)],
+            [PoissonDistribution(1.0), PoissonDistribution(6.0)],
+            [0.4, 0.6],
+            [0.5, 0.5],
+            [[0.7, 0.3], [0.2, 0.8]],
+            [[0.7, 0.3], [0.2, 0.8]],
+        ),
+        LATENT_REMAINING,
+        # The joint block sums to one.
+        rank_deficit=1,
+    ),
+    FisherCase(
+        "hierarchical_mixture",
+        lambda: HierarchicalMixtureDistribution(
+            [
+                GaussianDistribution(0.0, 1.0),
+                GaussianDistribution(4.0, 1.0),
+                GaussianDistribution(8.0, 1.0),
+            ],
+            [0.5, 0.5],
+            [[0.7, 0.2, 0.1], [0.1, 0.2, 0.7]],
+            len_dist=_lengths(),
+        ),
+        LATENT_REMAINING,
+        # Outer weights 1, one per topic-weight row 2, categorical length 1.
+        rank_deficit=4,
     ),
     FisherCase(
         "hmm",

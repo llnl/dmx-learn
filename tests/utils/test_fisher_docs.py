@@ -58,6 +58,8 @@ GROUPS: Dict[str, str] = {
     "IntegerHiddenMarkovModelDistribution": "Latent (empirically whitened)",
     "DiracMixtureDistribution": "Latent (empirically whitened)",
     "GaussianMixtureDistribution": "Latent (empirically whitened)",
+    "JointMixtureDistribution": "Latent (empirically whitened)",
+    "HierarchicalMixtureDistribution": "Latent (empirically whitened)",
     "DiagonalGaussianMixtureDistribution": "Latent (empirically whitened)",
 }
 GROUP_ORDER = [

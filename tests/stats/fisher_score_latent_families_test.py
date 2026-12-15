@@ -16,7 +16,10 @@ from dmx.stats import (
     DiagonalGaussianMixtureDistribution,
     GaussianDistribution,
     GaussianMixtureDistribution,
+    HierarchicalMixtureDistribution,
+    JointMixtureDistribution,
     MixtureDistribution,
+    PoissonDistribution,
     SemiSupervisedMixtureDistribution,
 )
 from dmx.stats._fisher_latent import _raw_mixture_score
@@ -97,3 +100,62 @@ def test_semi_supervised_follows_label_priors() -> None:
     np.testing.assert_allclose(raw[0, 4:], 0.0)
     assert np.any(raw[1, 4:] != 0.0)
     assert dist.seq_fisher_score(encoded).shape == (2, dist.fisher_dim())
+
+
+def _joint() -> JointMixtureDistribution:
+    return JointMixtureDistribution(
+        [GaussianDistribution(0.0, 1.0), GaussianDistribution(3.0, 1.0)],
+        [PoissonDistribution(1.0), PoissonDistribution(6.0)],
+        [0.4, 0.6],
+        [0.5, 0.5],
+        [[0.7, 0.3], [0.2, 0.8]],
+        [[0.7, 0.3], [0.2, 0.8]],
+    )
+
+
+def test_joint_mixture_posterior_and_raw_score() -> None:
+    dist = _joint()
+    data = [(0.5, 1), (2.5, 7)]
+    encoded: Any = dist.dist_to_encoder().seq_encode(data)
+    joint = dist._fisher_joint_posterior(encoded)
+    prior = np.array([[0.4 * 0.7, 0.4 * 0.3], [0.6 * 0.2, 0.6 * 0.8]])
+    for n, (x1, x2) in enumerate(data):
+        dens = np.array(
+            [
+                [
+                    prior[i, j]
+                    * dist.components1[i].density(x1)
+                    * dist.components2[j].density(x2)
+                    for j in range(2)
+                ]
+                for i in range(2)
+            ]
+        )
+        np.testing.assert_allclose(joint[n], dens / dens.sum())
+    # The joint posterior marginalizes to the density of the record.
+    density = np.exp(dist.seq_log_density(encoded))
+    assert np.all(density > 0)
+    assert dist.fisher_dim() == 4 + 2 + 2 + 1 + 1
+    slices = dist.fisher_field_slices()
+    assert slices["joint"] == slice(0, 4)
+    assert slices["view2_1"] == slice(9, 10)
+
+
+def test_hierarchical_mixture_single_outer_component() -> None:
+    topics = [GaussianDistribution(0.0, 1.0), GaussianDistribution(4.0, 1.0)]
+    taus = [[0.7, 0.3]]
+    dist = HierarchicalMixtureDistribution(topics, [1.0], taus)
+    data = [[0.2, 3.5, 4.1]]
+    encoded = dist.dist_to_encoder().seq_encode(data)
+    outer, items = dist._fisher_posteriors(encoded)
+    np.testing.assert_allclose(outer, [[1.0]])
+    for e, x in enumerate(data[0]):
+        f = np.array([t.density(x) for t in topics]) * taus[0]
+        np.testing.assert_allclose(items[e, 0], f / f.sum())
+    assert dist.fisher_dim() == 1 + 2 + 2 + 2
+    assert list(dist.fisher_field_slices()) == [
+        "outer",
+        "topic_weights",
+        "topic_0",
+        "topic_1",
+    ]
