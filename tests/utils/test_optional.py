@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from packaging.version import Version
 
 from dmx.utils.optional import (
     install_hint,
@@ -122,7 +123,11 @@ def test_core_imports_do_not_load_viz_or_agent_dependencies() -> None:
 
 def test_core_requirements_exclude_viz_and_agent_dependencies() -> None:
     """Declare matplotlib and mcp only behind extras."""
-    requirements = importlib.metadata.requires("dmx-learn") or []
+    # A stale ``src/dmx_learn.egg-info`` from an old install can shadow the real
+    # metadata when ``src`` is on ``sys.path``, so read the newest copy.
+    dists = list(importlib.metadata.distributions(name="dmx-learn"))
+    newest = max(dists, key=lambda d: Version(d.version))
+    requirements = newest.requires or []
     optional = [
         req for req in requirements if req.split()[0].startswith(("matplotlib", "mcp"))
     ]

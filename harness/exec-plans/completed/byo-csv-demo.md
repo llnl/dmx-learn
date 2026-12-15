@@ -1,15 +1,18 @@
 ---
-status: active
+status: completed
 kind: exec-plan
 epic: untracked
 issues: []
-updated: 2026-12-14
+completed: 2026-12-15
+updated: 2026-12-15
 ---
 
 # Release demo: bring your own CSV to `dmx chat`
 
-**Status:** W1 to W5 built and tested on branch `byo-csv-demo` (not yet
-committed). W6 (rehearsal and recording) and W7 (Titanic) are still open.
+**Status:** Completed 2026-12-15. W1 to W5 were built, tested, and merged for
+the 1.2.0 release. W6: the owner ran `dmx chat` live on `data/helpdesk` and it
+worked end to end. No recorded backup was kept. W7 (Titanic) was not done and is
+dropped.
 
 **Goal:** a 10–12 minute release demo of dmx-learn as an agent and MCP server.
 A user brings a messy CSV to `dmx chat`. The agent profiles it, proposes a
@@ -65,8 +68,8 @@ day      datetime     Gaussian      strings that parse as datetimes
 | W3 | Run sheet with exact prompts and talking points (§5) | untracked | done |
 | W4 | `Session` notebook version of the demo, with a test (§6) | untracked | done |
 | W5 | Scripted conversation in `_benchmarks/mvp_eval/` (§6) | untracked | done |
-| W6 | Rehearsal runs and a recorded backup (§7) | untracked | todo |
-| W7 | Optional second act on a real public CSV (§8) | untracked | todo |
+| W6 | Rehearsal runs and a recorded backup (§7) | untracked | done (live run; no recording) |
+| W7 | Optional second act on a real public CSV (§8) | untracked | dropped |
 
 Suggested branch: `byo-csv-demo`. W1 and W2 come first. W3 to W5 can follow in
 any order once the dataset is fixed.

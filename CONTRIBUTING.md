@@ -198,9 +198,9 @@ We use pytest for testing.
 ### Run All Tests
 
 ```bash
-# The set CI runs (needs the `ci` extra: torch and umap-learn)
+# The set CI runs (needs the `ci` and `agent` extras)
 TEST_TORCH_DEVICE=cpu poetry run pytest \
-  tests/bstats tests/stats tests/torch_stats tests/utils tests/harness
+  tests/bstats tests/stats tests/torch_stats tests/utils tests/harness tests/agent tests/tabular
 ```
 
 ### Run Tests with Coverage
@@ -288,7 +288,7 @@ poetry run pre-commit autoupdate
     poetry run isort .
     # then the mypy, pylint, and pydocstyle commands in "Run All Checks"
     poetry run pydocstyle src/dmx
-    TEST_TORCH_DEVICE=cpu poetry run pytest tests/bstats tests/stats tests/torch_stats tests/utils tests/harness
+    TEST_TORCH_DEVICE=cpu poetry run pytest tests/bstats tests/stats tests/torch_stats tests/utils tests/harness tests/agent tests/tabular
    ```
 
 4. **Commit your changes:**

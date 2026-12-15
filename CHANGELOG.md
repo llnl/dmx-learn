@@ -2,7 +2,9 @@
 
 All notable changes to dmx-learn are recorded here.
 
-## Unreleased (1.2)
+## Unreleased
+
+## 1.2.0 (2026-12-15)
 
 ### Changed
 

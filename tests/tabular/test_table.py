@@ -255,7 +255,7 @@ FIT_ROWS = 500  # fit on a prefix to keep the suite fast; convert every row
 
 
 def test_repo_has_csvs() -> None:
-    assert len(CSVS) == 10
+    assert len(CSVS) == 13  # 10 originals plus the three helpdesk files
 
 
 @pytest.mark.parametrize("path", CSVS, ids=lambda p: str(p.relative_to(DATA)))

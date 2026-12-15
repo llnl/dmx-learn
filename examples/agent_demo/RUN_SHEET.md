@@ -1,7 +1,7 @@
 # Run sheet: bring your own CSV to `dmx chat`
 
 A 10 to 12 minute demo. Plan, risks, and open decisions:
-[`harness/exec-plans/active/byo-csv-demo.md`](../../harness/exec-plans/active/byo-csv-demo.md).
+[`harness/exec-plans/completed/byo-csv-demo.md`](../../harness/exec-plans/completed/byo-csv-demo.md).
 Fallback that needs no model: [`notebooks/dmx_agent_byo_csv.ipynb`](../../notebooks/dmx_agent_byo_csv.ipynb).
 
 **Pitch:** "Point dmx at a messy CSV you've never cleaned. Get an exact,

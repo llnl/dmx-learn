@@ -2,7 +2,7 @@
 
 Four scripted conversations check that a model can use the `dmx-mcp` tools and
 the `dmx-agent-workflow` skill end to end (#228). The user turns are fixed, so
-every model gets the same conversations. The first three are the 1.2 evaluation; `helpdesk` is the release demo (W5 of `harness/exec-plans/active/byo-csv-demo.md`) and has no stored run yet.
+every model gets the same conversations. The first three are the 1.2 evaluation; `helpdesk` is the release demo (W5 of `harness/exec-plans/completed/byo-csv-demo.md`) and has no stored run yet.
 
 | Conversation | Table | Privacy | What it exercises |
 |---|---|---|---|

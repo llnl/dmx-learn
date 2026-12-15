@@ -3,7 +3,7 @@
 The table is synthetic and seeded, so a fixed seed always writes the same bytes.
 Four ticket types are planted, and the true type is written to a separate answer
 key, never into the demo table. Each column is built to trigger one rule of
-``dmx.tabular.infer_schema`` (see ``harness/exec-plans/active/byo-csv-demo.md``).
+``dmx.tabular.infer_schema`` (see ``harness/exec-plans/completed/byo-csv-demo.md``).
 
 Usage::
 
