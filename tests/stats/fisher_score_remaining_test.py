@@ -5,6 +5,7 @@ exact values and the behavior that contract cannot reach: wrappers that
 cannot be sampled, sparse forms, and lag-two chains.
 """
 
+import itertools
 from typing import Any
 
 import numpy as np
@@ -46,6 +47,13 @@ def _scores(dist: Any, data: list, options: Any = None) -> np.ndarray:
     return np.asarray(scores)
 
 
+def _sparse_scores(dist: Any, data: list) -> np.ndarray:
+    """Return the score under ``SPARSE`` options, checking that it is CSR."""
+    scores = dist.seq_fisher_score(_encode(dist, data), SPARSE)
+    assert scipy.sparse.issparse(scores)
+    return np.asarray(scores.toarray())
+
+
 # --- Integer Bernoulli sets ---------------------------------------------------
 
 
@@ -71,9 +79,8 @@ def test_integer_bernoulli_set_sparse_differs_by_constant() -> None:
     dist = IntegerBernoulliSetDistribution(np.log([0.3, 0.6, 0.15]))
     data = [[0], [1, 2], []]
     dense = _scores(dist, data)
-    sparse = dist.seq_fisher_score(_encode(dist, data), SPARSE)
-    assert scipy.sparse.issparse(sparse)
-    diff = dense - sparse.toarray()
+    sparse = _sparse_scores(dist, data)
+    diff = dense - sparse
     np.testing.assert_allclose(diff, np.tile(diff[0], (3, 1)))
 
 
@@ -118,9 +125,8 @@ def test_edit_set_variants_agree_and_sparse_is_offset_free() -> None:
     data = [([1], [0]), ([0, 1], [0]), ([], [1])]
     np.testing.assert_array_equal(_scores(plain, data), _scores(step, data))
     dense = _scores(plain, data)[:, 2:]
-    sparse = plain.seq_fisher_score(_encode(plain, data), SPARSE)
-    assert scipy.sparse.issparse(sparse)
-    diff = dense - sparse.toarray()[:, 2:]
+    sparse = _sparse_scores(plain, data)
+    diff = dense - sparse[:, 2:]
     np.testing.assert_allclose(diff, np.tile(diff[0], (3, 1)))
 
 
@@ -179,8 +185,6 @@ def test_spike_and_slab_is_bernoulli_in_spike_indicator() -> None:
 
 
 def test_spearman_whitens_exactly_over_all_permutations() -> None:
-    import itertools
-
     dist = SpearmanRankingDistribution([0.0, 1.0, 2.0], rho=0.5)
     perms = np.array(list(itertools.permutations(range(3))))
     scores = _scores(dist, perms.tolist())
@@ -335,9 +339,8 @@ def test_integer_markov_chain_sparse_differs_by_visit_scaled_constant() -> None:
     dist = _chain(1)
     data = [[0, 1, 1, 2, 0], [2, 2]]
     dense = _scores(dist, data)
-    sparse = dist.seq_fisher_score(_encode(dist, data), SPARSE)
-    assert scipy.sparse.issparse(sparse)
-    diff = dense - sparse.toarray()
+    sparse = _sparse_scores(dist, data)
+    diff = dense - sparse
     # Offset-free rows omit sqrt(c_r) * sqrt(P_r) per visited context, so the
     # difference is -sqrt(c_r) sqrt(P_r) for the c_r transitions out of r.
     visits = np.array([[1, 2, 1], [0, 0, 1]])  # transitions out of states 0, 1, 2
