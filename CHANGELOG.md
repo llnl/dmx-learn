@@ -11,6 +11,12 @@ All notable changes to dmx-learn are recorded here.
   `Sequence`) with a versioned JSON form, `build_estimator(schema, node)`, and
   `node_records(table, schema, node)` to regroup rows for blocks. Builds only
   existing `dmx.stats` classes (D4). The grammar for the structure search (#234).
+- Per-field fit diagnostics (#230): `dmx.search.diagnose_fields(table, schema,
+  node)` scores each field of a `Composite` or `Mixture(Composite)` with k-fold
+  held-out log-likelihood against single-field fits of every candidate family
+  (including the `continuous`/`positive_continuous` swap), and returns a ranked
+  list of family-swap suggestions with evidence (`FieldDiagnostics`,
+  `.suggestions`, `.to_frame()`). The seed is reported on the result.
 - Synthetic ground-truth benchmark suite (#237) in `tests/agent_bench/`: seeded
   generators with planted K, field families, field dependence, group-specific
   weights, anomalies, and an irrelevant field; held-out log-likelihood, adjusted
