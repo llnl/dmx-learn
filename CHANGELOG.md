@@ -183,6 +183,10 @@ All notable changes to dmx-learn are recorded here.
 
 ### Fixed
 
+- `dmx chat TABLE --client X -- ARGS` works on Python 3.10 and 3.11. Older
+  argparse rejected the client arguments after `--`; `dmx.agent.cli.main` now
+  splits at `--` itself.
+
 - `humap` no longer shares the module-level `DEFAULT_UMAP` dictionary with
   UMAP when `umap_kwargs` is None, so per-call changes do not leak into later
   calls. The unused module-level `umap_model` was removed.

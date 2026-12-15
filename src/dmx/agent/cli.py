@@ -193,7 +193,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     Returns:
         The exit status.
     """
-    args = build_parser().parse_args(argv)
+    tokens = list(sys.argv[1:] if argv is None else argv)
+    # Split at ``--`` ourselves: before Python 3.12, argparse fills a ``*``
+    # positional too early and rejects ``dmx chat TABLE --client X -- -m M``.
+    client_args: List[str] = []
+    if "--" in tokens:
+        cut = tokens.index("--")
+        tokens, client_args = tokens[:cut], tokens[cut + 1 :]
+    args = build_parser().parse_args(tokens)
+    if client_args:
+        args.client_args = client_args
     if args.command == "chat":
         return run_chat(args)
     return 2  # pragma: no cover
