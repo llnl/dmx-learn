@@ -16,15 +16,17 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Any, Dict, Iterable, Mapping, Optional, Union
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Union
 
-# Strings shorter than this are replaced only when they are the whole string.
+# Strings shorter than this are replaced only when they are the whole string,
+# unless the caller names them in ``Replacer(inline_short=...)`` (column names).
 MIN_SUBSTRING_LEN = 3
 # Above this many substring keys the filter matches whole words only, because a
 # regex alternation of that size is slow.
 MAX_SUBSTRING_KEYS = 2000
 
 _WORD = re.compile(r"[A-Za-z0-9_]+")
+_HAS_LETTER = re.compile(r"[A-Za-z_]")
 _TOKEN = re.compile(r"(?<![A-Za-z0-9_])((?:col|cat)_\d+)(?![A-Za-z0-9_])")
 
 
@@ -36,13 +38,38 @@ class Replacer:
     delimited by non-word characters. Replacements are never re-scanned, so a
     replacement token cannot be rewritten again.
 
+    Short keys named in ``inline_short`` are also replaced inside strings, as
+    whole words only. A match is skipped when it is part of a path or an
+    attribute (next to a slash or backslash, or after a ``.``) or a parameter name
+    (followed by ``=``, as in ``k=3``). This favours privacy over prose: a
+    column named ``id`` also rewrites the word "id" in tool text. A short key
+    with no letter or underscore (``"1"``) is still replaced only as a whole
+    string, since it would rewrite numbers.
+
     Args:
         mapping: Real string to replacement text.
+        inline_short: Keys shorter than :data:`MIN_SUBSTRING_LEN` to replace
+            inside strings too (the aliased level passes short column names).
     """
 
-    def __init__(self, mapping: Mapping[str, str]) -> None:
+    def __init__(
+        self, mapping: Mapping[str, str], inline_short: Iterable[str] = ()
+    ) -> None:
         """Compile the mapping."""
         self.mapping: Dict[str, str] = dict(mapping)
+        short = [
+            k
+            for k in inline_short
+            if k in self.mapping
+            and 0 < len(k) < MIN_SUBSTRING_LEN
+            and _HAS_LETTER.search(k)
+        ]
+        self._short: Optional["re.Pattern[str]"] = None
+        if short:
+            alternation = "|".join(re.escape(k) for k in sorted(short, key=len)[::-1])
+            self._short = re.compile(
+                rf"(?<![A-Za-z0-9_/\\.])(?:{alternation})(?![A-Za-z0-9_=/\\])"
+            )
         keys = [k for k in self.mapping if len(k) >= MIN_SUBSTRING_LEN]
         self._regex: Optional["re.Pattern[str]"] = None
         if keys and len(keys) <= MAX_SUBSTRING_KEYS:
@@ -62,9 +89,11 @@ class Replacer:
         if value in self.mapping:
             return self.mapping[value]
         if self._regex is not None:
-            return self._regex.sub(lambda m: self.mapping[m.group(0)], value)
-        if len(self.mapping) > MAX_SUBSTRING_KEYS:
-            return _WORD.sub(lambda m: self.mapping.get(m.group(0), m.group(0)), value)
+            value = self._regex.sub(lambda m: self.mapping[m.group(0)], value)
+        elif len(self.mapping) > MAX_SUBSTRING_KEYS:
+            value = _WORD.sub(lambda m: self.mapping.get(m.group(0), m.group(0)), value)
+        if self._short is not None:
+            value = self._short.sub(lambda m: self.mapping[m.group(0)], value)
         return value
 
     def apply(self, obj: Any) -> Any:
@@ -158,9 +187,13 @@ class AliasMap:
         """Return token to real string."""
         return {tok: real for real, tok in self.forward().items()}
 
+    def short_columns(self) -> List[str]:
+        """Return column names too short for substring matching by default."""
+        return [c for c in self.columns if len(c) < MIN_SUBSTRING_LEN]
+
     def alias(self, obj: Any) -> Any:
         """Replace real names and values in ``obj`` with tokens."""
-        return Replacer(self.forward()).apply(obj)
+        return Replacer(self.forward(), self.short_columns()).apply(obj)
 
     def resolve(self, obj: Any) -> Any:
         """Replace tokens in ``obj`` with the real names and values.

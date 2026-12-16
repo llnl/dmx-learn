@@ -1,6 +1,7 @@
 """Tests for the agent search tools (#236)."""
 
 import json
+import re
 import warnings
 from pathlib import Path
 from typing import Any, Dict, Iterator, Optional, Tuple
@@ -325,6 +326,36 @@ def test_aliased_results_hold_tokens_and_tokens_resolve(tmp_path: Path) -> None:
         json.dumps(store.load_report(steered["report_id"])["steering"])
     )
     assert real_steering["fixed_families"] == {"secret_x": "Gaussian"}
+
+
+def test_short_column_names_never_reach_aliased_results(tmp_path: Path) -> None:
+    """TD-51 (#371): columns ``x`` and ``id`` stay out of every search result."""
+    store, reg = _session(tmp_path, privacy="aliased")
+    case = make_case("redundant_field", seed=0)
+    renames = {case.field_names[0]: "x", case.field_names[1]: "id"}
+    path = tmp_path / "short.csv"
+    frame = pd.DataFrame(case.train, columns=list(case.field_names))
+    frame.rename(columns=renames).to_csv(path, index=False)
+    ds = reg.call("load_table", {"path": str(path)}).data["dataset_id"]
+    sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]
+    model = _mixture(reg, ds, sch)
+    results = {
+        "search": reg.call(
+            "run_structure_search", {"dataset_id": ds, "schema_id": sch, **SEARCH}
+        ).data,
+        "diagnose": reg.call("diagnose_model", {"model_id": model, "seed": 1}).data,
+        "moves": reg.call("propose_moves", {"model_id": model, "seed": 1}).data,
+        "residual": reg.call(
+            "residual_dependence", {"model_id": model, "seed": 1}
+        ).data,
+    }
+    word = re.compile(r"(?<![A-Za-z0-9_/.])(x|id)(?![A-Za-z0-9_=/])")
+    for name, out in results.items():
+        found = word.findall(json.dumps(out))
+        assert not found, (name, found)
+    # the check is not vacuous: the text holds tokens where the names were
+    assert "col_" in json.dumps(results["search"]["report"])
+    assert store.privacy == "aliased"
 
 
 def test_the_calls_are_in_the_experiment_log(tmp_path: Path) -> None:

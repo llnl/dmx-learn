@@ -50,8 +50,8 @@ new node):
 
 | Issue | Slug | Depends on | Status | PR |
 |---|---|---|---|---|
-| #367 Multivariate Gaussian block node | `search-mvn-block` | #234 (done) | In review | #374 |
-| #371 Aliased privacy level and short column names (TD-51) | not set | #236 (done) | Not started | none |
+| #367 Multivariate Gaussian block node | `search-mvn-block` | #234 (done) | Done | #374 |
+| #371 Aliased privacy level and short column names (TD-51) | `alias-short-names` | #236 (done) | In review | #375 |
 | #370 `export_code` for `run_structure_search` models | not set | #236 (done), #367 | Not started | none |
 
 Every dependency outside this epic is already closed. #230 to #238 are done, so
@@ -184,6 +184,9 @@ structure. The playbooks are `playbook-missing-dependence.md`,
 Chosen in #367: `GaussianBlock` in `src/dmx/search/structure.py` (a leaf over
 `Gaussian` fields), built in `build.py` and proposed by `split_blocks` in
 `moves.py`, D32.
+
+Chosen in #371: `Replacer(inline_short=...)` and `AliasMap.short_columns()` in
+`src/dmx/agent/aliases.py`, wired in `PrivacyFilter`, D33. TD-51 is resolved.
 
 ### #237 Synthetic ground-truth benchmark suite
 
