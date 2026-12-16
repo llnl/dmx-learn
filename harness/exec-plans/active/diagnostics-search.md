@@ -50,7 +50,7 @@ new node):
 
 | Issue | Slug | Depends on | Status | PR |
 |---|---|---|---|---|
-| #367 Multivariate Gaussian block node | `search-mvn-block` | #234 (done) | In review | not yet opened |
+| #367 Multivariate Gaussian block node | `search-mvn-block` | #234 (done) | In review | #374 |
 | #371 Aliased privacy level and short column names (TD-51) | not set | #236 (done) | Not started | none |
 | #370 `export_code` for `run_structure_search` models | not set | #236 (done), #367 | Not started | none |
 
