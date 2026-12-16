@@ -32,6 +32,19 @@ All notable changes to dmx-learn are recorded here.
   information), and returns `ComponentHealth` with `.empty`, `.duplicates`,
   `.irrelevant`, `.flagged` and `.to_frame()`. Thresholds are named constants.
   The seed is reported on the result.
+- Deterministic beam search (#234): `dmx.search.structure_search(table, schema,
+  seed=...)` starts from the independence model and mixtures, turns the
+  diagnostics' flags into moves (family swap, change K, drop an irrelevant field,
+  split blocks or tree edge for residual dependence, keyed sharing for group
+  weights), and keeps the best candidates by k-fold held-out log-likelihood (or
+  BIC, AIC, ICL) with a one-standard-error rule. `SearchSteering` forbids move
+  kinds, fixes families, adds start nodes, sets the K range, the objective and
+  the beam, depth, fit and time budgets. Above 100,000 rows it searches a
+  subsample and refits the top candidates on all rows (D11). The same seed gives
+  the same path; the seed is reported. Returns a plain `SearchResult` with every
+  candidate, its parent, the move and the diagnostic numbers behind it
+  (`.lineage()`, `.leaderboard()`, `.to_dict()`). The synthetic suite gains a
+  `structure_search` row.
 - Synthetic ground-truth benchmark suite (#237) in `tests/agent_bench/`: seeded
   generators with planted K, field families, field dependence, group-specific
   weights, anomalies, and an irrelevant field; held-out log-likelihood, adjusted
