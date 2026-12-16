@@ -116,8 +116,11 @@ at ``max_depth``, ``max_fits`` or ``time_budget``; ``result.stopped_by`` says wh
    * - irrelevant field
      - ``drop_field``: move it out of the mixture (``Blocks``)
    * - residual dependence between fields
-     - ``split_blocks``: the fields get their own block; ``tree_edge`` instead
-       when they are integer-coded (``IntegerCategorical``, values ``0..S-1``)
+     - ``split_blocks``: the fields get their own block (a mixture of
+       independent fields, and when every field is ``Gaussian`` also a
+       ``GaussianBlock``, one full-covariance Gaussian with the rest either
+       independent or in the mixture); ``tree_edge`` instead when they are
+       integer-coded (``IntegerCategorical``, values ``0..S-1``)
    * - group-weight divergence
      - ``keyed_sharing``: group weights over shared components (needs a
        ``group_key`` field)

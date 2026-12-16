@@ -45,6 +45,12 @@ All notable changes to dmx-learn are recorded here.
   candidate, its parent, the move and the diagnostic numbers behind it
   (`.lineage()`, `.leaderboard()`, `.to_dict()`). The synthetic suite gains a
   `structure_search` row.
+- Multivariate Gaussian block node (#367): `dmx.search.GaussianBlock(fields)`
+  builds a `MultivariateGaussianEstimator` over two or more `Gaussian` fields
+  (not optional; anything else raises `StructureError`), alone or inside
+  `Mixture` and `Blocks`. `split_blocks` now also proposes it for a flagged
+  Gaussian pair, so `dependent_fields` is fitted with one component for the pair
+  instead of 7. The node JSON version stays 1.
 - SearchReport (#235): `dmx.search.SearchReport.from_result(result)` renders a
   search as a leaderboard with a confidence interval from the held-out folds,
   a lineage tree (every candidate with its move, the diagnostic that proposed it
