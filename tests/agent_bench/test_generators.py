@@ -33,9 +33,15 @@ def test_truth_is_consistent(name: str, seed: int) -> None:
             assert {r[j] for r in case.test} <= {r[j] for r in case.train}
 
 
-def test_unseeded_case_reports_seed() -> None:
-    """A case built without a seed stores the seed that was drawn."""
+def test_unseeded_case_reports_seed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A case built without a seed stores the seed that was drawn.
+
+    The drawn seed is pinned: about 1 in 8 random seeds make a generator raise
+    because a held-out count is unseen in train (TD-32), which made this flaky.
+    """
+    monkeypatch.setattr("dmx.utils.seeding.new_seed", lambda: 12345)
     case = make_case("planted_k")
+    assert case.seed == 12345
     assert make_case("planted_k", seed=case.seed).train == case.train
 
 

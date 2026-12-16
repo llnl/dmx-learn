@@ -4,13 +4,29 @@ This package starts with the structure grammar (:mod:`dmx.search.structure`) and
 the builder that turns a schema and a node into an estimator
 (:mod:`dmx.search.build`). Per-field diagnostics
 (:mod:`dmx.search.field_diagnostics`) and the residual dependence matrix
-(:mod:`dmx.search.residual_dependence`) and the search driver build on them.
+(:mod:`dmx.search.residual_dependence`), component health
+(:mod:`dmx.search.component_health`) and the search driver build on them.
 
 It imports ``dmx.stats``, ``dmx.bstats``, ``dmx.utils`` and ``dmx.tabular``, never
 ``dmx.agent``, and no optional extra at import time.
 """
 
 from dmx.search.build import build_estimator, composite_of, node_fields, node_records
+from dmx.search.component_health import (
+    AMBIGUOUS_FRAC,
+    AMBIGUOUS_P,
+    DUP_KL,
+    IRRELEVANT_MI,
+    MIN_GROUP_DIV,
+    MIN_WEIGHT,
+    N_SAMPLES,
+    ComponentHealth,
+    ComponentPair,
+    EntropySummary,
+    FieldRelevance,
+    GroupDivergence,
+    diagnose_components,
+)
 from dmx.search.field_diagnostics import (
     MIN_GAIN,
     MIN_Z,
@@ -45,6 +61,19 @@ from dmx.search.structure import (
 )
 
 __all__ = [
+    "AMBIGUOUS_FRAC",
+    "AMBIGUOUS_P",
+    "DUP_KL",
+    "IRRELEVANT_MI",
+    "MIN_GROUP_DIV",
+    "MIN_WEIGHT",
+    "N_SAMPLES",
+    "ComponentHealth",
+    "ComponentPair",
+    "EntropySummary",
+    "FieldRelevance",
+    "GroupDivergence",
+    "diagnose_components",
     "MAX_BINS",
     "MAX_SYMBOLS",
     "MIN_GAP",

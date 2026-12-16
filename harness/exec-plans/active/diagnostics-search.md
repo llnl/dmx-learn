@@ -36,7 +36,7 @@ The headline claim is reported with the observed win rate, whatever it is
 |---|---|---|---|---|
 | #230 Per-field fit diagnostics and family-swap suggestions | `diag-per-field` | #208, #214 (done) | Done | #361 |
 | #231 Residual dependence matrix | `diag-residual-mi` | #215 (done) | Done | #364 |
-| #232 Component health diagnostics | `diag-component-health` | #208 (done) | Not started | |
+| #232 Component health diagnostics | `diag-component-health` | #208 (done) | In review | #366 |
 | #233 Structure grammar and candidate builder | `search-structure-grammar` | #216 (done) | Done | #358 |
 | #234 Beam search driver | `search-beam-driver` | #230 to #233; acceptance also needs #237 | Not started | |
 | #235 SearchReport | `search-report` | #234 | Not started | |
@@ -44,9 +44,10 @@ The headline claim is reported with the observed win rate, whatever it is
 | #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Done | #357 |
 | #238 External baselines | `bench-external-baselines` | #237 | Not started | |
 
-Every dependency outside this epic is already closed, so **#232 is unblocked
-now** (#230, #233 and #237 are done, and #231 is done). The roadmap's Progress
-table named only #237 as next; the others were also free.
+Every dependency outside this epic is already closed. #230 to #233 and #237 are
+done or in review, so **#234 is next once #232 lands** (it needs #230 to #233 and
+#237). The roadmap's Progress table named only #237 as next; the others were also
+free.
 
 ## Order
 
@@ -139,6 +140,10 @@ Chosen in #230: `src/dmx/search/field_diagnostics.py` (`diagnose_fields`, D25).
 Chosen in #231: `src/dmx/search/residual_dependence.py` (`residual_dependence`,
 D26). #234 turns `ResidualDependence.flagged` into tree-edge and block moves.
 The shared `composite_of` helper in `build.py` checks the supported node shape.
+
+Chosen in #232: `src/dmx/search/component_health.py` (`diagnose_components`,
+D27). #234 turns `ComponentHealth.empty`, `.duplicates` and `.irrelevant` into
+change-K and drop-field moves.
 
 ### #237 Synthetic ground-truth benchmark suite
 
@@ -320,6 +325,8 @@ PR that acts on them. Known ones, with the owning issue:
   tree nodes, found in #231. Needed by #234 only if it re-diagnoses after such a move.
 - #363, residual dependence on the content of set, sequence, and text fields
   (TD-50), found in #231.
+
+- #365, component health for nodes other than `Mixture(Composite)`, found in #232.
 
 Add each new issue here as `#NNN, what, found in #MMM`.
 
