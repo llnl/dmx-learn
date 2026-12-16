@@ -163,6 +163,58 @@ family, an irrelevant field and group weights; a coupled pair of Gaussian fields
 found as a block but fitted with a many-component mixture, because no family in the
 grammar models a full-covariance Gaussian.
 
+Reading a SearchReport
+----------------------
+
+``SearchReport.from_result(result)`` (#235) turns a ``SearchResult`` into
+something to read. It builds no models and uses no random numbers; it reports the
+seed of the search.
+
+.. code-block:: python
+
+   from dmx.search import SearchReport, structure_search
+
+   result = structure_search(table, schema, seed=1)
+   report = SearchReport.from_result(result)       # ci_level=0.95
+   print(report.to_markdown())                      # text for a reader
+   report.to_json()                                 # versioned JSON, no NaN
+   report.to_frame()                                # the leaderboard
+   store.add_report(report)                         # agent session registry
+
+**Leaderboard.** The final candidates (the refits on all rows after a
+subsample), best score first. ``score`` is the objective per row, higher is
+better. ``se`` is the standard error of the per-row fold scores. The interval is
+``score +/- t * se`` with the Student t value for ``folds - 1`` degrees of
+freedom (4.30 for three folds), so it is wide on purpose. It is ``n/a`` with
+fewer than two folds and for BIC, AIC and ICL, which have no folds.
+``within_1se`` marks candidates within one standard error of the top score:
+those are the ones the one-standard-error rule chooses among, taking the fewest
+parameters.
+
+**Comparable.** ``report.comparable`` is false, and the Markdown starts its
+warnings with "Not comparable", when the leaderboard candidates model different
+sets of fields or were scored on different row counts. Other warnings say that
+the search stopped on a budget, that it ran on a subsample, and which
+candidates could not be scored and why. Read the warnings before the ranking.
+
+**Lineage.** Every candidate appears once, under its parent, with the move, the
+one-line description, the diagnostic that proposed it (``component_health``,
+``field_diagnostics``, ``residual_dependence`` or ``k_neighbor``) with its
+numbers, and the score change against its parent. The chain to the selected
+candidate is marked, and moves the diagnostics proposed but the builder
+rejected are listed under their parent.
+
+**Rationale.** ``report.rationale`` states, from fixed templates, which
+candidate was selected, whether the one-standard-error rule chose a smaller
+model than the top score, and the steps of the selected path. It does not
+interpret the numbers; an agent does that.
+
+**Privacy.** A report holds field names, family names, structure labels and
+numbers. A ``Keyed`` node's group labels are data values, so a label shows only
+their count. Output returned by an agent tool still goes through the privacy
+filter (D8). The report registered with ``SessionStore.add_report`` is stored in
+the local session directory like any other entry.
+
 API
 ---
 
@@ -194,5 +246,9 @@ API
    :member-order: bysource
 
 .. automodule:: dmx.search.beam
+   :members:
+   :member-order: bysource
+
+.. automodule:: dmx.search.report
    :members:
    :member-order: bysource

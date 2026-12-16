@@ -184,6 +184,13 @@ From Python:
    store.lineage(entry.id)      # ancestors first
    store.load_model(entry.id)   # the same model after a restart
 
+A structure search report (``dmx.search.SearchReport``) is registered the same
+way. ``store.add_report(report)`` returns ``"rep_001"`` and writes
+``reports/rep_001.json`` and ``rep_001.md``; ``store.load_report(id)``,
+``store.report_markdown(id)`` and ``store.list_reports()`` read them back. The
+report holds field names and numbers, not data values. The tool that returns a
+report to a model must still pass it through the privacy filter.
+
 Data tools
 ----------
 

@@ -8,6 +8,7 @@ A :class:`SessionStore` owns one session directory::
       schemas/sch_<hash>.json Schema JSON, named by content hash
       models/m_0001/          model.pkl + entry.json
       plots/                  PNG files written by plot tools
+      reports/rep_001.json    structure search reports (JSON and Markdown)
       exports/                scripts written by export_code
       experiment_log.jsonl    append-only record of every tool call
 
@@ -175,7 +176,7 @@ def summarize_result(result: ToolResult) -> Dict[str, Any]:
     return {"fields": fields, "n_images": len(result.images)}
 
 
-class SessionStore:
+class SessionStore:  # pylint: disable=too-many-public-methods
     """A session directory with a dataset, schema, and model registry.
 
     Args:
@@ -195,7 +196,7 @@ class SessionStore:
     ) -> None:
         """Open or create a session directory."""
         self.root = Path(root)
-        for sub in ("datasets", "schemas", "models", "plots"):
+        for sub in ("datasets", "schemas", "models", "plots", "reports"):
             (self.root / sub).mkdir(parents=True, exist_ok=True)
         meta_path = self.root / "session.json"
         if meta_path.exists():
@@ -505,6 +506,68 @@ class SessionStore:
             chain.append(entry)
             current = entry.parent_id
         return chain[::-1]
+
+    # ----------------------------------------------------------- reports
+    def add_report(
+        self,
+        report: Any,
+        *,
+        dataset_id: Optional[str] = None,
+        schema_id: Optional[str] = None,
+    ) -> str:
+        """Register a structure search report (#235).
+
+        Writes ``reports/rep_NNN.json`` and ``rep_NNN.md``. The store needs only
+        ``report.to_dict()`` and ``report.to_markdown()``, so it does not import
+        :mod:`dmx.search`. The report holds field names and numbers, no data
+        values; filtering what a tool returns stays with the privacy filter.
+
+        Args:
+            report: A :class:`dmx.search.report.SearchReport`.
+            dataset_id: Id of the dataset the search ran on.
+            schema_id: Id of the schema the search started from.
+
+        Returns:
+            Id such as ``"rep_001"``.
+        """
+        directory = self.root / "reports"
+        directory.mkdir(parents=True, exist_ok=True)
+        report_id = self._next_id(directory, "rep", 3, "rep_*.json")
+        data = dict(report.to_dict())
+        data.update({"id": report_id, "dataset_id": dataset_id, "schema_id": schema_id})
+        data["registered_at"] = _now()
+        _write_atomic(
+            directory / f"{report_id}.md", report.to_markdown().encode("utf-8")
+        )
+        _write_json(directory / f"{report_id}.json", data)
+        return report_id
+
+    def load_report(self, report_id: str) -> Dict[str, Any]:
+        """Load a registered report as a dict.
+
+        Raises:
+            StoreError: If the id is unknown.
+        """
+        path = self.root / "reports" / f"{report_id}.json"
+        if not path.exists():
+            raise StoreError(f"Unknown report {report_id!r}.")
+        loaded: Dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        return loaded
+
+    def report_markdown(self, report_id: str) -> str:
+        """Return the Markdown of a registered report.
+
+        Raises:
+            StoreError: If the id is unknown.
+        """
+        path = self.root / "reports" / f"{report_id}.md"
+        if not path.exists():
+            raise StoreError(f"Unknown report {report_id!r}.")
+        return path.read_text(encoding="utf-8")
+
+    def list_reports(self) -> List[str]:
+        """Return all report ids, oldest first."""
+        return sorted(p.stem for p in (self.root / "reports").glob("rep_*.json"))
 
     # ----------------------------------------------------- experiment log
     def log_call(
