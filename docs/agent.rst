@@ -489,7 +489,11 @@ effect on the next call.
    ``aliases.json`` in the session directory, so tokens survive a restart and
    are never reused. Local code resolves them with
    ``PrivacyFilter.resolve`` (for exported reports and code); the LLM only ever
-   sees tokens.
+   sees tokens. A column name of one or two characters (``x``, ``id``) is
+   replaced as a whole word inside longer text too, such as a structure label
+   or a report line, so the word "id" in tool prose also becomes a token when
+   a column has that name. Paths, parameter names such as ``k=3`` and names with
+   no letter (``1``) are left alone.
 
 ``full``
    Explicit opt-in. Results pass unchanged and sample rows are allowed.

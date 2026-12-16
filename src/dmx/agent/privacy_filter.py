@@ -160,7 +160,9 @@ class PrivacyFilter:
         redact = {text: REDACTED for text in self._know.protected}
         self._replacers = {
             "summaries": Replacer(redact),
-            "aliased": Replacer({**self.aliases.forward(), **redact}),
+            "aliased": Replacer(
+                {**self.aliases.forward(), **redact}, self.aliases.short_columns()
+            ),
             "full": Replacer({}),
         }
         self._signature = signature

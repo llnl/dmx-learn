@@ -112,6 +112,14 @@ All notable changes to dmx-learn are recorded here.
   scores use the variational posterior of its density, so they are not exactly
   centered.
 
+### Fixed
+
+- Aliased privacy level (#371, TD-51): a column name shorter than three
+  characters (`x`, `id`) is now replaced inside longer strings too, as a whole
+  word, so search tool text (structure labels, reports, warnings) no longer
+  shows it while other columns are tokens. `Replacer` takes `inline_short` and
+  `AliasMap.short_columns()` lists the names.
+
 ## 1.2.0 (2026-12-15)
 
 ### Changed
