@@ -24,6 +24,14 @@ All notable changes to dmx-learn are recorded here.
   (`ResidualDependence`, `.flagged`, `.to_frame()`, `.plot()` under `[viz]`).
   Continuous fields are binned, categorical fields pooled, and set, sequence and
   text fields reduced to their size. The seed is reported on the result.
+- Component health diagnostics (#232): `dmx.search.diagnose_components(table,
+  schema, node)` checks a fitted `Mixture(Composite)` for near-empty components,
+  near-duplicate components (symmetric KL, Monte Carlo and family-generic), the
+  posterior entropy, group-weight divergence for a group field (against a
+  permutation floor), and irrelevant fields (component-field mutual
+  information), and returns `ComponentHealth` with `.empty`, `.duplicates`,
+  `.irrelevant`, `.flagged` and `.to_frame()`. Thresholds are named constants.
+  The seed is reported on the result.
 - Synthetic ground-truth benchmark suite (#237) in `tests/agent_bench/`: seeded
   generators with planted K, field families, field dependence, group-specific
   weights, anomalies, and an irrelevant field; held-out log-likelihood, adjusted

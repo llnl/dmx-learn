@@ -100,6 +100,10 @@ def test_extra_wrappers_name_their_extra(
 ) -> None:
     """Point matplotlib at the viz extra and mcp at the agent extra."""
     monkeypatch.setitem(sys.modules, blocked, None)
+    # An already imported submodule (for example matplotlib.pyplot) would still
+    # import, so block those too.
+    for name in [m for m in sys.modules if m.startswith(blocked + ".")]:
+        monkeypatch.setitem(sys.modules, name, None)
 
     assert callable(require)
     with pytest.raises(ImportError) as exc:
