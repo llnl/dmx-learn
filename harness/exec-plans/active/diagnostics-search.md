@@ -40,7 +40,7 @@ The headline claim is reported with the observed win rate, whatever it is
 | #233 Structure grammar and candidate builder | `search-structure-grammar` | #216 (done) | Done | #358 |
 | #234 Beam search driver | `search-beam-driver` | #230 to #233; acceptance also needs #237 | Done | #368 |
 | #235 SearchReport | `search-report` | #234 | Done | #369 |
-| #236 Agent tools and playbooks | `agent-search-tools` | #226 (done), #235 | Done | PR pending |
+| #236 Agent tools and playbooks | `agent-search-tools` | #226 (done), #235 | Done | #372 |
 | #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Done | #357 |
 | #238 External baselines | `bench-external-baselines` | #237 | Not started | |
 
