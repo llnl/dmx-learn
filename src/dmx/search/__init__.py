@@ -6,7 +6,8 @@ the builder that turns a schema and a node into an estimator
 (:mod:`dmx.search.field_diagnostics`) and the residual dependence matrix
 (:mod:`dmx.search.residual_dependence`), component health
 (:mod:`dmx.search.component_health`) feed the moves
-(:mod:`dmx.search.moves`) of the beam search (:mod:`dmx.search.beam`).
+(:mod:`dmx.search.moves`) of the beam search (:mod:`dmx.search.beam`), and
+:class:`~dmx.search.report.SearchReport` renders a search for a reader.
 
 It imports ``dmx.stats``, ``dmx.bstats``, ``dmx.utils`` and ``dmx.tabular``, never
 ``dmx.agent``, and no optional extra at import time.
@@ -53,6 +54,13 @@ from dmx.search.moves import (
     SearchSteering,
     Skipped,
     propose_moves,
+)
+from dmx.search.report import (
+    REPORT_VERSION,
+    LeaderboardRow,
+    LineageNode,
+    SearchReport,
+    node_label,
 )
 from dmx.search.residual_dependence import (
     MAX_BINS,
@@ -118,6 +126,11 @@ __all__ = [
     "DependencePair",
     "ResidualDependence",
     "residual_dependence",
+    "REPORT_VERSION",
+    "LeaderboardRow",
+    "LineageNode",
+    "SearchReport",
+    "node_label",
     "composite_of",
     "MIN_GAIN",
     "MIN_Z",

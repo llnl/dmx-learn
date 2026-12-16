@@ -45,6 +45,15 @@ All notable changes to dmx-learn are recorded here.
   candidate, its parent, the move and the diagnostic numbers behind it
   (`.lineage()`, `.leaderboard()`, `.to_dict()`). The synthetic suite gains a
   `structure_search` row.
+- SearchReport (#235): `dmx.search.SearchReport.from_result(result)` renders a
+  search as a leaderboard with a confidence interval from the held-out folds,
+  a lineage tree (every candidate with its move, the diagnostic that proposed it
+  and its score change), the reason for the selection (including the
+  one-standard-error rule), and warnings. A report that is not comparable says so
+  in its own text. `.to_dict()`, `.to_json()` and `.to_markdown()` render it, and
+  it holds field names and numbers, never data values. `SessionStore.add_report`
+  registers it in the session (`reports/rep_NNN.json` and `.md`), with
+  `load_report`, `report_markdown` and `list_reports`.
 - Synthetic ground-truth benchmark suite (#237) in `tests/agent_bench/`: seeded
   generators with planted K, field families, field dependence, group-specific
   weights, anomalies, and an irrelevant field; held-out log-likelihood, adjusted
