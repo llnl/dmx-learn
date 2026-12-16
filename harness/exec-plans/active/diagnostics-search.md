@@ -52,7 +52,7 @@ new node):
 |---|---|---|---|---|
 | #367 Multivariate Gaussian block node | `search-mvn-block` | #234 (done) | Done | #374 |
 | #371 Aliased privacy level and short column names (TD-51) | `alias-short-names` | #236 (done) | In review | #375 |
-| #370 `export_code` for `run_structure_search` models | `export-searched-model` | #236 (done), #367 (done) | In review | none yet |
+| #370 `export_code` for `run_structure_search` models | `export-searched-model` | #236 (done), #367 (done) | In review | #377 |
 | #376 `export_code` for winners refit after a subsampled search | `export-refit-winner` | #370 | Not started | none |
 
 Every dependency outside this epic is already closed. #230 to #238 are done, so
