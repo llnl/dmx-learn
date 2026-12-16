@@ -36,18 +36,17 @@ The headline claim is reported with the observed win rate, whatever it is
 |---|---|---|---|---|
 | #230 Per-field fit diagnostics and family-swap suggestions | `diag-per-field` | #208, #214 (done) | Done | #361 |
 | #231 Residual dependence matrix | `diag-residual-mi` | #215 (done) | Done | #364 |
-| #232 Component health diagnostics | `diag-component-health` | #208 (done) | In review | #366 |
+| #232 Component health diagnostics | `diag-component-health` | #208 (done) | Done | #366 |
 | #233 Structure grammar and candidate builder | `search-structure-grammar` | #216 (done) | Done | #358 |
-| #234 Beam search driver | `search-beam-driver` | #230 to #233; acceptance also needs #237 | Not started | |
+| #234 Beam search driver | `search-beam-driver` | #230 to #233; acceptance also needs #237 | Done | #368 |
 | #235 SearchReport | `search-report` | #234 | Not started | |
 | #236 Agent tools and playbooks | `agent-search-tools` | #226 (done), #235 | Not started | |
 | #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Done | #357 |
 | #238 External baselines | `bench-external-baselines` | #237 | Not started | |
 
 Every dependency outside this epic is already closed. #230 to #233 and #237 are
-done or in review, so **#234 is next once #232 lands** (it needs #230 to #233 and
-#237). The roadmap's Progress table named only #237 as next; the others were also
-free.
+done, so **#235 is next once #234 lands** (it needs #234).
+The roadmap's Progress table named only #237 as next; the others were also free.
 
 ## Order
 
@@ -144,6 +143,14 @@ The shared `composite_of` helper in `build.py` checks the supported node shape.
 Chosen in #232: `src/dmx/search/component_health.py` (`diagnose_components`,
 D27). #234 turns `ComponentHealth.empty`, `.duplicates` and `.irrelevant` into
 change-K and drop-field moves.
+
+Chosen in #234: `src/dmx/search/fit.py` (`fit_candidate`, the one fitting
+function), `src/dmx/search/moves.py` (`propose_moves`, `SearchSteering`) and
+`src/dmx/search/beam.py` (`structure_search`, `SearchResult`, `Candidate`), D28.
+#235 renders `SearchResult` (candidates with parent, move, trigger, score, fold
+log-likelihoods and standard error); `dmx.search` keeps the registration out of
+the result, so the agent tool (#236) registers it. The suite's `methods` registry
+gains a `structure_search` row.
 
 ### #237 Synthetic ground-truth benchmark suite
 
@@ -328,10 +335,14 @@ PR that acts on them. Known ones, with the owning issue:
 
 - #365, component health for nodes other than `Mixture(Composite)`, found in #232.
 
-Add each new issue here as `#NNN, what, found in #MMM`.
+- #367, a multivariate Gaussian block node, so `dependent_fields` is fitted with
+  one component per block instead of 7, found in #234.
 
-Note from #237: the suite's `methods` registry holds only `get_dpm_mixture`. The
-search-driver row is added by #234 and the external baselines by #238.
+Expanding `Blocks`, `Keyed` and tree candidates in the search waits on #359, #362
+and #365 (found in #234 as well; no new issue).
+
+Note from #237 and #234: the suite's `methods` registry holds `get_dpm_mixture`
+and `structure_search`. The external baselines are added by #238.
 
 ## Prompt for starting the next issue
 

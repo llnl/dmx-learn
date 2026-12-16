@@ -1,8 +1,8 @@
 """Run methods on synthetic cases and write a results table (#237).
 
 A *method* is a function ``(case, seed) -> MethodResult``. The suite ships the
-``get_dpm_mixture`` baseline. The structure-search driver (#234) and the
-external baselines (#238) register further methods in :data:`METHODS`.
+``get_dpm_mixture`` baseline and the structure search (``structure_search``,
+#234). The external baselines (#238) register further methods in :data:`METHODS`.
 """
 
 from __future__ import annotations
@@ -14,7 +14,17 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+import pandas as pd
 
+from dmx.search import (
+    Blocks,
+    Mixture,
+    Node,
+    SearchSteering,
+    node_records,
+    structure_search,
+)
+from dmx.tabular import Table
 from dmx.utils.automatic import get_dpm_mixture, get_estimator
 from tests.agent_bench.generators import Case, case_names, make_case
 from tests.agent_bench.metrics import (
@@ -28,6 +38,7 @@ __all__ = [
     "Row",
     "METHODS",
     "dpm_baseline",
+    "search_method",
     "run_case",
     "run_suite",
     "to_markdown",
@@ -47,11 +58,14 @@ class MethodResult:
         model: Fitted distribution (must support ``seq_posterior``/density).
         k: Number of components found.
         blocks: Recovered field blocks, or ``None`` if the method has none.
+        transform: Maps case records to the records ``model`` consumes, or
+            ``None`` if the model takes the case's records as they are.
     """
 
     model: Any
     k: int
     blocks: Optional[Tuple[Tuple[int, ...], ...]] = None
+    transform: Optional[Callable[[Sequence[Any]], Sequence[Any]]] = None
 
 
 Method = Callable[[Case, int], MethodResult]
@@ -95,13 +109,82 @@ def dpm_baseline(case: Case, seed: int) -> MethodResult:
     return MethodResult(model, len(model.components))
 
 
-#: Registered methods; later issues add the search driver and the baselines.
-METHODS: Dict[str, Method] = {"get_dpm_mixture": dpm_baseline}
+def _mixture_k(node: Node) -> int:
+    """Largest number of components of any mixture in ``node`` (1 if none)."""
+    ks = [node.k] if isinstance(node, Mixture) else []
+    ks += [_mixture_k(c) for c in node.children()]
+    return max(ks, default=1)
 
 
-def _predict(model: Any, records: Sequence[Any]) -> np.ndarray:
-    enc = model.dist_to_encoder().seq_encode(records)
-    return np.asarray(np.argmax(model.seq_posterior(enc), axis=1))
+def _search_blocks(node: Node, names: Sequence[str]) -> Tuple[Tuple[int, ...], ...]:
+    """Field blocks a node keeps together; one block when it does not split."""
+    if not isinstance(node, Blocks):
+        return (tuple(range(len(names))),)
+    out = []
+    for child in node.children_:
+        fields = set(_child_fields(child))
+        out.append(tuple(i for i, n in enumerate(names) if n in fields))
+    return tuple(b for b in out if b)
+
+
+def _child_fields(node: Node) -> Sequence[str]:
+    fields = getattr(node, "fields", None)
+    if fields is not None:
+        return tuple(fields)
+    return tuple(f for c in node.children() for f in _child_fields(c))
+
+
+def search_method(case: Case, seed: int) -> MethodResult:
+    """Run :func:`dmx.search.structure_search` on the training records of ``case``.
+
+    The case becomes a table and the schema is inferred; a first field planted
+    as a group key (``truth.families[0] == "key"``) is given that role, because
+    the generator documents it. The search runs with its default steering.
+
+    Args:
+        case: Benchmark case.
+        seed: Search seed.
+
+    Returns:
+        The selected model, the largest mixture size in its structure, the field
+        blocks it keeps, and the map from case records to the model's records.
+    """
+    names = list(case.field_names)
+    table = Table(pd.DataFrame(case.train, columns=names))
+    schema = table.infer_schema()
+    if case.truth.families and case.truth.families[0] == "key":
+        schema.set_role(names[0], "group_key")
+    best = structure_search(table, schema, seed=seed, steering=SearchSteering()).best
+
+    def transform(records: Sequence[Any]) -> Sequence[Any]:
+        frame = Table(pd.DataFrame(list(records), columns=names))
+        return node_records(frame, best.schema, best.node)
+
+    return MethodResult(
+        best.model,
+        _mixture_k(best.node),
+        _search_blocks(best.node, [f.name for f in schema]),
+        transform,
+    )
+
+
+#: Registered methods; the external baselines (#238) are added later.
+METHODS: Dict[str, Method] = {
+    "get_dpm_mixture": dpm_baseline,
+    "structure_search": search_method,
+}
+
+
+def _predict(model: Any, records: Sequence[Any]) -> Optional[np.ndarray]:
+    """Most likely component per record, or ``None`` if the model has no single one.
+
+    Independent blocks (a composite of mixtures) have no one latent class, so
+    the adjusted Rand index is not defined for them and is reported as NaN.
+    """
+    if hasattr(model, "seq_posterior"):
+        enc = model.dist_to_encoder().seq_encode(records)
+        return np.asarray(np.argmax(model.seq_posterior(enc), axis=1))
+    return None
 
 
 def run_case(
@@ -123,6 +206,8 @@ def run_case(
         res = method(case, seed)
         elapsed = time.perf_counter() - start
         rec = structure_recovery(res.k, case.truth.k, res.blocks, case.truth.blocks)
+        convert = res.transform or (lambda records: records)
+        labels = _predict(res.model, convert(case.train))
         rows.append(
             Row(
                 case.name,
@@ -130,9 +215,11 @@ def run_case(
                 seed,
                 case.truth.k,
                 res.k,
-                heldout_ll_per_row(res.model, case.test),
-                adjusted_rand_index(
-                    case.truth.labels_train, _predict(res.model, case.train)
+                heldout_ll_per_row(res.model, convert(case.test)),
+                (
+                    float("nan")
+                    if labels is None
+                    else adjusted_rand_index(case.truth.labels_train, labels)
                 ),
                 rec.score,
                 rec.k_exact,

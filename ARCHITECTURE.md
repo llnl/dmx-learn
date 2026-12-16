@@ -11,7 +11,7 @@ non-goals are in [`docs/scope.rst`](docs/scope.rst).
 ```
  Layer 4  dmx.agent     MCP server, session, registry, tools      (done: #218)
  Layer 3  dmx.explore   profiles, queries, anomalies, embeddings  (planned: #239)
- Layer 2  dmx.search    scoring + structure search, SearchReport  (started: #233)
+ Layer 2  dmx.search    grammar, diagnostics, beam search; SearchReport  (#233 to #234 done; #235 next)
  Layer 1  dmx.tabular   load_table, Schema/FieldSpec, to_records  (done: #211)
  ───────────────────────────────────────────────────────────────────────────────
  Layer 0  engine (exists)

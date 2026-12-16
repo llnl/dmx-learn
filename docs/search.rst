@@ -4,9 +4,10 @@ Structure search
 ================
 
 ``dmx.search`` is the layer above :mod:`dmx.tabular` that describes and builds
-model structures. It currently holds the **structure grammar** and its builder,
-**per-field diagnostics**, and the **residual dependence matrix**; the search
-driver builds on them (Epic 5, #229).
+model structures. It holds the **structure grammar** and its builder,
+**per-field diagnostics**, the **residual dependence matrix**, **component
+health**, and the **beam search** that turns their flags into moves (Epic 5,
+#229).
 
 A *structure node* says how the modeled fields of a schema are arranged into one
 model. Nodes are frozen dataclasses that compare by value and round-trip through
@@ -71,6 +72,97 @@ The diagnostics are in-sample, since they describe the fitted structure. A fitte
 and is stored on the result (``health.seed``); ``None`` draws one (see
 :ref:`seeds`). The result holds numbers only; the agent explains them.
 
+Beam search
+-----------
+
+``structure_search(table, schema, seed=...)`` looks for a structure that fits a
+table. Code drives it and the caller steers it (decision D2): no language model
+is needed for a correct result.
+
+.. code-block:: python
+
+   from dmx.search import SearchSteering, structure_search
+
+   result = structure_search(
+       table, schema, seed=7,
+       steering=SearchSteering(k_range=(2, 6), forbid=("keyed_sharing",),
+                               max_fits=30),
+   )
+   result.best.node            # the selected structure node
+   result.lineage()            # root -> selected, each with the move that made it
+   result.leaderboard()        # scored candidates, best first, with fold SEs
+
+The search starts from the independence model and mixtures at ``K = 2, 4, 8``
+(inside ``k_range``). It runs the diagnostics on the best ``beam_width``
+candidates, turns their flags into moves, fits and scores the results, and keeps
+the best ``beam_width``. It stops when nothing new is proposed (``converged``) or
+at ``max_depth``, ``max_fits`` or ``time_budget``; ``result.stopped_by`` says which.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Diagnostic
+     - Move
+   * - per-field swap suggestion
+     - ``swap_family``: change that field's family (and role)
+   * - near-empty or duplicate components
+     - ``change_k``: fewer components
+   * - high posterior entropy
+     - ``change_k``: one more component
+   * - none (K neighbors)
+     - ``change_k``: ``K - 1`` and ``K + 1``, judged by score alone, because the
+       ladder at the roots is coarse
+   * - irrelevant field
+     - ``drop_field``: move it out of the mixture (``Blocks``)
+   * - residual dependence between fields
+     - ``split_blocks``: the fields get their own block; ``tree_edge`` instead
+       when they are integer-coded (``IntegerCategorical``, values ``0..S-1``)
+   * - group-weight divergence
+     - ``keyed_sharing``: group weights over shared components (needs a
+       ``group_key`` field)
+
+Each candidate records the move and the diagnostic numbers that proposed it
+(``candidate.move.trigger``). A move the builder rejects is dropped and listed in
+``result.skipped`` with the reason.
+
+**Scoring.** The default objective is k-fold held-out log-likelihood per row
+(``k_folds=3``), with every candidate scored on the same folds. The selected
+candidate follows the one-standard-error rule: among candidates within one
+standard error of the best score, the one with the fewest parameters wins.
+``"bic"``, ``"aic"`` and ``"icl"`` are options (ICL needs a single latent class,
+so it leaves a ``Composite`` or ``Blocks`` candidate ``unscorable``, with the
+reason on the candidate).
+
+**Steering** is a ``SearchSteering``: ``forbid`` (move kinds), ``fixed_families``
+(a field's family is set at every root and never swapped), ``start_nodes`` (extra
+roots, which is how a structure is pinned), ``k_range``, ``objective``,
+``beam_width``, ``max_depth``, ``max_fits``, ``time_budget``.
+
+**Seeds.** ``seed`` is reported on the result (and as a ``"start"`` progress
+event); ``None`` draws one. Every fit and diagnostic takes a seed derived from the
+search seed and the candidate's structure, so a candidate's result does not depend
+on when the search reached it and the same seed gives the same path. ``max_fits``
+is a deterministic stop. ``time_budget`` is wall-clock, so where it cuts a run can
+differ between runs.
+
+**Scale.** Above ``SCALE_ROWS`` (100,000) rows the search runs on a seeded
+subsample of ``SUBSAMPLE_ROWS`` (20,000) rows and refits the best ``REFIT_TOP``
+(3) candidates on all rows, starting from the subsample fit. ``result.subsampled``
+says so, and the leaderboard then lists the refits.
+
+**Limits.** Only ``Composite`` and ``Mixture(Composite)`` candidates have
+diagnostics (#359, #362, #365), so a candidate with ``Blocks``, ``Keyed`` or a
+tree is scored but not expanded further. Warm starts are used only for the refit
+on all rows (the structure changes with every other move, so there is no model to
+start from). ``result.fits`` counts candidates; the diagnostics' own fits are not
+counted, so use ``time_budget`` to bound total time. Pinned moves are expressed as
+``start_nodes`` and ``fixed_families``. On the synthetic suite
+(``_benchmarks/synthetic_suite.md``) the search recovers the planted K, a wrong
+family, an irrelevant field and group weights; a coupled pair of Gaussian fields is
+found as a block but fitted with a many-component mixture, because no family in the
+grammar models a full-covariance Gaussian.
+
 API
 ---
 
@@ -90,5 +182,17 @@ API
    :member-order: bysource
 
 .. automodule:: dmx.search.component_health
+   :members:
+   :member-order: bysource
+
+.. automodule:: dmx.search.fit
+   :members:
+   :member-order: bysource
+
+.. automodule:: dmx.search.moves
+   :members:
+   :member-order: bysource
+
+.. automodule:: dmx.search.beam
    :members:
    :member-order: bysource
