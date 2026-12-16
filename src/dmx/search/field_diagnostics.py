@@ -40,8 +40,8 @@ import pandas as pd
 from numpy.random import RandomState
 
 from dmx.arithmetic import maxrandint
-from dmx.search.build import build_estimator, node_fields, node_records
-from dmx.search.structure import Composite, Mixture, Node, StructureError
+from dmx.search.build import build_estimator, composite_of, node_fields, node_records
+from dmx.search.structure import Mixture, Node, StructureError
 from dmx.tabular.families import available_candidates
 from dmx.tabular.families import build_estimator as build_field_estimator
 from dmx.tabular.families import effective_family
@@ -213,19 +213,6 @@ class FieldDiagnostics:
                 "reason",
             ],
         )
-
-
-def _supported(node: Node) -> Composite:
-    """Return the ``Composite`` of a supported node or raise."""
-    if isinstance(node, Composite):
-        return node
-    if isinstance(node, Mixture) and isinstance(node.child, Composite):
-        return node.child
-    raise StructureError(
-        f"Per-field diagnostics support Composite and Mixture(Composite), not "
-        f"{type(node).__name__}"
-        f"{'(' + type(node.child).__name__ + ')' if isinstance(node, Mixture) else ''}."
-    )
 
 
 def _field_log_densities(model: Any, records: Sequence[Any], mixture: bool) -> Any:
@@ -449,7 +436,7 @@ def diagnose_fields(
         SchemaError: If a given candidate is not valid for the field's role.
         ValueError: If ``k_folds`` is outside ``[2, len(table)]``.
     """
-    inner = _supported(node)
+    inner = composite_of(node, "Per-field diagnostics")
     names = node_fields(schema, inner)
     n = len(table)
     if not 2 <= k_folds <= n:

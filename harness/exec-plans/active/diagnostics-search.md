@@ -4,7 +4,7 @@ kind: exec-plan
 epic: "#229"
 plan: harness/exec-plans/active/expert-agent.md
 issues_file: harness/exec-plans/active/expert-agent-issues.md
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 
 # Epic 5: Diagnostics and structure search (1.3), exec plan
@@ -34,8 +34,8 @@ The headline claim is reported with the observed win rate, whatever it is
 
 | Issue | Slug | Depends on | Status | PR |
 |---|---|---|---|---|
-| #230 Per-field fit diagnostics and family-swap suggestions | `diag-per-field` | #208, #214 (done) | In review | #361 |
-| #231 Residual dependence matrix | `diag-residual-mi` | #215 (done) | Not started | |
+| #230 Per-field fit diagnostics and family-swap suggestions | `diag-per-field` | #208, #214 (done) | Done | #361 |
+| #231 Residual dependence matrix | `diag-residual-mi` | #215 (done) | Done | #364 |
 | #232 Component health diagnostics | `diag-component-health` | #208 (done) | Not started | |
 | #233 Structure grammar and candidate builder | `search-structure-grammar` | #216 (done) | Done | #358 |
 | #234 Beam search driver | `search-beam-driver` | #230 to #233; acceptance also needs #237 | Not started | |
@@ -44,9 +44,9 @@ The headline claim is reported with the observed win rate, whatever it is
 | #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Done | #357 |
 | #238 External baselines | `bench-external-baselines` | #237 | Not started | |
 
-Every dependency outside this epic is already closed, so **#231 and #232
-are unblocked now** (#233 and #237 are done, and #230 is in review). The roadmap's Progress table named only
-#237 as next; the others were also free.
+Every dependency outside this epic is already closed, so **#232 is unblocked
+now** (#230, #233 and #237 are done, and #231 is done). The roadmap's Progress
+table named only #237 as next; the others were also free.
 
 ## Order
 
@@ -135,6 +135,10 @@ one node to another.
 
 Chosen in #230: `src/dmx/search/field_diagnostics.py` (`diagnose_fields`, D25).
 #234 turns `FieldDiagnostics.suggestions` into family-swap moves.
+
+Chosen in #231: `src/dmx/search/residual_dependence.py` (`residual_dependence`,
+D26). #234 turns `ResidualDependence.flagged` into tree-edge and block moves.
+The shared `composite_of` helper in `build.py` checks the supported node shape.
 
 ### #237 Synthetic ground-truth benchmark suite
 
@@ -311,6 +315,11 @@ PR that acts on them. Known ones, with the owning issue:
 - #360, an in-structure swap check (refit the whole node with the
   swapped family) as a confirmation step, found in #230. Do it if #234 finds the
   single-field evidence insufficient.
+
+- #362, residual dependence for `Blocks`, `Coupled`, `Hierarchical`, `Keyed`, and
+  tree nodes, found in #231. Needed by #234 only if it re-diagnoses after such a move.
+- #363, residual dependence on the content of set, sequence, and text fields
+  (TD-50), found in #231.
 
 Add each new issue here as `#NNN, what, found in #MMM`.
 

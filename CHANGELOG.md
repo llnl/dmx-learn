@@ -17,6 +17,13 @@ All notable changes to dmx-learn are recorded here.
   (including the `continuous`/`positive_continuous` swap), and returns a ranked
   list of family-swap suggestions with evidence (`FieldDiagnostics`,
   `.suggestions`, `.to_frame()`). The seed is reported on the result.
+- Residual dependence matrix (#231): `dmx.search.residual_dependence(table,
+  schema, node)` compares pairwise mutual information in the data with the MI a
+  fitted `Composite` or `Mixture(Composite)` implies (sampled from the model),
+  with a parametric-bootstrap noise floor, and returns the gap matrix
+  (`ResidualDependence`, `.flagged`, `.to_frame()`, `.plot()` under `[viz]`).
+  Continuous fields are binned, categorical fields pooled, and set, sequence and
+  text fields reduced to their size. The seed is reported on the result.
 - Synthetic ground-truth benchmark suite (#237) in `tests/agent_bench/`: seeded
   generators with planted K, field families, field dependence, group-specific
   weights, anomalies, and an irrelevant field; held-out log-likelihood, adjusted
