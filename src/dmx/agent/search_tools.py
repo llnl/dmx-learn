@@ -272,6 +272,7 @@ def register_search_tools(
                 "tool": SEARCH_TOOL,
                 "seed": result.seed,
                 "node": best.node.to_dict(),
+                "stage": best.stage,
                 "report_id": report_id,
                 "start_schema_id": schema_id,
                 "steering": steering.to_dict(),

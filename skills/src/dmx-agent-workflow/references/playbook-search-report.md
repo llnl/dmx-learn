@@ -61,4 +61,5 @@ them and add your reading; do not replace them.
 - The limits. The winning model is registered (`model_id`) with its schema
   (`schema_id`). `diagnose_model` and `residual_dependence` read it only when its
   structure is a `Composite` or a mixture of one; for a model with blocks
-  they say so. `export_code` cannot write a searched structure yet.
+  they say so. `export_code` writes the winning structure as a script that refits it with the
+  same seeds (not a search); it refuses a winner refit after a subsampled search.

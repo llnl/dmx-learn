@@ -52,10 +52,11 @@ new node):
 |---|---|---|---|---|
 | #367 Multivariate Gaussian block node | `search-mvn-block` | #234 (done) | Done | #374 |
 | #371 Aliased privacy level and short column names (TD-51) | `alias-short-names` | #236 (done) | In review | #375 |
-| #370 `export_code` for `run_structure_search` models | not set | #236 (done), #367 | Not started | none |
+| #370 `export_code` for `run_structure_search` models | `export-searched-model` | #236 (done), #367 (done) | In review | #377 |
+| #376 `export_code` for winners refit after a subsampled search | `export-refit-winner` | #370 | Not started | none |
 
 Every dependency outside this epic is already closed. #230 to #238 are done, so
-only the close-out PR is left (see "Closing the epic"). It also needs the
+only the follow-ups and the close-out PR are left (see "Closing the epic"). It also needs the
 live-model run for #236 (see "Follow-ups").
 The roadmap's Progress table named only #237 as next; the others were also free.
 
@@ -184,6 +185,9 @@ structure. The playbooks are `playbook-missing-dependence.md`,
 Chosen in #367: `GaussianBlock` in `src/dmx/search/structure.py` (a leaf over
 `Gaussian` fields), built in `build.py` and proposed by `split_blocks` in
 `moves.py`, D32.
+
+Chosen in #370: `render_script` in `src/dmx/agent/export_tools.py` renders a searched
+model with `_render_search`, and `fit_config` gains `stage`, D34.
 
 Chosen in #371: `Replacer(inline_short=...)` and `AliasMap.short_columns()` in
 `src/dmx/agent/aliases.py`, wired in `PrivacyFilter`, D33. TD-51 is resolved.
@@ -378,9 +382,11 @@ PR that acts on them. Known ones, with the owning issue:
 Expanding `Blocks`, `Keyed` and tree candidates in the search waits on #359, #362
 and #365 (found in #234 as well; no new issue).
 
-- #370, `export_code` for models from `run_structure_search`, found in #236
-  (the tool refuses them with a clear error today). Diagnosing a search winner
-  with blocks, keys or a tree waits on #359, #362 and #365.
+- #370, `export_code` for models from `run_structure_search`, found in #236.
+  Done (D34). Diagnosing a search winner with blocks, keys or a tree waits on
+  #359, #362 and #365.
+- #376, `export_code` for a winner refit after a subsampled search, found in
+  #370: its warm start cannot be recreated, so the tool refuses it (D34).
 
 Note from #237 and #234: the suite's `methods` registry holds `get_dpm_mixture`
 and `structure_search`. The external baselines (#238) are not in it: they need

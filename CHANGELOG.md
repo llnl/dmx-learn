@@ -71,8 +71,8 @@ All notable changes to dmx-learn are recorded here.
   heatmap). Every tool takes a seed and reports it, and results pass through the
   privacy filter. New playbooks in `dmx-agent-workflow`: detecting missing
   dependence, reading a search report and steering the search; the keys playbook
-  says what the `keyed_sharing` move does. `export_code` refuses a searched
-  model with a message that says why. The exploration tools read a searched
+  says what the `keyed_sharing` move does. `export_code` refused a searched
+  model at first (supported in #370). The exploration tools read a searched
   model's records through its structure node.
 - External baselines (#238) for the synthetic suite, in `tests/agent_bench/` (not
   in `src/dmx`): one-hot sklearn `GaussianMixture` and `BayesianGaussianMixture`
@@ -119,6 +119,14 @@ All notable changes to dmx-learn are recorded here.
   word, so search tool text (structure labels, reports, warnings) no longer
   shows it while other columns are tokens. `Replacer` takes `inline_short` and
   `AliasMap.short_columns()` lists the names.
+
+- `export_code` for models from `run_structure_search` (#370, D34): the script
+  applies the winning schema, builds the winning structure node (blocks
+  included) and refits it with `dmx.search.fit_candidate` and the recorded
+  seeds, then prints `train_ll` and `search_score`, which equal the stored
+  scores. `fit_config` of a searched model gains `stage`; a winner refit after
+  a subsampled search is refused with the cause (its warm start cannot be
+  recreated). `expected` gains `search_score` for a searched model.
 
 ## 1.2.0 (2026-12-15)
 

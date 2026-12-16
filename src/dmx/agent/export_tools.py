@@ -13,6 +13,11 @@ goes through the filter like any other output: at the ``aliased`` level it
 shows tokens, and :meth:`dmx.agent.privacy_filter.PrivacyFilter.resolve` maps
 it back.
 
+A model from ``run_structure_search`` is exported as the one candidate that won,
+not as a search: the script applies the winning schema, builds the winning
+structure node, and calls :func:`dmx.search.fit_candidate` with the recorded seeds
+(D34).
+
 The generated text is formatted for black (line length 88), isort (black
 profile), and the repository's pylint, mypy, and pydocstyle settings.
 """
@@ -26,6 +31,7 @@ from typing import Any, Dict, List, Mapping, Optional
 
 from dmx.agent.data_tools import guard
 from dmx.agent.registry import Tool, ToolError, ToolRegistry, ToolResult
+from dmx.agent.search_tools import SEARCH_TOOL
 from dmx.agent.store import DatasetEntry, ModelEntry, SessionStore
 from dmx.agent.version import dmx_version
 from dmx.tabular import Schema
@@ -95,6 +101,27 @@ def _schema_literal(schema: Schema) -> List[str]:
     return lines
 
 
+def _is_search(config: Mapping[str, Any]) -> bool:
+    return config.get("tool") == SEARCH_TOOL
+
+
+def _search_imports(from_pickle: bool) -> List[str]:
+    third = ["import pandas as pd", ""] if from_pickle else []
+    own = [
+        "from dmx.search import Fit, Node, derive_seed, fit_candidate",
+        "from dmx.tabular import Schema, load_table",
+        "from dmx.utils.scores import heldout_log_likelihood",
+    ]
+    return [
+        "import json",
+        "import math",
+        "from typing import Optional",
+        "",
+        *third,
+        *own,
+    ]
+
+
 def _imports(config: Mapping[str, Any], from_pickle: bool) -> List[str]:
     structure = config["structure"]
     stdlib = ["import json", "import math"]
@@ -113,6 +140,26 @@ def _imports(config: Mapping[str, Any], from_pickle: bool) -> List[str]:
         own.append("from dmx.utils.estimation import best_of")
     own.append("from dmx.utils.scores import heldout_log_likelihood")
     return [*stdlib, "", *third, "", *own]
+
+
+def _search_constants(
+    entry: ModelEntry, config: Mapping[str, Any], dataset: DatasetEntry, path: str
+) -> List[str]:
+    """Constants of a searched model's script: seeds, objective, folds, node."""
+    steering = config["steering"]
+    node = _literal(config["node"])
+    node[0] = f"NODE = {node[0]}"
+    return [
+        *_string_assignment("DATA_PATH", path),
+        f"EXPECTED_ROWS = {dataset.n_rows}",
+        f"SEARCH_SEED = {config['seed']}",
+        f"SEED = {entry.seed}",
+        f"OBJECTIVE = {json.dumps(steering['objective'])}",
+        f"K_FOLDS = {steering['k_folds']}",
+        f"MAX_ITS = {steering['max_its']}",
+        "",
+        *node,
+    ]
 
 
 def _constants(
@@ -228,12 +275,11 @@ _MAIN_STATS = """    model = fit(schema.to_estimator(STRUCTURE, K), train, val)
 
 _MAIN_AUTO = """    return fit(train), train, val"""
 
-_REPORT = '''def finite(value: float) -> Optional[float]:
+_FINITE = '''def finite(value: float) -> Optional[float]:
     """Return ``value``, or None if it is NaN or infinite."""
-    return value if math.isfinite(value) else None
+    return value if math.isfinite(value) else None'''
 
-
-def main() -> None:
+_REPORT = '''def main() -> None:
     """Fit the model and print its log-likelihoods as JSON."""
     model, train, val = run()
     held_out = None
@@ -250,6 +296,81 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()'''
+
+_RUN_SEARCH = '''def run() -> Fit:
+    """Load the data, apply the winning schema, and refit the winning structure."""
+{load}
+    if len(table) != EXPECTED_ROWS:
+        raise SystemExit(
+            f"{{DATA_PATH}} has {{len(table)}} rows; expected {{EXPECTED_ROWS}}."
+        )
+    return fit_candidate(
+        table,
+        Schema.from_dict(SCHEMA),
+        Node.from_dict(NODE),
+        seed=SEED,
+        objective=OBJECTIVE,
+        k_folds=K_FOLDS,
+        max_its=MAX_ITS,
+        fold_seed=derive_seed(SEARCH_SEED, "folds"),
+    )'''
+
+_REPORT_SEARCH = '''def main() -> None:
+    """Refit the model and print its scores as JSON."""
+    fit = run()
+    train = heldout_log_likelihood(fit.model, fit.records)
+    report = {
+        "model_id": MODEL_ID,
+        "seed": SEED,
+        "train_ll": finite(train.log_likelihood),
+        "heldout_ll": None,
+        "search_score": finite(fit.score),
+    }
+    print(json.dumps(report))
+
+
+if __name__ == "__main__":
+    main()'''
+
+
+def _render_search(
+    entry: ModelEntry,
+    schema: Schema,
+    dataset: DatasetEntry,
+    data_path: str,
+    from_pickle: bool,
+) -> str:
+    """Render the script that refits the winning candidate of a search."""
+    config = entry.fit_config or {}
+    if config.get("stage", "search") != "search":
+        raise ToolError(
+            f"Model {entry.id!r} is a search winner refit on all rows after a "
+            "subsampled search (a warm start from the subsample fit), and the "
+            "script cannot recreate that start, so it could not match the stored "
+            "scores. Its structure node and seed are in the search report "
+            f"({config.get('report_id')}); to rebuild it by hand use "
+            "dmx.search.build_estimator."
+        )
+    head = [
+        f'"""Refit dmx model {entry.id} (searched structure) with its seed.',
+        "",
+        f"Exported by dmx-mcp (dmx-learn {dmx_version()}). The script loads the data,",
+        "applies the winning schema, builds the winning structure node, and refits",
+        "it with the seeds and folds the search used. It does not rerun the search",
+        f"(report {config.get('report_id')}). It prints the log-likelihoods as JSON;",
+        f"they match the scores stored for {entry.id} in the session registry.",
+        '"""',
+        "",
+        *_search_imports(from_pickle),
+        "",
+        f"MODEL_ID = {json.dumps(entry.id)}",
+        *_search_constants(entry, config, dataset, data_path),
+        "",
+        *_schema_literal(schema),
+    ]
+    load = _LOAD_PICKLE if from_pickle else _LOAD_FILE
+    body = [_FINITE, _RUN_SEARCH.format(load=load), _REPORT_SEARCH]
+    return "\n".join(head) + "\n\n\n" + "\n\n\n".join(body) + "\n"
 
 
 def render_script(
@@ -280,13 +401,8 @@ def render_script(
             f"Model {entry.id!r} was not fitted by fit_model or auto_model, so "
             "there is no recipe to export."
         )
-    if config.get("tool") == "run_structure_search":
-        raise ToolError(
-            f"Model {entry.id!r} came from run_structure_search, and export_code "
-            "cannot render a searched structure yet. Its structure node and "
-            "seed are in the search report (see the report's seed and lineage); "
-            "to rebuild it by hand use dmx.search.build_estimator."
-        )
+    if _is_search(config):
+        return _render_search(entry, schema, dataset, data_path, from_pickle)
     auto = config["structure"] == "auto_dpm"
     head = [
         f'"""Refit dmx model {entry.id} ({config["structure"]}) with its seed.',
@@ -312,6 +428,7 @@ def render_script(
         _SPLIT,
         fit,
         main_head + "\n" + (_MAIN_AUTO if auto else _MAIN_STATS),
+        _FINITE,
         _REPORT,
     ]
     return "\n".join(head) + "\n\n\n" + "\n\n\n".join(body) + "\n"
@@ -361,6 +478,8 @@ def register_export_tools(registry: ToolRegistry, store: SessionStore) -> ToolRe
             "train_ll": scores.get("train_ll"),
             "heldout_ll": scores.get("heldout_ll"),
         }
+        if _is_search(entry.fit_config or {}):
+            expected["search_score"] = scores.get("search_score")
         return ToolResult(
             data={
                 "model_id": entry.id,
@@ -378,10 +497,10 @@ def register_export_tools(registry: ToolRegistry, store: SessionStore) -> ToolRe
         Tool(
             "export_code",
             "Write a standalone Python script that refits a registered model "
-            "(loads the data, applies the schema, builds the estimator, fits "
-            "with the recorded seed) and prints its log-likelihoods, which "
-            "match the registered scores. The file has real column names; the "
-            "returned code follows the session's privacy level.",
+            "(loads the data, applies the schema, builds the estimator or the "
+            "searched structure, fits with the recorded seed) and prints its "
+            "log-likelihoods, which match the registered scores. The file has real "
+            "column names; the returned code follows the session's privacy level.",
             {
                 "type": "object",
                 "properties": {

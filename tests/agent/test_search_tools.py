@@ -259,8 +259,8 @@ def test_a_searched_model_with_blocks_is_not_diagnosed_but_says_why(
         reg.call("diagnose_model", {"model_id": data["model_id"]})
     out = reg.call("propose_moves", {"model_id": data["model_id"], "seed": 1}).data
     assert out["moves"] == [] and out["skipped"]  # leaf of the search, with the reason
-    with pytest.raises(ToolError, match="export_code cannot render"):
-        reg.call("export_code", {"model_id": data["model_id"]})
+    out = reg.call("export_code", {"model_id": data["model_id"]}).data  # D34
+    assert "fit_candidate" in out["code"]
 
 
 def test_unsupported_models_and_bad_arguments_raise_tool_errors(
