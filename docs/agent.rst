@@ -335,7 +335,7 @@ Exporting a fit
 
 ``export_code(model_id, filename=None)``
    Write a standalone Python script that refits a model registered by
-   ``fit_model`` or ``auto_model``. The script uses only public dmx APIs: it
+   ``fit_model``, ``auto_model`` or ``run_structure_search``. The script uses only public dmx APIs: it
    loads the data (``dmx.tabular.load_table``), applies the schema embedded in
    the script (``Schema.from_dict``), builds the estimator
    (``Schema.to_estimator``), and fits with the recorded seed, restarts,
@@ -357,6 +357,19 @@ Exporting a fit
    ``PrivacyFilter.resolve`` maps it back to the file's text. The script is
    formatted for black, isort, pylint, mypy, and pydocstyle with this
    repository's settings.
+
+   A model from ``run_structure_search`` is exported as the one candidate that
+   won, not as a search: the script applies the winning schema, builds the
+   winning structure node (blocks, keys and trees included), and calls
+   :func:`dmx.search.fit_candidate` with the model's seed, the search seed
+   (for the folds), the objective, the folds and ``max_its`` from its
+   ``fit_config``. It prints ``train_ll``, ``heldout_ll`` (``null``: no
+   validation split) and ``search_score`` (the cross-validated score), which
+   equal the stored scores, and ``run()`` returns the :class:`~dmx.search.fit.Fit`.
+   It does not rerun the search. When the search ran on a subsample (above
+   100,000 rows) the winner is a refit on all rows that starts from the
+   subsample fit; the script cannot recreate that start, so ``export_code``
+   refuses that model and names the report.
 
 .. code-block:: console
 
@@ -388,8 +401,7 @@ by ``fit_model`` with structure ``composite`` or ``mixture``, or by
    budgets (``max_fits`` is reproducible, ``time_budget`` is not). The model's
    scores are cross-validated on all rows, so ``compare_models`` marks them not
    comparable with a ``fit_model`` split. The model's ``fit_config`` holds the
-   winning structure node. ``export_code`` does not render searched structures
-   yet and says so.
+   winning structure node and its stage, and ``export_code`` renders it (D34).
 
 ``diagnose_model(model_id, k_folds=5, n_samples=200, group_field=None, seed=None)``
    :func:`~dmx.search.field_diagnostics.diagnose_fields` for the fields (the

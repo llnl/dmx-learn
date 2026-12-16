@@ -54,7 +54,7 @@ names the supported shapes.
 
 | Tool | Arguments | Returns and notes |
 |---|---|---|
-| `export_code(model_id*, filename)` | models from `fit_model` or `auto_model` only; a model from `run_structure_search` is refused | `code` (tokens at the `aliased` level), the saved path, and the `expected` log-likelihoods the script prints. |
+| `export_code(model_id*, filename)` | models from `fit_model`, `auto_model` or `run_structure_search` (the winner, not the search; refused if it was refit after a subsampled search) | `code` (tokens at the `aliased` level), the saved path, and the `expected` log-likelihoods the script prints. |
 
 ## Seeds
 

@@ -13,6 +13,7 @@ import pytest
 from dmx.agent import PrivacyFilter, SessionStore, ToolError, default_registry
 from dmx.agent.export_tools import render_script
 from dmx.tabular import load_table
+from tests.agent_bench.generators import make_case
 
 ROOT = Path(__file__).resolve().parents[2]
 MALWARE = ROOT / "data" / "malware" / "malware_conditional_train.csv"
@@ -263,3 +264,136 @@ def test_aliased_result_shows_tokens_but_the_file_has_real_names(
     assert PrivacyFilter(store).resolve(out["code"]) == on_disk
     # and the real-name script on disk still reproduces the model
     assert _run(out["path"])["train_ll"] == store.model_entry(mid).scores["train_ll"]
+
+
+# ---------------------------------------------------- searched models (#370)
+def _searched(
+    tmp_path: Path,
+    case: str,
+    privacy: Optional[str] = None,
+    family: Optional[Dict[str, str]] = None,
+    **steer: Any,
+) -> Any:
+    """Run a search on a synthetic case; return the store, registry and result.
+
+    ``family`` sets a starting family per field (a deliberately wrong one makes
+    the search swap it).
+    """
+    store, reg = _session(tmp_path, privacy)
+    data = make_case(case, seed=0)
+    path = tmp_path / f"{case}.csv"
+    pd.DataFrame(data.train, columns=data.field_names).to_csv(path, index=False)
+    ds = reg.call("load_table", {"path": str(path)}).data["dataset_id"]
+    sch = reg.call("propose_schema", {"dataset_id": ds}).data["schema_id"]
+    if family:
+        edits = [{"field": f, "family": v} for f, v in family.items()]
+        sch = reg.call("update_schema", {"schema_id": sch, "edits": edits}).data
+        sch = sch["schema_id"]
+    args = {"dataset_id": ds, "schema_id": sch, "max_fits": 12, "seed": 1, **steer}
+    return store, reg, reg.call("run_structure_search", args).data
+
+
+def _assert_reproduced(store: Any, reg: Any, result: Any) -> Dict[str, Any]:
+    out = reg.call("export_code", {"model_id": result["model_id"]}).data
+    report = _run(out["path"])
+    scores = store.model_entry(result["model_id"]).scores
+    assert report["model_id"] == result["model_id"]
+    assert report["seed"] == store.model_entry(result["model_id"]).seed
+    assert report["train_ll"] == scores["train_ll"]  # exact, not approximate
+    assert report["search_score"] == scores["search_score"]
+    assert report["heldout_ll"] is None
+    assert out["expected"] == {
+        "train_ll": scores["train_ll"],
+        "heldout_ll": None,
+        "search_score": scores["search_score"],
+    }
+    return dict(out)
+
+
+def test_script_reproduces_a_searched_model_with_a_block(tmp_path: Path) -> None:
+    """Acceptance (#370): the printed values match the stored ones, with blocks."""
+    store, reg, result = _searched(tmp_path, "dependent_fields")
+    assert "GaussianBlock" in result["structure"]
+    out = _assert_reproduced(store, reg, result)
+    assert "fit_candidate" in out["code"] and "SEARCH_SEED = 1" in out["code"]
+
+
+def test_script_uses_the_winning_schema_not_the_starting_one(tmp_path: Path) -> None:
+    store, reg, result = _searched(
+        tmp_path, "wrong_family", family={"amount": "Exponential"}
+    )
+    entry = store.model_entry(result["model_id"])
+    start = store.load_schema(entry.fit_config["start_schema_id"]).to_dict()
+    won = store.load_schema(entry.schema_id).to_dict()
+    assert start != won  # the search swapped a family
+    out = _assert_reproduced(store, reg, result)
+    assert '"family": "LogGaussian"' in out["code"]
+    assert '"family": "Exponential"' not in out["code"]
+
+
+@pytest.mark.parametrize("objective", ["bic", "aic"])
+def test_script_reproduces_an_information_criterion_search(
+    tmp_path: Path, objective: str
+) -> None:
+    store, reg, result = _searched(tmp_path, "planted_k", objective=objective)
+    out = _assert_reproduced(store, reg, result)
+    assert f'OBJECTIVE = "{objective}"' in out["code"]
+
+
+def test_searched_export_is_deterministic_and_lint_clean(tmp_path: Path) -> None:
+    store, reg, result = _searched(tmp_path, "dependent_fields")
+    first = reg.call("export_code", {"model_id": result["model_id"]}).data
+    again = reg.call("export_code", {"model_id": result["model_id"]}).data
+    assert first["sha256"] == again["sha256"]
+    script = tmp_path / "check_search.py"
+    script.write_text(first["code"], encoding="utf-8")
+    for args in (
+        ["-m", "black", "--check", "--config", str(ROOT / "pyproject.toml")],
+        ["-m", "isort", "--check", "--settings-path", str(ROOT)],
+        ["-m", "pylint", "--rcfile", str(ROOT / ".pylintrc"), "--fail-under=10"],
+        ["-m", "mypy", "--config-file", str(ROOT / "pyproject.toml")],
+        ["-m", "pydocstyle", "--config", str(ROOT / "pyproject.toml")],
+    ):
+        done = subprocess.run(
+            [sys.executable, *args, str(script)],
+            capture_output=True,
+            text=True,
+            cwd=ROOT,
+            check=False,
+        )
+        assert done.returncode == 0, f"{args[1]}:\n{done.stdout}{done.stderr}"
+    assert store.model_entry(result["model_id"]).fit_config["stage"] == "search"
+
+
+def test_searched_export_from_the_session_pickle(tmp_path: Path) -> None:
+    store, reg, result = _searched(tmp_path, "dependent_fields")
+    (tmp_path / "dependent_fields.csv").unlink()
+    out = _assert_reproduced(store, reg, result)
+    assert "pd.read_pickle" in out["code"]
+
+
+def test_aliased_searched_code_hides_names_and_the_file_has_them(
+    tmp_path: Path,
+) -> None:
+    store, reg, result = _searched(tmp_path, "dependent_fields", "aliased")
+    tokens = PrivacyFilter(store).aliases.columns
+    out = reg.call("export_code", {"model_id": result["model_id"]}).data
+    assert '"cat"' not in out["code"] and tokens["cat"] in out["code"]
+    on_disk = Path(out["path"]).read_text(encoding="utf-8")
+    assert '"cat"' in on_disk and PrivacyFilter(store).resolve(out["code"]) == on_disk
+
+
+def test_a_refit_stage_winner_is_refused_with_the_cause(tmp_path: Path) -> None:
+    store, reg, result = _searched(tmp_path, "dependent_fields")
+    entry = store.model_entry(result["model_id"])
+    refit = store.add_model(
+        store.load_model(entry.id),
+        seed=entry.seed,
+        scores=entry.scores,
+        schema_id=entry.schema_id,
+        dataset_id=entry.dataset_id,
+        fit_config={**entry.fit_config, "stage": "refit"},
+    )
+    with pytest.raises(ToolError, match="warm start") as err:
+        reg.call("export_code", {"model_id": refit.id})
+    assert result["report_id"] in str(err.value)

@@ -166,8 +166,10 @@ shows. At `aliased` level, describe components by tokens and numbers.
 ### 7. Export
 
 `export_code(model_id)` writes a standalone script that refits a model from
-`fit_model` or `auto_model` (not a searched model yet) and prints its log-likelihoods, which match the
-registered scores on the same machine and package versions. Offer it whenever the
+`fit_model`, `auto_model` or `run_structure_search` (the winning structure, not
+the search; a winner refit after a subsampled search is refused) and prints its
+log-likelihoods, which match the registered scores on the same machine and
+package versions. Offer it whenever the
 user wants a result they can rerun or extend. Models registered by hand cannot
 be exported.
 
@@ -185,7 +187,7 @@ be exported.
 - **Searched models are read by few tools.** `diagnose_model`,
   `propose_moves`, and `residual_dependence` handle `composite` and `mixture`
   structures; a search winner with blocks, keys, or a tree is registered and
-  can be compared, but not diagnosed, and `export_code` refuses it.
+  can be compared and exported, but not diagnosed.
 - **Fits run to completion in one call**, with no streamed progress or cancel.
   Start with fewer `restarts` and a smaller `max_its` on big tables.
 - **`compare_models` ranks stored scores only.** It cannot rescore on new data
