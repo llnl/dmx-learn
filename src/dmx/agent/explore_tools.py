@@ -25,6 +25,7 @@ from numpy.random import RandomState
 from dmx.agent.data_tools import guard
 from dmx.agent.fit_tools import _Progress
 from dmx.agent.registry import ImageContent, Tool, ToolError, ToolRegistry, ToolResult
+from dmx.agent.search_tools import model_records
 from dmx.agent.store import ModelEntry, SessionStore
 from dmx.bstats import MixtureDistribution as BstatsMixtureDistribution
 from dmx.bstats.dpm import DirichletProcessMixtureDistribution
@@ -83,7 +84,7 @@ def _load(
             "records to explore."
         )
     schema = store.load_schema(entry.schema_id)
-    records = store.load_dataset(entry.dataset_id).to_records(schema)
+    records = model_records(store.load_dataset(entry.dataset_id), schema, entry)
     return entry, store.load_model(model_id), records, schema
 
 

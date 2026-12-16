@@ -23,6 +23,14 @@ groups. Say this to the user. Two honest routes:
 Do not invent a key argument to a tool. Exposing keys in the tools is tracked as
 a follow-up (see TD-36 in the tech-debt tracker).
 
+The one exception is the search. When a field has the `group_key` role,
+`run_structure_search` may try a `keyed_sharing` move: one set of components,
+group-specific weights. It appears in the report's lineage with the group
+divergence that proposed it. You cannot ask for it or set a key yourself; you can
+only forbid it (`forbid`). Report it as what the search tried and scored, and
+compare it by the score in the same report. Choosing keys by hand waits on the
+tools exposing them.
+
 ## When sharing is right
 
 Use keys when groups, entities, or views should use the same latent components

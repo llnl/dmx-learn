@@ -54,6 +54,20 @@ All notable changes to dmx-learn are recorded here.
   it holds field names and numbers, never data values. `SessionStore.add_report`
   registers it in the session (`reports/rep_NNN.json` and `.md`), with
   `load_report`, `report_markdown` and `list_reports`.
+- Agent tools and playbooks for diagnostics and search (#236): `dmx-mcp` now has
+  seventeen tools. `run_structure_search` runs the beam search and registers the
+  report, the winning schema and the winning model (the tool does the
+  registering, so `dmx.search` stays free of `dmx.agent`); `diagnose_model`,
+  `propose_moves` and `residual_dependence` read a registered `composite` or
+  `mixture` model (from `fit_model` or the search) and return per-field family
+  evidence, component health, the moves the diagnostics propose with the numbers
+  behind them, and the pairs of fields whose dependence the model misses (with a
+  heatmap). Every tool takes a seed and reports it, and results pass through the
+  privacy filter. New playbooks in `dmx-agent-workflow`: detecting missing
+  dependence, reading a search report and steering the search; the keys playbook
+  says what the `keyed_sharing` move does. `export_code` refuses a searched
+  model with a message that says why. The exploration tools read a searched
+  model's records through its structure node.
 - Synthetic ground-truth benchmark suite (#237) in `tests/agent_bench/`: seeded
   generators with planted K, field families, field dependence, group-specific
   weights, anomalies, and an irrelevant field; held-out log-likelihood, adjusted

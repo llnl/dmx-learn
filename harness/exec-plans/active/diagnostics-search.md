@@ -40,12 +40,13 @@ The headline claim is reported with the observed win rate, whatever it is
 | #233 Structure grammar and candidate builder | `search-structure-grammar` | #216 (done) | Done | #358 |
 | #234 Beam search driver | `search-beam-driver` | #230 to #233; acceptance also needs #237 | Done | #368 |
 | #235 SearchReport | `search-report` | #234 | Done | #369 |
-| #236 Agent tools and playbooks | `agent-search-tools` | #226 (done), #235 | Not started | |
+| #236 Agent tools and playbooks | `agent-search-tools` | #226 (done), #235 | Done | PR pending |
 | #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Done | #357 |
 | #238 External baselines | `bench-external-baselines` | #237 | Not started | |
 
-Every dependency outside this epic is already closed. #230 to #235 and #237 are
-done, so **#236 is next** (it needs #226, closed, and #235).
+Every dependency outside this epic is already closed. #230 to #237 are done, so
+**#238 is next** (it needs #237). Closing the epic also needs the live-model run
+for #236 (see "Follow-ups").
 The roadmap's Progress table named only #237 as next; the others were also free.
 
 ## Order
@@ -157,6 +158,14 @@ Chosen in #235: `src/dmx/search/report.py` (`SearchReport`, D29) and
 `src/dmx/agent/store.py`. #236's `run_structure_search` builds the report from the
 result, registers it with the store, and passes what it returns through the
 privacy filter.
+
+Chosen in #236: `src/dmx/agent/search_tools.py` (`register_search_tools`,
+`model_records`), D30. The four tools are `run_structure_search`,
+`diagnose_model`, `propose_moves` and `residual_dependence`; the winning model's
+`fit_config` holds its node, which is how the diagnostics find a model's
+structure. The playbooks are `playbook-missing-dependence.md`,
+`playbook-search-report.md` and `playbook-steering-search.md` under
+`skills/src/dmx-agent-workflow/references/`.
 
 ### #237 Synthetic ground-truth benchmark suite
 
@@ -346,6 +355,10 @@ PR that acts on them. Known ones, with the owning issue:
 
 Expanding `Blocks`, `Keyed` and tree candidates in the search waits on #359, #362
 and #365 (found in #234 as well; no new issue).
+
+- #370, `export_code` for models from `run_structure_search`, found in #236
+  (the tool refuses them with a clear error today). Diagnosing a search winner
+  with blocks, keys or a tree waits on #359, #362 and #365.
 
 Note from #237 and #234: the suite's `methods` registry holds `get_dpm_mixture`
 and `structure_search`. The external baselines are added by #238.
