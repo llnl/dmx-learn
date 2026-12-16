@@ -38,14 +38,14 @@ The headline claim is reported with the observed win rate, whatever it is
 | #231 Residual dependence matrix | `diag-residual-mi` | #215 (done) | Done | #364 |
 | #232 Component health diagnostics | `diag-component-health` | #208 (done) | Done | #366 |
 | #233 Structure grammar and candidate builder | `search-structure-grammar` | #216 (done) | Done | #358 |
-| #234 Beam search driver | `search-beam-driver` | #230 to #233; acceptance also needs #237 | Done | #PR |
+| #234 Beam search driver | `search-beam-driver` | #230 to #233; acceptance also needs #237 | Done | #368 |
 | #235 SearchReport | `search-report` | #234 | Not started | |
 | #236 Agent tools and playbooks | `agent-search-tools` | #226 (done), #235 | Not started | |
 | #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Done | #357 |
 | #238 External baselines | `bench-external-baselines` | #237 | Not started | |
 
 Every dependency outside this epic is already closed. #230 to #233 and #237 are
-done and #234 is in review, so **#235 is next once #234 lands** (it needs #234).
+done, so **#235 is next once #234 lands** (it needs #234).
 The roadmap's Progress table named only #237 as next; the others were also free.
 
 ## Order
