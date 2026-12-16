@@ -51,7 +51,7 @@ from dmx.tabular.records import TableError, field_values
 from dmx.tabular.schema import FieldSpec, Role, Schema, SchemaError
 from dmx.tabular.table import Table
 
-__all__ = ["build_estimator", "node_records", "node_fields"]
+__all__ = ["build_estimator", "node_records", "node_fields", "composite_of"]
 
 _COLLECTION_ROLES = (Role.SET, Role.SEQUENCE, Role.TEXT_SEQUENCE, Role.TEXT_BAG)
 _SEQUENCE_ROLES = (Role.SEQUENCE, Role.TEXT_SEQUENCE)
@@ -92,6 +92,32 @@ def node_fields(schema: Schema, node: Node) -> Tuple[str, ...]:
         elif isinstance(leaf, TreeOverFields):
             names.extend(leaf.fields)
     return tuple(names)
+
+
+def composite_of(node: Node, what: str = "This diagnostic") -> Composite:
+    """Return the ``Composite`` of a ``Composite`` or ``Mixture(Composite)`` node.
+
+    Diagnostics that read per-field values out of a model share this check.
+
+    Args:
+        node: The structure node.
+        what: Subject of the error message, for example ``"Per-field diagnostics"``.
+
+    Returns:
+        The composite (the node itself, or the mixture's child).
+
+    Raises:
+        StructureError: If the node is neither of the two supported shapes.
+    """
+    if isinstance(node, Composite):
+        return node
+    if isinstance(node, Mixture) and isinstance(node.child, Composite):
+        return node.child
+    inner = f"({type(node.child).__name__})" if isinstance(node, Mixture) else ""
+    raise StructureError(
+        f"{what} support Composite and Mixture(Composite), not "
+        f"{type(node).__name__}{inner}."
+    )
 
 
 def _keyed_nodes(node: Node) -> List[Keyed]:

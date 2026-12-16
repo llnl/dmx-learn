@@ -3,13 +3,14 @@
 This package starts with the structure grammar (:mod:`dmx.search.structure`) and
 the builder that turns a schema and a node into an estimator
 (:mod:`dmx.search.build`). Per-field diagnostics
-(:mod:`dmx.search.field_diagnostics`) and the search driver build on them.
+(:mod:`dmx.search.field_diagnostics`) and the residual dependence matrix
+(:mod:`dmx.search.residual_dependence`) and the search driver build on them.
 
 It imports ``dmx.stats``, ``dmx.bstats``, ``dmx.utils`` and ``dmx.tabular``, never
 ``dmx.agent``, and no optional extra at import time.
 """
 
-from dmx.search.build import build_estimator, node_fields, node_records
+from dmx.search.build import build_estimator, composite_of, node_fields, node_records
 from dmx.search.field_diagnostics import (
     MIN_GAIN,
     MIN_Z,
@@ -17,6 +18,16 @@ from dmx.search.field_diagnostics import (
     FieldDiagnostic,
     FieldDiagnostics,
     diagnose_fields,
+)
+from dmx.search.residual_dependence import (
+    MAX_BINS,
+    MAX_SYMBOLS,
+    MIN_GAP,
+    NOISE_Z,
+    REPS,
+    DependencePair,
+    ResidualDependence,
+    residual_dependence,
 )
 from dmx.search.structure import (
     SEQUENCE_FAMILIES,
@@ -34,6 +45,15 @@ from dmx.search.structure import (
 )
 
 __all__ = [
+    "MAX_BINS",
+    "MAX_SYMBOLS",
+    "MIN_GAP",
+    "NOISE_Z",
+    "REPS",
+    "DependencePair",
+    "ResidualDependence",
+    "residual_dependence",
+    "composite_of",
     "MIN_GAIN",
     "MIN_Z",
     "FamilyFit",
