@@ -43,7 +43,7 @@ def test_the_agent_tools_load_without_the_other_optional_packages(
         "sys.meta_path.insert(0, Hide())\n"
         "from dmx.agent import Session\n"
         f"s = Session({str(tmp_path / 'session')!r})\n"
-        "assert len(s.tools()) == 13, s.tools()\n"
+        "assert len(s.tools()) == 17, s.tools()\n"
         "assert 'embed' in s.tools() and 'export_code' in s.tools()\n"
         "import dmx.agent.server\n"
     )

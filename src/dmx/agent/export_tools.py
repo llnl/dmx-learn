@@ -280,6 +280,13 @@ def render_script(
             f"Model {entry.id!r} was not fitted by fit_model or auto_model, so "
             "there is no recipe to export."
         )
+    if config.get("tool") == "run_structure_search":
+        raise ToolError(
+            f"Model {entry.id!r} came from run_structure_search, and export_code "
+            "cannot render a searched structure yet. Its structure node and "
+            "seed are in the search report (see the report's seed and lineage); "
+            "to rebuild it by hand use dmx.search.build_estimator."
+        )
     auto = config["structure"] == "auto_dpm"
     head = [
         f'"""Refit dmx model {entry.id} ({config["structure"]}) with its seed.',

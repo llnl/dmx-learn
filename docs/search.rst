@@ -209,6 +209,11 @@ candidate was selected, whether the one-standard-error rule chose a smaller
 model than the top score, and the steps of the selected path. It does not
 interpret the numbers; an agent does that.
 
+**Agent tools.** ``run_structure_search``, ``diagnose_model``, ``propose_moves``
+and ``residual_dependence`` call this package from the agent (see
+:ref:`search-tools`). ``run_structure_search`` registers the report, the winning
+schema and the winning model in the session.
+
 **Privacy.** A report holds field names, family names, structure labels and
 numbers. A ``Keyed`` node's group labels are data values, so a label shows only
 their count. Output returned by an agent tool still goes through the privacy

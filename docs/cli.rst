@@ -162,5 +162,5 @@ Checking the install
    print(Session("/tmp/dmx_check").tools())
    PY
 
-The second command lists the thirteen tools. If it raises an ``ImportError``
+The second command lists the seventeen tools. If it raises an ``ImportError``
 that names an extra, install it with ``pip install "dmx-learn[agent]"``.

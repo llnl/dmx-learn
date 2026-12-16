@@ -25,7 +25,7 @@ in scope, what is deliberately left out, and the rule for adding new models.
 ### What's new in 1.2
 
 - **An expert agent for your table:** `dmx chat my_table.csv`, backed by the
-  `dmx-mcp` server with thirteen deterministic tools.
+  `dmx-mcp` server with seventeen deterministic tools.
 - **Typed tables without one-hot encoding** (`dmx.tabular`), with exportable
   code that reproduces every fit.
 - **Model selection primitives:** `num_params`, BIC, AIC, ICL, and held-out
@@ -63,10 +63,11 @@ pip install "dmx-learn[agent]"
 dmx chat my_table.csv --client claude
 ```
 
-The model works through thirteen deterministic tools (`load_table`,
+The model works through seventeen deterministic tools (`load_table`,
 `profile_table`, `propose_schema`, `update_schema`, `fit_model`, `auto_model`,
-`compare_models`, `embed`, `cluster_summary`, `search_depth`, `export_code`, and
-two server tools). The tools run every fit and compute every number. By default
+`compare_models`, `embed`, `cluster_summary`, `search_depth`, `export_code`,
+`run_structure_search`, `diagnose_model`, `propose_moves`,
+`residual_dependence`, and two server tools). The tools run every fit and compute every number. By default
 the model sees column names and aggregates, never raw rows (`summaries`); use
 `--privacy aliased` to hide the names too.
 

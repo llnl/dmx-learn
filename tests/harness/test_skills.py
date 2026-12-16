@@ -325,8 +325,8 @@ def test_a_missing_optional_package_does_not_hide_a_real_api(
     assert not resolve_dotted("dmx.mpi4py.not_a_module")
 
 
-def test_the_registry_has_the_thirteen_documented_tools(tools: Dict[str, Any]) -> None:
-    assert len(tools) == 13
+def test_the_registry_has_the_seventeen_documented_tools(tools: Dict[str, Any]) -> None:
+    assert len(tools) == 17
 
 
 def test_every_tool_is_in_the_workflow_skill_and_reference(

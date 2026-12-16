@@ -1,14 +1,15 @@
 # MVP evaluation: agents driving `dmx-mcp`
 
-Four scripted conversations check that a model can use the `dmx-mcp` tools and
+Five scripted conversations check that a model can use the `dmx-mcp` tools and
 the `dmx-agent-workflow` skill end to end (#228). The user turns are fixed, so
-every model gets the same conversations. The first three are the 1.2 evaluation; `helpdesk` is the release demo (W5 of `harness/exec-plans/completed/byo-csv-demo.md`) and has no stored run yet.
+every model gets the same conversations. The first three are the 1.2 evaluation; `helpdesk` is the release demo (W5 of `harness/exec-plans/completed/byo-csv-demo.md`) and `structure_search` is the search evaluation (#236). `helpdesk` has no stored run yet; `structure_search` has one (manual scores 2 / 1 / 1).
 
 | Conversation | Table | Privacy | What it exercises |
 |---|---|---|---|
 | `search_depth` | `data/search_depth/search_depth_train_data.csv` | `summaries` | identifier handling, baseline and latent-class fit, `search_depth` retrieval |
 | `subset_keys` | `data/subset_keys/subset_keys_train.csv` | `summaries` | a sequence field, the unseen-category validation failure (TD-32), K choice, `cluster_summary` |
 | `malware` | `data/malware/malware_conditional_train.csv` | `aliased` | token-only column names, flagging `sensitive`, K choice with an expected range, `embed` |
+| `structure_search` | `data/search_depth/search_depth_train_data.csv` | `summaries` | identifier handling, `run_structure_search` with a budget and a reported seed, `diagnose_model` and `residual_dependence` on the winner, explaining the report (#236); no export, because searched models cannot be exported yet (#370). One stored run on `claude-haiku-5.5` (`results/20261216T203355Z_claude-haiku-5.5/`), manual scores 2 / 1 / 1 |
 | `helpdesk` | `data/helpdesk/helpdesk.csv` | `summaries` | the demo's user turns: every role (id, set vs sequence, text bag, datetime by day of week, optional), `sensitive`, K in 4 to 5, export |
 
 `data/process_sequences` is not used: its field of `[time, process]` pairs is
@@ -52,7 +53,7 @@ scripts and the experiment log). `results/<run>/summary.json` lists all scores.
 `evalkit.py` scores each run from the transcript and the session directory
 (rubric dimensions 7 to 10 in [`../evaluation-rubric.md`](../evaluation-rubric.md)):
 
-- `completed`, `tools.missing`, `tools.error_rate`;
+- `completed`, `tools.missing`, `tools.error_rate`; for a search conversation (one that requires `run_structure_search`), `completed` needs a registered report and searched model instead of a baseline, a primary model and a reproducing export (`search`);
 - `schema`: expected roles, what is modeled, `sensitive` flags, and K in range;
 - `export`: the script is run and compared with the registered scores;
 - `privacy`: protected values and (aliased) real column names must never appear;

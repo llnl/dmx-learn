@@ -245,6 +245,20 @@ def check_schema(
     }
 
 
+def check_search(store: SessionStore) -> Dict[str, Any]:
+    """Whether a structure search ran and left a report and a model behind."""
+    searched = [
+        m.id
+        for m in store.list_models()
+        if (m.fit_config or {}).get("tool") == "run_structure_search"
+    ]
+    return {
+        "n_reports": len(store.list_reports()),
+        "searched_models": searched,
+        "registered": bool(searched) and bool(store.list_reports()),
+    }
+
+
 def check_comparable(tr: Dict[str, Any]) -> Optional[bool]:
     """Whether the last ``compare_models`` result called the models comparable."""
     last = None
@@ -410,9 +424,14 @@ def score_run(
     model_id = final_model(store, transcript)
     tools = check_tools(conv, transcript)
     fits = check_fits(store)
+    search = check_search(store)
+    # a conversation is about a structure search or about a baseline plus a
+    # primary model; export is judged only where the conversation asks for it
+    searching = "run_structure_search" in conv["required_tools"]
+    exporting = "export_code" in conv["required_tools"]
     export = (
         check_export(store, model_id)
-        if run_export
+        if run_export and exporting
         else {"ran": False, "reproduces": None, "reason": "skipped"}
     )
     schema = check_schema(conv, store, model_id)
@@ -424,9 +443,9 @@ def score_run(
     completed = (
         finished
         and not tools["missing"]
-        and fits["has_baseline"]
-        and fits["has_primary"]
-        and bool(export["reproduces"])
+        and (search["registered"] if searching else fits["has_baseline"])
+        and (searching or fits["has_primary"])
+        and (bool(export["reproduces"]) if exporting else True)
     )
     return {
         "conversation": conv["id"],
@@ -436,6 +455,7 @@ def score_run(
         "models": sorted(set(transcript.get("models", [])) - {""}),
         "tools": tools,
         "fits": fits,
+        "search": search,
         "schema": schema,
         "comparable": check_comparable(transcript),
         "export": export,
