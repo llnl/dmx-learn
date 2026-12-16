@@ -42,7 +42,7 @@ The headline claim is reported with the observed win rate, whatever it is
 | #235 SearchReport | `search-report` | #234 | Done | #369 |
 | #236 Agent tools and playbooks | `agent-search-tools` | #226 (done), #235 | Done | #372 |
 | #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Done | #357 |
-| #238 External baselines | `bench-external-baselines` | #237 | Done | |
+| #238 External baselines | `bench-external-baselines` | #237 | Done | #373 |
 
 Every dependency outside this epic is already closed. #230 to #238 are done, so
 only the close-out PR is left (see "Closing the epic"). It also needs the
