@@ -68,6 +68,14 @@ All notable changes to dmx-learn are recorded here.
   says what the `keyed_sharing` move does. `export_code` refuses a searched
   model with a message that says why. The exploration tools read a searched
   model's records through its structure node.
+- External baselines (#238) for the synthetic suite, in `tests/agent_bench/` (not
+  in `src/dmx`): one-hot sklearn `GaussianMixture` and `BayesianGaussianMixture`
+  with a change-of-variables and dequantization correction for held-out
+  log-likelihood, and a StepMix latent class baseline. Their packages are in
+  `_benchmarks/requirements-baselines.txt`, not in any dmx extra.
+  `python -m tests.agent_bench.report` regenerates
+  `_benchmarks/synthetic_suite/baselines.md` and states the 1.3 claim with the
+  observed win rate (19 of 30 runs, 4 of 6 cases).
 - Synthetic ground-truth benchmark suite (#237) in `tests/agent_bench/`: seeded
   generators with planted K, field families, field dependence, group-specific
   weights, anomalies, and an irrelevant field; held-out log-likelihood, adjusted
