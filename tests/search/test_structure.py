@@ -12,6 +12,7 @@ from dmx.search import (
     Blocks,
     Composite,
     Coupled,
+    GaussianBlock,
     Hierarchical,
     Keyed,
     Mixture,
@@ -30,6 +31,7 @@ from dmx.stats import (
     ICLTreeEstimator,
     JointMixtureEstimator,
     MixtureEstimator,
+    MultivariateGaussianEstimator,
 )
 from dmx.tabular import FieldSpec, Role, Schema, load_table
 from dmx.utils.estimation import optimize
@@ -103,6 +105,9 @@ def _nodes() -> List[Node]:
         Hierarchical("items", 2, 2),
         Keyed(Mixture(Composite(("x", "c")), 2), "grp", ("g0", "g1", "g2")),
         TreeOverFields(("a", "b"), 2),
+        GaussianBlock(("x", "y")),
+        Mixture(GaussianBlock(("x", "y")), 2),
+        Blocks((GaussianBlock(("x", "y")), Composite(("c",)))),
         Sequence("seq", "HiddenMarkovModel", 2),
         Sequence("seq", "MarkovChain"),
         Blocks((Sequence("seq"), Mixture(Blocks((comp, Composite(("c",)))), 3))),
@@ -143,6 +148,7 @@ def test_every_node_builds_and_fits(node: Node, schema: Schema, table: Any) -> N
         "hierarchical": HierarchicalMixtureEstimator,
         "keyed": ConditionalDistributionEstimator,
         "tree": ICLTreeEstimator,
+        "gaussian_block": MultivariateGaussianEstimator,
     }
     if node.TYPE in expect:
         assert isinstance(est, expect[node.TYPE])
@@ -237,6 +243,10 @@ def test_invalid_nodes() -> None:
         Sequence("seq", "Gaussian")
     with pytest.raises(StructureError):
         TreeOverFields(("a",), 2)
+    with pytest.raises(StructureError):
+        GaussianBlock(("x",))
+    with pytest.raises(StructureError):
+        GaussianBlock(("x", "x"))
 
 
 _BAD = {
@@ -247,6 +257,11 @@ _BAD = {
     "hierarchical_flat_field": Hierarchical("x", 2, 2),
     "sequence_on_a_set": Sequence("items"),
     "tree_on_real_field": TreeOverFields(("x", "y"), 2),
+    "gaussian_block_on_count": GaussianBlock(("x", "n")),
+    "gaussian_block_on_category": GaussianBlock(("x", "c")),
+    "gaussian_block_field_reused": Blocks(
+        (GaussianBlock(("x", "y")), Composite(("x",)))
+    ),
     "group_modeled": Keyed(Mixture(Composite(("x", "grp")), 2), "grp", ("a", "b")),
     "group_missing": Keyed(Mixture(Composite(("x",)), 2), "zzz", ("a", "b")),
 }
@@ -290,3 +305,36 @@ def test_missing_table_column(schema: Schema) -> None:
     table = load_table(pd.DataFrame({"x": [1.0, 2.0, 3.0]}))
     with pytest.raises(StructureError, match="not a column"):
         node_records(table, schema, Composite(("x", "y")))
+
+
+def test_gaussian_block_records_and_covariance(schema: Schema, table: Any) -> None:
+    """A block's record is a float vector, and the fit recovers the covariance."""
+    node = GaussianBlock(("x", "y"))
+    records = node_records(table, schema, node)
+    assert all(isinstance(r, np.ndarray) and r.shape == (2,) for r in records)
+    nested = node_records(table, schema, Blocks((node, Composite(("c",)))))
+    assert nested[0][0].shape == (2,) and len(nested[0][1]) == 1
+    model = optimize(
+        records,
+        build_estimator(schema, node),
+        max_its=1,
+        rng=np.random.RandomState(SEED),
+        out=None,
+    )
+    assert model is not None
+    expect = np.cov(np.asarray(records).T, bias=True)
+    assert np.allclose(model.covar, expect, atol=1e-6)
+    assert model.covar[0, 1] != 0.0
+
+
+def test_gaussian_block_rejects_optional_field(table: Any) -> None:
+    """A field that may be missing cannot go in a multivariate Gaussian."""
+    schema = Schema(
+        [
+            FieldSpec("x", Role.CONTINUOUS, optional=True),
+            FieldSpec("y", Role.CONTINUOUS),
+        ]
+    )
+    with pytest.raises(StructureError, match="optional"):
+        build_estimator(schema, GaussianBlock(("x", "y")))
+    _ = table

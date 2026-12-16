@@ -10,6 +10,7 @@ from dmx.search import (
     MOVE_KINDS,
     Blocks,
     Composite,
+    GaussianBlock,
     Keyed,
     Mixture,
     SearchSteering,
@@ -141,7 +142,7 @@ def test_split_blocks_from_residual_dependence_and_quiet_case() -> None:
     schema = table.infer_schema()
     moves = propose_moves(table, schema, Composite(), seed=SEED)
     splits = [m for m in moves.moves if m.kind == "split_blocks"]
-    assert len(splits) == 1
+    assert len(splits) == 2
     node = splits[0].node
     assert isinstance(node, Blocks)
     assert node.children_[0] == Mixture(Composite(("u", "v")), 2)
@@ -153,6 +154,51 @@ def test_split_blocks_from_residual_dependence_and_quiet_case() -> None:
         planted, planted.infer_schema(), Mixture(Composite(), 3), seed=1
     )
     assert "split_blocks" not in _kinds(quiet)
+
+
+def test_gaussian_block_move_for_gaussian_pair() -> None:
+    """A flagged Gaussian pair also gets a one-component full-covariance block."""
+    table = _table("dependent_fields")
+    schema = table.infer_schema()
+    moves = propose_moves(table, schema, Composite(), seed=SEED)
+    splits = [m for m in moves.moves if m.kind == "split_blocks"]
+    mvn = [m for m in splits if "gaussian_block" in m.node.to_json()]
+    assert [m.node for m in mvn] == [
+        Blocks((GaussianBlock(("u", "v")), Composite(("cat",))))
+    ]
+    assert mvn[0].trigger == splits[0].trigger
+    assert "full-covariance" in mvn[0].description
+
+    # Inside a mixture the rest may stay a mixture or become independent.
+    inside = propose_moves(table, schema, Mixture(Composite(), 2), seed=SEED)
+    kids = [
+        m.node.children_[1]
+        for m in inside.moves
+        if m.kind == "split_blocks"
+        and isinstance(m.node, Blocks)
+        and isinstance(m.node.children_[0], GaussianBlock)
+    ]
+    assert set(kids) <= {Composite(("cat",)), Mixture(Composite(("cat",)), 2)}
+
+    forbidden = propose_moves(
+        table,
+        schema,
+        Composite(),
+        seed=SEED,
+        steering=SearchSteering(forbid=("split_blocks",)),
+    )
+    assert "split_blocks" not in _kinds(forbidden)
+
+
+def test_no_gaussian_block_for_a_non_gaussian_pair() -> None:
+    """A flagged pair that is not all Gaussian gets only the mixture block."""
+    case = make_case("dependent_fields", seed=0)
+    frame = pd.DataFrame(case.train, columns=list(case.field_names))
+    frame["v"] = np.exp(frame["v"])
+    table = Table(frame)
+    schema = table.infer_schema().set_family("v", "LogGaussian")
+    moves = propose_moves(table, schema, Composite(), seed=SEED)
+    assert all("gaussian_block" not in m.node.to_json() for m in moves.moves)
 
 
 def test_tree_edge_for_integer_coded_fields() -> None:

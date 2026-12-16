@@ -21,6 +21,7 @@ Node                  Builds
 ``Hierarchical``      ``HierarchicalMixtureEstimator`` over a collection field
 ``Keyed``             per-group weights over shared components
 ``TreeOverFields``    ``ICLTreeEstimator`` over integer-coded fields
+``GaussianBlock``     ``MultivariateGaussianEstimator`` over Gaussian fields
 ``Sequence``          a hidden Markov model or Markov chain for one field
 ====================  ======================================================
 
@@ -378,6 +379,29 @@ class TreeOverFields(Node):
 
 
 @dataclass(frozen=True)
+class GaussianBlock(Node):
+    """A full-covariance Gaussian over continuous fields.
+
+    Every field needs family ``Gaussian`` and must not be optional. The record
+    is the vector of the field values, so the block models their correlation
+    with one mean and one covariance matrix. Put it in a :class:`Mixture` for
+    several full-covariance components.
+
+    Attributes:
+        fields: Field names (at least two).
+    """
+
+    TYPE: ClassVar[str] = "gaussian_block"
+    fields: Tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        """Validate the field names."""
+        object.__setattr__(self, "fields", _names(self.fields, "GaussianBlock fields"))
+        if len(self.fields) < 2:
+            raise StructureError("GaussianBlock needs at least two fields.")
+
+
+@dataclass(frozen=True)
 class Sequence(Node):
     """A sequence model for one ordered field.
 
@@ -413,6 +437,7 @@ _REGISTRY: Dict[str, Type[Node]] = {
         Hierarchical,
         Keyed,
         TreeOverFields,
+        GaussianBlock,
         Sequence,
     )
 }

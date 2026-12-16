@@ -26,6 +26,7 @@ from dmx.search.structure import (
     Blocks,
     Composite,
     Coupled,
+    GaussianBlock,
     Hierarchical,
     Keyed,
     Mixture,
@@ -42,6 +43,7 @@ from dmx.stats import (
     ICLTreeEstimator,
     JointMixtureEstimator,
     MixtureEstimator,
+    MultivariateGaussianEstimator,
 )
 from dmx.stats.pdist import ParameterEstimator
 from dmx.tabular.families import DEFAULT_PSEUDO_COUNT
@@ -55,7 +57,7 @@ __all__ = ["build_estimator", "node_records", "node_fields", "composite_of"]
 
 _COLLECTION_ROLES = (Role.SET, Role.SEQUENCE, Role.TEXT_SEQUENCE, Role.TEXT_BAG)
 _SEQUENCE_ROLES = (Role.SEQUENCE, Role.TEXT_SEQUENCE)
-_LEAVES = (Composite, Hierarchical, TreeOverFields, Sequence)
+_LEAVES = (Composite, Hierarchical, TreeOverFields, GaussianBlock, Sequence)
 
 
 def _leaves(node: Node) -> List[Node]:
@@ -89,7 +91,7 @@ def node_fields(schema: Schema, node: Node) -> Tuple[str, ...]:
             names.extend(leaf_names)
         elif isinstance(leaf, (Hierarchical, Sequence)):
             names.append(leaf.field)
-        elif isinstance(leaf, TreeOverFields):
+        elif isinstance(leaf, (TreeOverFields, GaussianBlock)):
             names.extend(leaf.fields)
     return tuple(names)
 
@@ -219,6 +221,23 @@ def _check_tree(schema: Schema, node: TreeOverFields) -> None:
             )
 
 
+def _check_gaussian_block(schema: Schema, node: GaussianBlock) -> None:
+    for name in node.fields:
+        spec = schema[name]
+        fam = effective_family(spec)
+        if fam != "Gaussian":
+            raise StructureError(
+                f"GaussianBlock field {name!r} has family {fam!r}; it needs "
+                "family 'Gaussian'. Swap the family first (for example, take the "
+                "log of a positive field)."
+            )
+        if spec.optional:
+            raise StructureError(
+                f"GaussianBlock field {name!r} is optional; the multivariate "
+                "Gaussian needs every value present."
+            )
+
+
 def _est_composite(schema: Schema, node: Composite, pc: Optional[float]) -> Any:
     names = node_fields(schema, node)
     return CompositeEstimator([_field_estimator(schema[n], pc) for n in names])
@@ -264,6 +283,14 @@ def _est_keyed(schema: Schema, node: Keyed, pc: Optional[float]) -> Any:
     return ConditionalDistributionEstimator(by_group)
 
 
+def _est_gaussian_block(
+    schema: Schema, node: GaussianBlock, _pc: Optional[float]
+) -> Any:
+    # No smoothing: the multivariate Gaussian has no data-free prior to shrink to.
+    _check_gaussian_block(schema, node)
+    return MultivariateGaussianEstimator(dim=len(node.fields))
+
+
 def _est_tree(schema: Schema, node: TreeOverFields, pc: Optional[float]) -> Any:
     _check_tree(schema, node)
     return ICLTreeEstimator(
@@ -280,6 +307,7 @@ _ESTIMATORS: Dict[type, Callable[[Schema, Any, Optional[float]], Any]] = {
     Hierarchical: _est_hierarchical,
     Keyed: _est_keyed,
     TreeOverFields: _est_tree,
+    GaussianBlock: _est_gaussian_block,
 }
 
 
@@ -376,6 +404,11 @@ def _rec_tree(table: Table, schema: Schema, node: TreeOverFields) -> List[Any]:
     return [list(row) for row in zip(*cols)]
 
 
+def _rec_gaussian_block(table: Table, schema: Schema, node: GaussianBlock) -> List[Any]:
+    cols = [_column(table, schema[n], "Gaussian") for n in node.fields]
+    return [np.asarray(row, dtype=float) for row in zip(*cols)]
+
+
 _RECORDS: Dict[type, Callable[[Table, Schema, Any], List[Any]]] = {
     Composite: _rec_composite,
     Sequence: _rec_sequence,
@@ -385,6 +418,7 @@ _RECORDS: Dict[type, Callable[[Table, Schema, Any], List[Any]]] = {
     Hierarchical: _rec_hierarchical,
     Keyed: _rec_keyed,
     TreeOverFields: _rec_tree,
+    GaussianBlock: _rec_gaussian_block,
 }
 
 
@@ -407,7 +441,8 @@ def node_records(table: Table, schema: Schema, node: Node) -> List[Any]:
         One record per row. The shape follows the node (see
         :mod:`dmx.search.structure`): a tuple per field for ``Composite``, one
         entry per block for ``Blocks`` and ``Coupled``, ``(group, record)`` for
-        ``Keyed``, and an integer list for ``TreeOverFields``.
+        ``Keyed``, an integer list for ``TreeOverFields``, and a float vector
+        for ``GaussianBlock``.
 
     Raises:
         StructureError: If the node is invalid for the schema, a column is
@@ -417,4 +452,6 @@ def node_records(table: Table, schema: Schema, node: Node) -> List[Any]:
     for leaf in _leaves(node):
         if isinstance(leaf, TreeOverFields):
             _check_tree(schema, leaf)
+        elif isinstance(leaf, GaussianBlock):
+            _check_gaussian_block(schema, leaf)
     return _records(table, schema, node)

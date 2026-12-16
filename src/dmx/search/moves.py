@@ -12,7 +12,9 @@ empty or duplicate comps    ``change_k``: fewer components
 posterior entropy high      ``change_k``: one more component
 irrelevant field            ``drop_field``: move it out of the mixture
 residual dependence pair    ``split_blocks``: put the fields in their own
-                            block, or ``tree_edge`` for integer-coded fields
+                            block (a mixture, and a full-covariance
+                            ``GaussianBlock`` when all are Gaussian), or
+                            ``tree_edge`` for integer-coded fields
 group-weight divergence     ``keyed_sharing``: group weights, shared components
 none (K neighbors)          ``change_k``: K - 1 and K + 1, judged by score alone
 ==========================  ================================================
@@ -35,6 +37,7 @@ from dmx.search.residual_dependence import ResidualDependence, residual_dependen
 from dmx.search.structure import (
     Blocks,
     Composite,
+    GaussianBlock,
     Keyed,
     Mixture,
     Node,
@@ -42,6 +45,7 @@ from dmx.search.structure import (
     TreeOverFields,
 )
 from dmx.tabular import Schema, Table
+from dmx.tabular.families import effective_family
 from dmx.tabular.records import TableError
 from dmx.tabular.schema import Role, SchemaError
 
@@ -392,6 +396,16 @@ def _split_moves(
                 Blocks((Mixture(Composite(block), k_block), other)),
                 trig,
             )
+            if all(effective_family(schema[f]) == "Gaussian" for f in block):
+                # The block is one component; the rest keeps its mixture or not.
+                for rest_node in dict.fromkeys((Composite(rest), other)):
+                    bld.add(
+                        "split_blocks",
+                        f"Model {list(block)} as one full-covariance Gaussian.",
+                        schema,
+                        Blocks((GaussianBlock(block), rest_node)),
+                        trig,
+                    )
         states = _tree_states(schema, block)
         if bld.allowed("tree_edge") and states is not None:
             bld.add(

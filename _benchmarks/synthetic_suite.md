@@ -62,19 +62,20 @@ Mean over the five seeds of held-out LL, structure score, and exact K:
 |---|---|---|
 | `planted_k` | -5.594, 1.00, 1.0 | -5.574, 1.00, 1.0 |
 | `wrong_family` | -3.859, 0.00, 0.0 | -3.666, 1.00, 1.0 |
-| `dependent_fields` | -2.812, 0.00, 0.0 | -2.803, 0.50, 0.0 |
+| `dependent_fields` | -2.812, 0.00, 0.0 | -2.678, 1.00, 1.0 |
 | `group_weights` | -3.792, 0.60, 0.2 | -2.690, 1.00, 1.0 |
 | `anomalies` | -3.081, 0.30, 0.0 | -3.088, 0.40, 0.0 |
 | `redundant_field` | -4.726, 0.93, 0.8 | -4.721, 1.00, 1.0 |
 
-The search has the higher held-out LL on 23 of 30 runs. The `group_weights` gain
+The search has the higher held-out LL on 25 of 30 runs. The `group_weights` gain
 is the keyed structure. The `wrong_family` gain is mostly the schema: inference
 already gives the positive field `LogGaussian`, so the suite does not start from
 the wrong family (the swap is tested in `tests/search/test_beam.py`). On `planted_k`,
 `dependent_fields`, `anomalies` and `redundant_field` the two are close. On
-`dependent_fields` the search finds the block but fits it with 7 components,
-because no family in the grammar is a full-covariance Gaussian; on `anomalies` it
-keeps a third component for the outliers, as the DPM does. This is a first reading
+`dependent_fields` the search fits the block as one full-covariance Gaussian
+(`GaussianBlock`, #367, D32), K=1 on all five seeds; before that node it used 7
+components for the pair. On `anomalies` it keeps a third component for the
+outliers, as the DPM does. This is a first reading
 on these six in-house cases. It is not the 1.3 claim, which also needs the external
 baselines (#238).
 

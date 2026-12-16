@@ -10,6 +10,7 @@ import dmx.search.beam as beam_module
 from dmx.search import (
     Blocks,
     Composite,
+    GaussianBlock,
     Keyed,
     Mixture,
     SearchResult,
@@ -185,16 +186,11 @@ def test_recovers_planted_family(seed: int) -> None:
 
 @pytest.mark.parametrize("seed", [0, 1])
 def test_recovers_planted_block(seed: int) -> None:
-    """Acceptance: the coupled pair is one block, apart from the independent field."""
+    """Acceptance (#367): the coupled pair is one full-covariance Gaussian, K=1."""
     _, table, schema = _prepare("dependent_fields", seed)
     node = structure_search(table, schema, seed=SEED).best.node
-    assert isinstance(node, Blocks)
-    parts = set()
-    for child in node.children_:
-        inner = child.child if isinstance(child, Mixture) else child
-        assert isinstance(inner, Composite) and inner.fields is not None
-        parts.add(frozenset(inner.fields))
-    assert parts == {frozenset(("u", "v")), frozenset(("cat",))}
+    assert node == Blocks((GaussianBlock(("u", "v")), Composite(("cat",))))
+    assert not any(isinstance(c, Mixture) for c in node.children_)
 
 
 @pytest.mark.parametrize("seed", [0, 1])

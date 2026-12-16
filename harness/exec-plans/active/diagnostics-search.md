@@ -44,6 +44,16 @@ The headline claim is reported with the observed win rate, whatever it is
 | #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Done | #357 |
 | #238 External baselines | `bench-external-baselines` | #237 | Done | #373 |
 
+Follow-ups found during the epic are sub-issues of #229 and close before it
+does. They are done in this order (#367 before #370, so the export handles the
+new node):
+
+| Issue | Slug | Depends on | Status | PR |
+|---|---|---|---|---|
+| #367 Multivariate Gaussian block node | `search-mvn-block` | #234 (done) | In review | not yet opened |
+| #371 Aliased privacy level and short column names (TD-51) | not set | #236 (done) | Not started | none |
+| #370 `export_code` for `run_structure_search` models | not set | #236 (done), #367 | Not started | none |
+
 Every dependency outside this epic is already closed. #230 to #238 are done, so
 only the close-out PR is left (see "Closing the epic"). It also needs the
 live-model run for #236 (see "Follow-ups").
@@ -170,6 +180,10 @@ Chosen in #236: `src/dmx/agent/search_tools.py` (`register_search_tools`,
 structure. The playbooks are `playbook-missing-dependence.md`,
 `playbook-search-report.md` and `playbook-steering-search.md` under
 `skills/src/dmx-agent-workflow/references/`.
+
+Chosen in #367: `GaussianBlock` in `src/dmx/search/structure.py` (a leaf over
+`Gaussian` fields), built in `build.py` and proposed by `split_blocks` in
+`moves.py`, D32.
 
 ### #237 Synthetic ground-truth benchmark suite
 
@@ -355,7 +369,8 @@ PR that acts on them. Known ones, with the owning issue:
 - #365, component health for nodes other than `Mixture(Composite)`, found in #232.
 
 - #367, a multivariate Gaussian block node, so `dependent_fields` is fitted with
-  one component per block instead of 7, found in #234.
+  one component per block instead of 7, found in #234. Done (D32). It leaves
+  one gap: nothing proposes `Mixture(GaussianBlock)` for a multimodal block.
 
 Expanding `Blocks`, `Keyed` and tree candidates in the search waits on #359, #362
 and #365 (found in #234 as well; no new issue).
