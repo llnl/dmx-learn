@@ -1,0 +1,5 @@
+# Benchmark-only dependencies for the external baselines (#238).
+# Not part of any dmx extra. Install with:
+#   pip install -r _benchmarks/requirements-baselines.txt
+scikit-learn>=1.5,<2
+stepmix==3.0.0

@@ -43,8 +43,10 @@ Use these prompts as the canonical small benchmark set for testing.
   with the exact metric, scaling). Script and results in
   [fisher_humap/](fisher_humap/).
 - [synthetic_suite.md](synthetic_suite.md): planted-structure generators, the
-  structure-recovery metric, and the results table for `get_dpm_mixture` (the
-  search driver and external baselines add rows in #234 and #238). Code in
+  structure-recovery metric, and the results tables for `get_dpm_mixture`, the structure
+  search and the external baselines (one-hot sklearn GMMs, StepMix; install with
+  `requirements-baselines.txt`; report in
+  [synthetic_suite/baselines.md](synthetic_suite/baselines.md)). Code in
   `tests/agent_bench/`, results in [synthetic_suite/](synthetic_suite/).
 - [mvp_eval/](mvp_eval/README.md): scripted conversations that drive the
   `dmx-mcp` tools with a model, a mechanical scorer, and stored transcripts and

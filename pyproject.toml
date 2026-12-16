@@ -178,6 +178,8 @@ module = [
   "scipy.*",
   "numba.*",
   "mpmath.*",
+  "sklearn.*",
+  "stepmix.*",
   "pandas.*",
   "pyspark.*",
   "mcp.*",

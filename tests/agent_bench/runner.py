@@ -2,7 +2,8 @@
 
 A *method* is a function ``(case, seed) -> MethodResult``. The suite ships the
 ``get_dpm_mixture`` baseline and the structure search (``structure_search``,
-#234). The external baselines (#238) register further methods in :data:`METHODS`.
+#234). The external baselines (#238) are in :mod:`tests.agent_bench.baselines`,
+kept out of :data:`METHODS` because they need benchmark-only dependencies.
 """
 
 from __future__ import annotations
@@ -168,7 +169,7 @@ def search_method(case: Case, seed: int) -> MethodResult:
     )
 
 
-#: Registered methods; the external baselines (#238) are added later.
+#: Registered methods (no external dependencies); see ``baselines.py`` for #238.
 METHODS: Dict[str, Method] = {
     "get_dpm_mixture": dpm_baseline,
     "structure_search": search_method,
@@ -290,18 +291,21 @@ def to_markdown(rows: Sequence[Row]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_table(rows: Sequence[Row], out_dir: Path) -> Tuple[Path, Path]:
-    """Write ``results.md`` and ``results.csv`` to ``out_dir``.
+def write_table(
+    rows: Sequence[Row], out_dir: Path, stem: str = "results"
+) -> Tuple[Path, Path]:
+    """Write ``<stem>.md`` and ``<stem>.csv`` to ``out_dir``.
 
     Args:
         rows: Result rows.
         out_dir: Output directory (created if absent).
+        stem: File name without extension.
 
     Returns:
         Paths of the Markdown and CSV files.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
-    md, csv_path = out_dir / "results.md", out_dir / "results.csv"
+    md, csv_path = out_dir / f"{stem}.md", out_dir / f"{stem}.csv"
     md.write_text(to_markdown(rows), encoding="utf-8")
     with csv_path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.DictWriter(fh, fieldnames=_COLUMNS)

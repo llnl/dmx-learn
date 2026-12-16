@@ -42,11 +42,11 @@ The headline claim is reported with the observed win rate, whatever it is
 | #235 SearchReport | `search-report` | #234 | Done | #369 |
 | #236 Agent tools and playbooks | `agent-search-tools` | #226 (done), #235 | Done | #372 |
 | #237 Synthetic ground-truth suite | `bench-synthetic-suite` | none | Done | #357 |
-| #238 External baselines | `bench-external-baselines` | #237 | Not started | |
+| #238 External baselines | `bench-external-baselines` | #237 | Done | #373 |
 
-Every dependency outside this epic is already closed. #230 to #237 are done, so
-**#238 is next** (it needs #237). Closing the epic also needs the live-model run
-for #236 (see "Follow-ups").
+Every dependency outside this epic is already closed. #230 to #238 are done, so
+only the close-out PR is left (see "Closing the epic"). It also needs the
+live-model run for #236 (see "Follow-ups").
 The roadmap's Progress table named only #237 as next; the others were also free.
 
 ## Order
@@ -158,6 +158,10 @@ Chosen in #235: `src/dmx/search/report.py` (`SearchReport`, D29) and
 `src/dmx/agent/store.py`. #236's `run_structure_search` builds the report from the
 result, registers it with the store, and passes what it returns through the
 privacy filter.
+
+Chosen in #238: `tests/agent_bench/baselines.py` (`onehot_gmm`, `onehot_bgmm`,
+`stepmix_baseline`, `external_methods`), `tests/agent_bench/report.py` (the one
+command, `WinSummary`, `headline`), `_benchmarks/requirements-baselines.txt`, D31.
 
 Chosen in #236: `src/dmx/agent/search_tools.py` (`register_search_tools`,
 `model_records`), D30. The four tools are `run_structure_search`,
@@ -361,7 +365,9 @@ and #365 (found in #234 as well; no new issue).
   with blocks, keys or a tree waits on #359, #362 and #365.
 
 Note from #237 and #234: the suite's `methods` registry holds `get_dpm_mixture`
-and `structure_search`. The external baselines are added by #238.
+and `structure_search`. The external baselines (#238) are not in it: they need
+benchmark-only packages, so `tests/agent_bench/baselines.py` has
+`external_methods()` and `python -m tests.agent_bench.report` runs both sets.
 
 ## Prompt for starting the next issue
 

@@ -39,8 +39,8 @@ poetry run python -m tests.agent_bench.run_suite --full   # 5 seeds, n_train=100
 
 Methods are registered in `tests.agent_bench.runner.METHODS`: `get_dpm_mixture`
 and `structure_search` (#234, default steering, schema inferred from the case; a
-first field planted as a group key gets the `group_key` role). #238 adds the
-external baselines. For `structure_search`, `k_hat` is the largest mixture in the
+first field planted as a group key gets the `group_key` role). The external
+baselines (#238) are in `tests/agent_bench/baselines.py`. For `structure_search`, `k_hat` is the largest mixture in the
 chosen structure, and the field blocks are the blocks of a `Blocks` node (one
 block holding every field when the structure does not split). The ARI is NaN when
 the chosen model has no single latent class (independent blocks, or `Keyed`).
@@ -77,3 +77,27 @@ because no family in the grammar is a full-covariance Gaussian; on `anomalies` i
 keeps a third component for the outliers, as the DPM does. This is a first reading
 on these six in-house cases. It is not the 1.3 claim, which also needs the external
 baselines (#238).
+
+## External baselines (#238)
+
+Install the benchmark-only packages and regenerate the comparison with one command:
+
+```bash
+pip install -r _benchmarks/requirements-baselines.txt
+poetry run python -m tests.agent_bench.report          # 5 seeds, n_train=1000
+poetry run python -m tests.agent_bench.report --fast   # one seed, small
+```
+
+It writes [synthetic_suite/baselines.md](synthetic_suite/baselines.md) and
+`baselines.csv`. The baselines are `onehot_gmm` and `onehot_bgmm` (sklearn on
+standardized one-hot data, with a change-of-variables correction for held-out LL)
+and `stepmix`; the report explains how their numbers are made comparable (D31).
+
+Reading (5 seeds): `structure_search` has the best held-out LL in 19 of 30 runs and
+wins 4 of 6 cases, so the claim is supported under the definition in the rubric. It
+beats both sklearn baselines in all 30 runs, `get_dpm_mixture` in 23 and StepMix in
+21. The two cases it loses: `dependent_fields`, where StepMix's full-covariance
+Gaussian fits the coupled pair with one component and the search needs 7 (#367);
+and `anomalies`, a tie within 0.01 nats. On `planted_k` and `redundant_field` the
+margins over StepMix are 0.03 and 0.005 nats, which is close. These are in-house
+cases, and the sklearn rows are approximate.
