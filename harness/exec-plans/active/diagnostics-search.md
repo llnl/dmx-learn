@@ -51,7 +51,7 @@ new node):
 | Issue | Slug | Depends on | Status | PR |
 |---|---|---|---|---|
 | #367 Multivariate Gaussian block node | `search-mvn-block` | #234 (done) | Done | #374 |
-| #371 Aliased privacy level and short column names (TD-51) | `alias-short-names` | #236 (done) | In review | not opened |
+| #371 Aliased privacy level and short column names (TD-51) | `alias-short-names` | #236 (done) | In review | #375 |
 | #370 `export_code` for `run_structure_search` models | not set | #236 (done), #367 | Not started | none |
 
 Every dependency outside this epic is already closed. #230 to #238 are done, so
