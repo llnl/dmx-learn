@@ -56,7 +56,7 @@ def test_session_lists_the_same_tools_as_the_server(tmp_path: Path) -> None:
     session = Session(tmp_path / "s")
     server = Session(tmp_path / "t", data_roots=[ROOT])  # what dmx-mcp builds
     assert sorted(session.tools()) == sorted(server.tools())
-    assert len(session.tools()) == 13
+    assert len(session.tools()) == 17
     assert "fit_model" in dir(session)
 
 

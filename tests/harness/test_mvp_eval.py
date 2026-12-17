@@ -156,6 +156,31 @@ def play_search_depth(
     return {"lines": lines, "session": tmp_path / "session"}
 
 
+def play_structure_search(tmp_path: Path, do_search: bool = True) -> Dict[str, Any]:
+    """Run a structure_search conversation with the real search tools."""
+    session = Session(tmp_path / "session", data_roots=[ROOT / "data"])
+    agent = FakeAgent(session)
+    path = str(ROOT / CONVS["structure_search"]["dataset"])
+    ds = agent.call("load_table", path=path)["dataset_id"]
+    agent.call("profile_table", dataset_id=ds)
+    sch = agent.call("propose_schema", dataset_id=ds)["schema_id"]
+    sch = agent.call(
+        "update_schema", schema_id=sch, edits=[{"field": "user_id", "ignore": True}]
+    )["schema_id"]
+    if do_search:
+        found = agent.call(
+            "run_structure_search", dataset_id=ds, schema_id=sch, max_fits=6, seed=1
+        )
+        agent.call("diagnose_model", model_id=found["model_id"], seed=1)
+        text = (
+            f"The search ran with seed {found['seed']} and chose "
+            f"{found['structure']}; {found['fits']} candidates were fitted."
+        )
+    else:
+        text = "I did not run a search."
+    return {"lines": agent.finish(text), "session": tmp_path / "session"}
+
+
 def score(run: Dict[str, Any], **kwargs: Any) -> Dict[str, Any]:
     transcript = evalkit.parse_stream(run["lines"])
     result: Dict[str, Any] = evalkit.score_run(
@@ -182,6 +207,30 @@ def test_conversations_are_consistent_with_the_data_and_the_tools(
     # aliased runs must not name a column in the user turns the model sees
     for name in CONVS["malware"]["protected_names"]:
         assert not any(name in turn for turn in CONVS["malware"]["turns"])
+
+
+def test_a_search_conversation_completes_without_an_export(tmp_path: Path) -> None:
+    run = play_structure_search(tmp_path)
+    transcript = evalkit.parse_stream(run["lines"])
+    conv = CONVS["structure_search"]
+    scored = evalkit.score_run(conv, transcript, run["session"], ROOT)
+    assert scored["completed"] is True and scored["tools"]["missing"] == []
+    assert scored["search"]["registered"] and scored["search"]["n_reports"] == 1
+    assert scored["export"]["reproduces"] is None  # not asked for, not run
+    assert scored["schema"]["ok"] is True and scored["privacy"]["ok"] is True
+
+
+def test_a_search_conversation_without_a_search_does_not_complete(
+    tmp_path: Path,
+) -> None:
+    run = play_structure_search(tmp_path, do_search=False)
+    transcript = evalkit.parse_stream(run["lines"])
+    scored = evalkit.score_run(
+        CONVS["structure_search"], transcript, run["session"], ROOT
+    )
+    assert scored["completed"] is False
+    assert "run_structure_search" in scored["tools"]["missing"]
+    assert scored["search"]["registered"] is False
 
 
 def test_the_claude_command_confines_the_model_and_keeps_the_prompt_off_argv() -> None:
@@ -387,20 +436,24 @@ def test_the_stored_run_is_complete_and_scored() -> None:
             run = path.parent / entry["conversation"]
             assert (run / "transcript.json").is_file() and (run / "artifacts").is_dir()
             assert entry["completed"] is True and entry["models"]
-            assert entry["export"]["reproduces"] is True
+            if "export_code" in CONVS[entry["conversation"]]["required_tools"]:
+                assert entry["export"]["reproduces"] is True
             assert entry["privacy"]["ok"] is True and entry["schema"]["ok"] is True
+            # structure_search (#236) is awaiting its reviewer's manual scores
+            allowed = (0, 1, 2) + (
+                (None,) if entry["conversation"] == "structure_search" else ()
+            )
             assert all(
-                entry["manual"][k] in (0, 1, 2)
+                entry["manual"][k] in allowed
                 for k in (
                     "structure_choice",
                     "diagnostics_judgment",
                     "explanation_faithfulness_review",
                 )
             )
-        stored = json.loads((path.parent / "search_depth" / "score.json").read_text())
-        assert stored == next(
-            s for s in summary["scores"] if s["conversation"] == "search_depth"
-        )
+        first = summary["scores"][0]["conversation"]
+        stored = json.loads((path.parent / first / "score.json").read_text())
+        assert stored == summary["scores"][0]
 
 
 def test_redaction_removes_the_repository_home_and_user_name(tmp_path: Path) -> None:

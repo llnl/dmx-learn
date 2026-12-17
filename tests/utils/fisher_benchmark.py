@@ -25,8 +25,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from scipy.stats import spearmanr
-from sklearn.manifold import trustworthiness  # type: ignore[import-untyped]
-from sklearn.neighbors import NearestNeighbors  # type: ignore[import-untyped]
+from sklearn.manifold import trustworthiness
+from sklearn.neighbors import NearestNeighbors
 
 from dmx import stats
 from dmx.utils._fisher_kernels import categorical_probabilities

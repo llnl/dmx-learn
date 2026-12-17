@@ -1,0 +1,80 @@
+{
+ "conversation": "structure_search",
+ "completed": true,
+ "finished_without_error": true,
+ "final_model": "m_0001",
+ "models": [
+  "claude-haiku-5.5"
+ ],
+ "tools": {
+  "called": [
+   "Skill",
+   "cluster_summary",
+   "diagnose_model",
+   "load_table",
+   "profile_table",
+   "propose_schema",
+   "residual_dependence",
+   "run_structure_search",
+   "update_schema"
+  ],
+  "missing": [],
+  "n_calls": 10,
+  "n_errors": 0,
+  "error_rate": 0.0,
+  "errors": [],
+  "skill_calls": 1
+ },
+ "fits": {
+  "n_models": 1,
+  "structures": [
+   "Mixture(k=3, Composite)"
+  ],
+  "has_baseline": false,
+  "has_primary": false
+ },
+ "search": {
+  "n_reports": 1,
+  "searched_models": [
+   "m_0001"
+  ],
+  "registered": true
+ },
+ "schema": {
+  "ok": true,
+  "problems": [],
+  "model_id": "m_0001",
+  "sensitive": [
+   "user_id"
+  ],
+  "k": 3,
+  "k_in_expected_range": null
+ },
+ "comparable": null,
+ "export": {
+  "ran": false,
+  "reproduces": null,
+  "reason": "skipped"
+ },
+ "privacy": {
+  "ok": true,
+  "leaked_values": [],
+  "n_leaked_values": 0,
+  "leaked_names": []
+ },
+ "faithfulness": {
+  "n_numbers": 60,
+  "unsupported": [
+   0.44
+  ],
+  "fraction_supported": 0.9833333333333333,
+  "reports_seed": true
+ },
+ "cost_usd": 0.027894174999999997,
+ "manual": {
+  "structure_choice": 2,
+  "diagnostics_judgment": 1,
+  "explanation_faithfulness_review": 1,
+  "notes": "Scored by the PR author. Diagnostics: the answer read the single-field fits of diagnose_model (session_time Poisson -33.9 vs IntegerCategorical -7.1) as the model's own fit, though the field scores -6.3 inside the mixture; it concluded the components may be an artifact. Faithfulness: it said the swap step's interval overlaps the start's (it does not) and that the K 4->3 step (+0.034) is within one standard error (the report marks #5 not within 1 se). The tool description and playbooks were changed afterwards to explain model_ll; this run predates that."
+ }
+}

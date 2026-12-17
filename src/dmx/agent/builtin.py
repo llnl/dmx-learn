@@ -71,7 +71,9 @@ def default_registry(
             ``profile_table``, ``propose_schema``, ``update_schema``) and the
             fit tools (``fit_model``, ``auto_model``, ``compare_models``) and the
             exploration tools (``embed``, ``cluster_summary``,
-            ``search_depth``) and ``export_code`` are registered too.
+            ``search_depth``) and ``export_code`` and the search tools
+            (``run_structure_search``, ``diagnose_model``, ``propose_moves``,
+            ``residual_dependence``) are registered too.
         data_roots: Directories ``load_table`` may read from (default: the
             working directory). Used only with ``store``.
 
@@ -107,4 +109,10 @@ def default_registry(
         from dmx.agent.export_tools import register_export_tools  # slow import
 
         register_export_tools(registry, store)
+        # pylint: disable-next=import-outside-toplevel
+        from dmx.agent.search_tools import register_search_tools  # slow import
+
+        register_search_tools(
+            registry, store, None if privacy is None else privacy.label
+        )
     return registry

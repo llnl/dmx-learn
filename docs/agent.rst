@@ -184,6 +184,13 @@ From Python:
    store.lineage(entry.id)      # ancestors first
    store.load_model(entry.id)   # the same model after a restart
 
+A structure search report (``dmx.search.SearchReport``) is registered the same
+way. ``store.add_report(report)`` returns ``"rep_001"`` and writes
+``reports/rep_001.json`` and ``rep_001.md``; ``store.load_report(id)``,
+``store.report_markdown(id)`` and ``store.list_reports()`` read them back. The
+report holds field names and numbers, not data values. The tool that returns a
+report to a model must still pass it through the privacy filter.
+
 Data tools
 ----------
 
@@ -328,7 +335,7 @@ Exporting a fit
 
 ``export_code(model_id, filename=None)``
    Write a standalone Python script that refits a model registered by
-   ``fit_model`` or ``auto_model``. The script uses only public dmx APIs: it
+   ``fit_model``, ``auto_model`` or ``run_structure_search``. The script uses only public dmx APIs: it
    loads the data (``dmx.tabular.load_table``), applies the schema embedded in
    the script (``Schema.from_dict``), builds the estimator
    (``Schema.to_estimator``), and fits with the recorded seed, restarts,
@@ -351,10 +358,74 @@ Exporting a fit
    formatted for black, isort, pylint, mypy, and pydocstyle with this
    repository's settings.
 
+   A model from ``run_structure_search`` is exported as the one candidate that
+   won, not as a search: the script applies the winning schema, builds the
+   winning structure node (blocks, keys and trees included), and calls
+   :func:`dmx.search.fit_candidate` with the model's seed, the search seed
+   (for the folds), the objective, the folds and ``max_its`` from its
+   ``fit_config``. It prints ``train_ll``, ``heldout_ll`` (``null``: no
+   validation split) and ``search_score`` (the cross-validated score), which
+   equal the stored scores, and ``run()`` returns the :class:`~dmx.search.fit.Fit`.
+   It does not rerun the search. When the search ran on a subsample (above
+   100,000 rows) the winner is a refit on all rows that starts from the
+   subsample fit; the script cannot recreate that start, so ``export_code``
+   refuses that model and names the report.
+
 .. code-block:: console
 
    $ python .dmx/exports/fit_m_0003.py
    {"model_id": "m_0003", "seed": 1, "train_ll": -46437.59, "heldout_ll": -11711.63}
+
+.. _search-tools:
+
+Search tools
+------------
+
+Four tools run and explain a structure search (:doc:`search`). They wrap
+:mod:`dmx.search` and decide nothing: the model chooses the arguments and
+explains the result, and every number is computed by code. Each takes a ``seed``,
+draws one when it is omitted, and reports the seed it used. Results hold numbers,
+ids and field names, and pass through the privacy filter. A model that was fitted
+by ``fit_model`` with structure ``composite`` or ``mixture``, or by
+``run_structure_search``, can be diagnosed.
+
+``run_structure_search(dataset_id, schema_id, forbid=None, fixed_families=None, k_min=None, k_max=None, objective=None, beam_width=None, max_depth=None, max_fits=None, time_budget=None, k_folds=None, max_its=None, ci_level=0.95, max_rows=15, seed=None, parent_id=None, notes=None)``
+   Run :func:`dmx.search.structure_search` and render a
+   :class:`~dmx.search.report.SearchReport`. The tool registers the report
+   (``store.add_report``; ``dmx.search`` never imports ``dmx.agent``), the
+   winning schema (a family swap changes it), and the winning model, and returns
+   ``report_id``, ``model_id``, ``schema_id``, ``seed``, the report as JSON
+   (leaderboard with intervals, lineage with the diagnostic behind each move,
+   ``path`` and ``rationale``), and its Markdown. Steer it with ``forbid`` (move
+   kinds), ``fixed_families`` (field to family), ``k_min`` and ``k_max``, and the
+   budgets (``max_fits`` is reproducible, ``time_budget`` is not). The model's
+   scores are cross-validated on all rows, so ``compare_models`` marks them not
+   comparable with a ``fit_model`` split. The model's ``fit_config`` holds the
+   winning structure node and its stage, and ``export_code`` renders it (D34).
+
+``diagnose_model(model_id, k_folds=5, n_samples=200, group_field=None, seed=None)``
+   :func:`~dmx.search.field_diagnostics.diagnose_fields` for the fields (the
+   held-out log-likelihood of the current family against others, with a
+   suggestion when a swap clearly wins) and, for a mixture,
+   :func:`~dmx.search.component_health.diagnose_components` (near-empty and
+   near-duplicate components, irrelevant fields, posterior entropy, and with
+   ``group_field`` the group-weight divergence). The fitted model is reused.
+
+``propose_moves(model_id, forbid=None, fixed_families=None, k_min=None, k_max=None, max_its=None, seed=None)``
+   The moves the diagnostics propose for the model, each with the diagnostic and
+   numbers that triggered it, and the proposals that were dropped with the reason.
+   Nothing is applied or fitted.
+
+``residual_dependence(model_id, reps=None, min_gap=None, seed=None)``
+   :func:`~dmx.search.residual_dependence.residual_dependence`: the pairs of
+   fields whose dependence in the data the model does not reproduce, against a
+   sampled noise floor, and a heatmap PNG saved under ``plots/`` (field labels
+   go through the privacy filter's ``label``).
+
+Only ``Composite`` and ``Mixture(Composite)`` structures are diagnosed (#359,
+#362, #365 track the others). A searched model whose winner has blocks, keys or
+a tree is registered and can be compared, but these three tools refuse it with
+a message that says why.
 
 Skills
 ------
@@ -362,8 +433,9 @@ Skills
 The repository ships skills that teach an agent to use these tools. The main
 one is ``dmx-agent-workflow``: intake, profile, schema negotiation, a baseline
 plus a primary model, diagnostics, explanation, and export. Its playbooks cover
-choosing K and trusting clusters, field family selection, when to use keys, and
-when to go Bayesian (DPM). It states the privacy rules and the known limits of
+choosing K and trusting clusters, field family selection, when to use keys, when
+to go Bayesian (DPM), detecting missing dependence, reading a search report, and
+steering the search. It states the privacy rules and the known limits of
 each step, so the agent tells the user when a result cannot be trusted.
 
 The single source is ``skills/src/``. ``python harness/gen_skills.py`` writes
@@ -429,7 +501,11 @@ effect on the next call.
    ``aliases.json`` in the session directory, so tokens survive a restart and
    are never reused. Local code resolves them with
    ``PrivacyFilter.resolve`` (for exported reports and code); the LLM only ever
-   sees tokens.
+   sees tokens. A column name of one or two characters (``x``, ``id``) is
+   replaced as a whole word inside longer text too, such as a structure label
+   or a report line, so the word "id" in tool prose also becomes a token when
+   a column has that name. Paths, parameter names such as ``k=3`` and names with
+   no letter (``1``) are left alone.
 
 ``full``
    Explicit opt-in. Results pass unchanged and sample rows are allowed.
@@ -472,7 +548,9 @@ the technical-debt tracker in the repository.
 - **Numbers are never redacted.** An aggregate of a ``sensitive`` numeric field is
   shared at every level below ``full``.
 - **Keys are not available in the tools.** ``fit_model`` cannot share parameters
-  across groups. Use ``export_code`` and extend the script by hand.
+  across groups. Use ``export_code`` and extend the script by hand. The only
+  keyed model the tools can produce is a search result that used the
+  ``keyed_sharing`` move (#330 tracks keys in the fit tools).
 - **Nested sequence fields** (lists of ``[time, item]`` pairs) are ignored by
   schema inference, so such a field cannot be modeled through the tools.
 - **``search_depth`` conditions on every other field** of the row, not only
@@ -516,6 +594,9 @@ API
    :members:
 
 .. automodule:: dmx.agent.export_tools
+   :members:
+
+.. automodule:: dmx.agent.search_tools
    :members:
 
 .. automodule:: dmx.agent.privacy

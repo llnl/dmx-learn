@@ -34,7 +34,7 @@ Common labels: `agentic-dmx,enhancement`. Add area labels per epic as shown.
 | 2. Engine hardening for scoring and quiet tools | 1.2 | 5–9 | `tests` |
 | 3. Tabular ingestion and Schema layer | 1.2 | 10–15 | `tests` |
 | 4. Agent MVP: dmx-mcp vertical slice | 1.2 | 16–25 | |
-| 5. Diagnostics and structure search | 1.3 | 26–34 | `tests` |
+| 5. Diagnostics and structure search | 1.2.1 (planned 1.3) | 26–34 | `tests` |
 | 6. Model queries and exploration | 1.4 | 35–43 | `tests` |
 | 7. Distributed scale-out for the agent | 1.5 | 44–48 | |
 | 8. dmx-learn 2.0 release | 2.0 | 49–52 | `docs` |

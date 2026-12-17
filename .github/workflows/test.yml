@@ -61,7 +61,7 @@ jobs:
           # and with a fresh venv (not a stale cache). If that happens (exit
           # 139), retry once without coverage: a pass points at the coverage
           # tracer, and the warning keeps the flake visible instead of hiding it.
-          TESTS="tests/bstats/ tests/stats/ tests/torch_stats/ tests/utils/ tests/harness/ tests/agent/ tests/tabular/"
+          TESTS="tests/bstats/ tests/stats/ tests/torch_stats/ tests/utils/ tests/harness/ tests/agent/ tests/tabular/ tests/agent_bench/ tests/search/"
           set +e
           poetry run python -X faulthandler -m pytest $TESTS -v --tb=short
           rc=$?

@@ -121,8 +121,9 @@ Entry point audit
        the plotted rows, and seeds ``htsne``
      - ``seed`` in the tool result and in the saved plot's file name
    * - ``dmx.agent`` tool ``export_code``
-     - none; the script it writes sets ``SEED`` and ``SPLIT_SEED`` from the
-       model's recorded ``fit_config``
+     - none; the script it writes sets ``SEED`` and ``SPLIT_SEED`` (for a
+       searched model ``SEED`` and ``SEARCH_SEED``) from the model's recorded
+       ``fit_config``
      - ``seed`` in the tool result and as a constant in the script
    * - Samplers: ``dist.sampler(seed)`` in ``dmx.stats``, ``dmx.bstats``, and
        ``dmx.torch_stats``

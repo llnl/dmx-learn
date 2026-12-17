@@ -11,7 +11,8 @@ file is a **map**: read it first, then open only what your task needs.
 |---|---|
 | Package layers, import rules, the distribution protocol | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | What's in and out of scope | [`docs/scope.rst`](docs/scope.rst) |
-| Product roadmap and decisions D1–D22 | [`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) |
+| Product roadmap and decisions D1–D35 | [`harness/exec-plans/active/expert-agent.md`](harness/exec-plans/active/expert-agent.md) |
+| Diagnostics and structure search (completed epic #229): what shipped, the search claim, follow-ups | [`harness/exec-plans/completed/diagnostics-search.md`](harness/exec-plans/completed/diagnostics-search.md) |
 | Detailed issue specs for the roadmap | [`harness/exec-plans/active/expert-agent-issues.md`](harness/exec-plans/active/expert-agent-issues.md) (headings use local numbers; dependencies use `#NNN`; map: [`issue-map.md`](harness/generated/issue-map.md)) |
 | Plan index and plan rules | [`harness/PLANS.md`](harness/PLANS.md) |
 | Running the tools: `dmx chat`, `Session`, and the `dmx-mcp` server | [`docs/agent.rst`](docs/agent.rst), [`notebooks/dmx_agent_session.ipynb`](notebooks/dmx_agent_session.ipynb) |
@@ -92,7 +93,7 @@ Short form. Each rule's check and fix message is in
 ```bash
 poetry install --with dev --extras "ci optional"     # dev env (torch, umap, mpi4py)
 poetry run pytest tests/stats/gaussian_test.py       # one file
-poetry run pytest tests/bstats tests/stats tests/torch_stats tests/utils tests/harness tests/agent tests/tabular  # CI set
+poetry run pytest tests/bstats tests/stats tests/torch_stats tests/utils tests/harness tests/agent tests/tabular tests/agent_bench tests/search  # CI set
 TEST_TORCH_DEVICE=cpu poetry run pytest -m torch     # torch tests on CPU
 NUMBA_DISABLE_JIT=1 mpiexec -n 4 python -m pytest tests/mpi4py/test_estimation.py
 poetry run black . && poetry run isort .             # format (line length 88)
@@ -116,9 +117,10 @@ edit a plan, the tracker, or a doc under `harness/`, also run the two
 ## Work tracking
 
 - Work is tracked in **GitHub issues**: `gh issue list --label agentic-dmx`.
-  Open epics: #229 (search), #239 (explore), #249 (distributed), #255 (2.0),
-  #260 (research). Done: #200, #205, #211 (tabular), #218 (agent MVP; record in
-  `harness/exec-plans/completed/agent-mvp.md`).
+  Open epics: #239 (explore), #249 (distributed), #255 (2.0), #260 (research).
+  Done: #200, #205, #211 (tabular), #218 (agent MVP; record in
+  `harness/exec-plans/completed/agent-mvp.md`), #229 (diagnostics and search;
+  record in `harness/exec-plans/completed/diagnostics-search.md`).
 - Refer to an issue as `#NNN` in plans, commits, and PRs. Name a branch with
   the issue's "Suggested branch slug".
 - When an epic finishes, update the roadmap's Progress table and give it a

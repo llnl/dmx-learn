@@ -4,8 +4,98 @@ All notable changes to dmx-learn are recorded here.
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.2.1 (2026-12-17)
+
+Structure search and model diagnostics. Planned as 1.3, released as 1.2.1: every
+change below is additive, so it is a patch-level upgrade from 1.2.0.
+
 ### Added
 
+- `dmx.search` package (#233): serializable structure nodes (`Composite`,
+  `Mixture`, `Blocks`, `Coupled`, `Hierarchical`, `Keyed`, `TreeOverFields`,
+  `Sequence`) with a versioned JSON form, `build_estimator(schema, node)`, and
+  `node_records(table, schema, node)` to regroup rows for blocks. Builds only
+  existing `dmx.stats` classes (D4). The grammar for the structure search (#234).
+- Per-field fit diagnostics (#230): `dmx.search.diagnose_fields(table, schema,
+  node)` scores each field of a `Composite` or `Mixture(Composite)` with k-fold
+  held-out log-likelihood against single-field fits of every candidate family
+  (including the `continuous`/`positive_continuous` swap), and returns a ranked
+  list of family-swap suggestions with evidence (`FieldDiagnostics`,
+  `.suggestions`, `.to_frame()`). The seed is reported on the result.
+- Residual dependence matrix (#231): `dmx.search.residual_dependence(table,
+  schema, node)` compares pairwise mutual information in the data with the MI a
+  fitted `Composite` or `Mixture(Composite)` implies (sampled from the model),
+  with a parametric-bootstrap noise floor, and returns the gap matrix
+  (`ResidualDependence`, `.flagged`, `.to_frame()`, `.plot()` under `[viz]`).
+  Continuous fields are binned, categorical fields pooled, and set, sequence and
+  text fields reduced to their size. The seed is reported on the result.
+- Component health diagnostics (#232): `dmx.search.diagnose_components(table,
+  schema, node)` checks a fitted `Mixture(Composite)` for near-empty components,
+  near-duplicate components (symmetric KL, Monte Carlo and family-generic), the
+  posterior entropy, group-weight divergence for a group field (against a
+  permutation floor), and irrelevant fields (component-field mutual
+  information), and returns `ComponentHealth` with `.empty`, `.duplicates`,
+  `.irrelevant`, `.flagged` and `.to_frame()`. Thresholds are named constants.
+  The seed is reported on the result.
+- Deterministic beam search (#234): `dmx.search.structure_search(table, schema,
+  seed=...)` starts from the independence model and mixtures, turns the
+  diagnostics' flags into moves (family swap, change K, drop an irrelevant field,
+  split blocks or tree edge for residual dependence, keyed sharing for group
+  weights), and keeps the best candidates by k-fold held-out log-likelihood (or
+  BIC, AIC, ICL) with a one-standard-error rule. `SearchSteering` forbids move
+  kinds, fixes families, adds start nodes, sets the K range, the objective and
+  the beam, depth, fit and time budgets. Above 100,000 rows it searches a
+  subsample and refits the top candidates on all rows (D11). The same seed gives
+  the same path; the seed is reported. Returns a plain `SearchResult` with every
+  candidate, its parent, the move and the diagnostic numbers behind it
+  (`.lineage()`, `.leaderboard()`, `.to_dict()`). The synthetic suite gains a
+  `structure_search` row.
+- Multivariate Gaussian block node (#367): `dmx.search.GaussianBlock(fields)`
+  builds a `MultivariateGaussianEstimator` over two or more `Gaussian` fields
+  (not optional; anything else raises `StructureError`), alone or inside
+  `Mixture` and `Blocks`. `split_blocks` now also proposes it for a flagged
+  Gaussian pair, so `dependent_fields` is fitted with one component for the pair
+  instead of 7. The node JSON version stays 1.
+- SearchReport (#235): `dmx.search.SearchReport.from_result(result)` renders a
+  search as a leaderboard with a confidence interval from the held-out folds,
+  a lineage tree (every candidate with its move, the diagnostic that proposed it
+  and its score change), the reason for the selection (including the
+  one-standard-error rule), and warnings. A report that is not comparable says so
+  in its own text. `.to_dict()`, `.to_json()` and `.to_markdown()` render it, and
+  it holds field names and numbers, never data values. `SessionStore.add_report`
+  registers it in the session (`reports/rep_NNN.json` and `.md`), with
+  `load_report`, `report_markdown` and `list_reports`.
+- Agent tools and playbooks for diagnostics and search (#236): `dmx-mcp` now has
+  seventeen tools. `run_structure_search` runs the beam search and registers the
+  report, the winning schema and the winning model (the tool does the
+  registering, so `dmx.search` stays free of `dmx.agent`); `diagnose_model`,
+  `propose_moves` and `residual_dependence` read a registered `composite` or
+  `mixture` model (from `fit_model` or the search) and return per-field family
+  evidence, component health, the moves the diagnostics propose with the numbers
+  behind them, and the pairs of fields whose dependence the model misses (with a
+  heatmap). Every tool takes a seed and reports it, and results pass through the
+  privacy filter. New playbooks in `dmx-agent-workflow`: detecting missing
+  dependence, reading a search report and steering the search; the keys playbook
+  says what the `keyed_sharing` move does. `export_code` refused a searched
+  model at first (supported in #370). The exploration tools read a searched
+  model's records through its structure node.
+- External baselines (#238) for the synthetic suite, in `tests/agent_bench/` (not
+  in `src/dmx`): one-hot sklearn `GaussianMixture` and `BayesianGaussianMixture`
+  with a change-of-variables and dequantization correction for held-out
+  log-likelihood, and a StepMix latent class baseline. Their packages are in
+  `_benchmarks/requirements-baselines.txt`, not in any dmx extra.
+  `python -m tests.agent_bench.report` regenerates
+  `_benchmarks/synthetic_suite/baselines.md` and states the search claim with the
+  observed win rate (20 of 30 runs, 4 of 6 cases).
+- Synthetic ground-truth benchmark suite (#237) in `tests/agent_bench/`: seeded
+  generators with planted K, field families, field dependence, group-specific
+  weights, anomalies, and an irrelevant field; held-out log-likelihood, adjusted
+  Rand index, and structure-recovery metrics; a runner with the
+  `get_dpm_mixture` baseline; and `python -m tests.agent_bench.run_suite` for the
+  full offline run and results table (`_benchmarks/synthetic_suite/`). Test-side
+  only; no change to `src/dmx`.
 - Fisher scores (`seq_fisher_score`, `fisher_dim`, `fisher_field_slices`) for
   the remaining observed `dmx.stats` families (#314): `VonMisesFisherDistribution`,
   `IntegerBernoulliSetDistribution`, `IntegerBernoulliEditDistribution`,
@@ -28,6 +118,39 @@ All notable changes to dmx-learn are recorded here.
   `NotImplementedError` (its density ignores `taus`, #353). `LDADistribution`
   scores use the variational posterior of its density, so they are not exactly
   centered.
+
+### Documentation
+
+- `docs/whats_new.rst` now has a 1.2.1 section above the 1.2 one: the search, the
+  diagnostics, the report, the agent tools, the benchmark result (20 of 30 runs,
+  4 of 6 cases), upgrade notes, and known limits. Epic 5 (#229) is closed; its
+  record is `harness/exec-plans/completed/diagnostics-search.md`.
+
+### Changed
+
+- `doc_v1.1.1.pdf` is removed from the repository root. The docs PDF is built
+  per release and attached to the GitHub release as `doc_vX.Y.Z.pdf`, as for
+  1.2.0 (steps in `CONTRIBUTING.md`).
+- Locked a single `torch` per Python version in `poetry.lock`. The old lock
+  selected `torch` 2.7.1 and 2.11.0 together on Python 3.12 and 3.13, which
+  crashed the 3.13 CI jobs (TD-48). `dmx.torch_stats` now calls
+  `torch.linalg.cholesky`, because newer torch removed `torch.cholesky`.
+
+### Fixed
+
+- Aliased privacy level (#371, TD-51): a column name shorter than three
+  characters (`x`, `id`) is now replaced inside longer strings too, as a whole
+  word, so search tool text (structure labels, reports, warnings) no longer
+  shows it while other columns are tokens. `Replacer` takes `inline_short` and
+  `AliasMap.short_columns()` lists the names.
+
+- `export_code` for models from `run_structure_search` (#370, D34): the script
+  applies the winning schema, builds the winning structure node (blocks
+  included) and refits it with `dmx.search.fit_candidate` and the recorded
+  seeds, then prints `train_ll` and `search_score`, which equal the stored
+  scores. `fit_config` of a searched model gains `stage`; a winner refit after
+  a subsampled search is refused with the cause (its warm start cannot be
+  recreated). `expected` gains `search_score` for a searched model.
 
 ## 1.2.0 (2026-12-15)
 

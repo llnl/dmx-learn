@@ -95,3 +95,25 @@ practical compute judgment.
 
 For tool-driven runs, the same rule applies to dimensions 7, 9, and 10: an
 expert run has no failure on any of them.
+
+## Structure Recovery
+
+The synthetic suite (`tests/agent_bench/`, [synthetic_suite.md](synthetic_suite.md))
+scores recovered structure against what a generator planted. Decision D23 defines
+it as `0.5 * k_score + 0.5 * partition_score`, in `[0, 1]`:
+
+- `k_score = max(0, 1 - |K_hat - K_true| / K_true)`.
+- `partition_score` is the pair-counting F1 of the recovered partition of fields
+  into blocks against the planted one. It applies only to cases with planted
+  blocks and to methods that return blocks; otherwise the score is `k_score`.
+- `k_exact` and `partition_exact` report exact matches alongside.
+
+## Win Rate Against Baselines
+
+Decision D31 (#238). In `tests/agent_bench/report.py`, a *win* is a (case, seed) run
+where `structure_search` has the strictly highest held-out log-likelihood of every
+method; a case is won with more than half of its seeds; the search claim is supported
+when more than half of the cases are won. The report prints the counts and the
+verdict, so a negative result reads as one. Held-out log-likelihood of the one-hot
+sklearn baselines is corrected by the change of variables and by dequantizing
+discrete columns (details in [synthetic_suite/baselines.md](synthetic_suite/baselines.md)).

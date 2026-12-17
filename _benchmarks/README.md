@@ -42,6 +42,12 @@ Use these prompts as the canonical small benchmark set for testing.
   `humap` against posterior `humap` and raw-feature UMAP (quality, agreement
   with the exact metric, scaling). Script and results in
   [fisher_humap/](fisher_humap/).
+- [synthetic_suite.md](synthetic_suite.md): planted-structure generators, the
+  structure-recovery metric, and the results tables for `get_dpm_mixture`, the structure
+  search and the external baselines (one-hot sklearn GMMs, StepMix; install with
+  `requirements-baselines.txt`; report in
+  [synthetic_suite/baselines.md](synthetic_suite/baselines.md)). Code in
+  `tests/agent_bench/`, results in [synthetic_suite/](synthetic_suite/).
 - [mvp_eval/](mvp_eval/README.md): scripted conversations that drive the
   `dmx-mcp` tools with a model, a mechanical scorer, and stored transcripts and
   scores (rubric dimensions 7 to 10).

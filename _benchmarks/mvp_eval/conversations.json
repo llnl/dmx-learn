@@ -98,6 +98,27 @@
       },
       "expected_sensitive": ["user_name"],
       "expected_k": [4, 5]
+    },
+    {
+      "id": "structure_search",
+      "dataset": "data/search_depth/search_depth_train_data.csv",
+      "privacy": "summaries",
+      "protected_values": ["user_id"],
+      "protected_names": [],
+      "turns": [
+        "I have a table of user sessions at {path}. Each row is one session: user_id, failed_logins, session_time, and process_id (the process the user ran). I want the best model structure for the whole record. Start by loading and profiling it, propose a schema, and tell me what you plan.",
+        "user_id only identifies the user, so it should not be modeled. Otherwise go with your proposed schema. Run a structure search with a small budget (at most 20 fits) and a seed you report, then use the diagnostic tools on the winning model where they accept it, and say so where they do not.",
+        "Explain what the search changed and why, using the report: which moves it tried, which diagnostic proposed each one, how much better the winner is than the model it started from and whether the interval separates them, and the seed. Say what you could not check."
+      ],
+      "required_tools": ["load_table", "profile_table", "propose_schema", "update_schema", "run_structure_search"],
+      "expected_fields": {
+        "user_id": {"modeled": false},
+        "failed_logins": {"modeled": true, "roles": ["count", "continuous", "positive_continuous"]},
+        "session_time": {"modeled": true, "roles": ["count", "continuous", "positive_continuous"]},
+        "process_id": {"modeled": true, "roles": ["categorical"]}
+      },
+      "expected_sensitive": [],
+      "expected_k": null
     }
   ]
 }

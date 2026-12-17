@@ -21,6 +21,7 @@ from dmx.agent import (
     ToolResult,
     default_registry,
 )
+from dmx.search import Candidate, Composite, SearchReport, SearchResult, SearchSteering
 from dmx.tabular import FieldSpec, Role, Schema, load_table
 from dmx.utils.estimation import best_of
 
@@ -213,3 +214,80 @@ def test_dmx_mcp_process_logs_calls_to_the_session_dir(tmp_path: Path) -> None:
     store = SessionStore(tmp_path)
     assert store.privacy == "aliased"
     assert [r["tool"] for r in store.read_log()] == ["ping"]
+
+
+class _FakeReport:
+    """The two methods the store needs from a search report."""
+
+    def __init__(self, tag: str) -> None:
+        self.tag = tag
+
+    def to_dict(self) -> Any:
+        return {"version": "dmx.search.report/1", "seed": 7, "tag": self.tag}
+
+    def to_markdown(self) -> str:
+        return f"# report {self.tag}\n"
+
+
+def test_reports_are_registered_and_survive_reopen(tmp_path: Path) -> None:
+    """A search report is stored as JSON and Markdown and reloads by id (#235)."""
+    store = SessionStore(tmp_path / ".dmx")
+    assert store.list_reports() == []
+    first = store.add_report(_FakeReport("a"), dataset_id="ds_001", schema_id="sch_x")
+    second = store.add_report(_FakeReport("b"))
+    assert (first, second) == ("rep_001", "rep_002")
+    assert (store.root / "reports" / "rep_001.md").read_text() == "# report a\n"
+    reopened = SessionStore(tmp_path / ".dmx")
+    assert reopened.list_reports() == ["rep_001", "rep_002"]
+    data = reopened.load_report("rep_001")
+    assert data["tag"] == "a" and data["seed"] == 7 and data["id"] == "rep_001"
+    assert data["dataset_id"] == "ds_001" and data["schema_id"] == "sch_x"
+    assert reopened.report_markdown("rep_002") == "# report b\n"
+    with pytest.raises(StoreError, match="Unknown report"):
+        reopened.load_report("rep_099")
+    with pytest.raises(StoreError, match="Unknown report"):
+        reopened.report_markdown("rep_099")
+
+
+def test_session_without_reports_directory_opens(tmp_path: Path) -> None:
+    """A session made before reports existed gains the directory on open."""
+    root = tmp_path / ".dmx"
+    SessionStore(root)
+    shutil.rmtree(root / "reports")
+    store = SessionStore(root)
+    assert (root / "reports").is_dir() and store.list_reports() == []
+
+
+def test_real_search_report_registers(tmp_path: Path) -> None:
+    """The store accepts a real SearchReport and returns its JSON unchanged."""
+    table = load_table(pd.DataFrame({"x": np.random.RandomState(0).normal(size=30)}))
+    cand = Candidate(
+        id=0,
+        parent=None,
+        depth=0,
+        stage="search",
+        node=Composite(),
+        schema=table.infer_schema(),
+        move=None,
+        score=-1.0,
+        fold_lls=(-10.0, -10.0, -10.0),
+        fold_sizes=(10, 10, 10),
+        num_params=2,
+    )
+    result = SearchResult(
+        candidates=(cand,),
+        best_id=0,
+        seed=3,
+        steering=SearchSteering(),
+        n_rows=30,
+        n_search_rows=30,
+        subsampled=False,
+        fits=1,
+        seconds=0.1,
+        stopped_by="converged",
+    )
+    report = SearchReport.from_result(result)
+    store = SessionStore(tmp_path / ".dmx")
+    rid = store.add_report(report)
+    assert store.load_report(rid)["leaderboard"] == report.to_dict()["leaderboard"]
+    assert store.report_markdown(rid) == report.to_markdown()

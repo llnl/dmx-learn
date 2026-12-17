@@ -1,6 +1,6 @@
 [project]
 name = "dmx-learn"
-version = "1.2.0"
+version = "1.2.1"
 description = "Exact, transparent latent-variable graphical models for heterogeneous tabular data. Fit mixtures, HMMs, and tree models over typed fields with no one-hot encoding, get readable and reproducible models, and scale the same fit to MPI or Spark."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -178,6 +178,8 @@ module = [
   "scipy.*",
   "numba.*",
   "mpmath.*",
+  "sklearn.*",
+  "stepmix.*",
   "pandas.*",
   "pyspark.*",
   "mcp.*",

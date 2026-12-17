@@ -82,7 +82,10 @@ class MultivariateGaussianDistribution(TorchProbabilityDistribution):
         self.covar: tn.Tensor = vec.tensor(covar, device=self._device).reshape(
             (self.dim, self.dim)
         )
-        self.chol: tn.Tensor = tn.cholesky(self.covar)
+        # torch.cholesky was removed; pylint cannot infer torch.linalg (E1102).
+        self.chol: tn.Tensor = tn.linalg.cholesky(  # pylint: disable=not-callable
+            self.covar
+        )
         self.keys = keys
         self.chol_const: tn.Tensor = -0.5 * (
             len(self.mu) * np.log(2.0 * pi) + 2.0 * tn.log(tn.diag(self.chol)).sum()

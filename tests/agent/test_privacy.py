@@ -11,6 +11,7 @@ import pytest
 from dmx.agent import (
     AliasMap,
     PrivacyFilter,
+    Replacer,
     SessionStore,
     Tool,
     ToolError,
@@ -300,3 +301,69 @@ def test_default_registry_wires_the_filter(store: Any, df: Any) -> None:
     assert reg.call("ping").data == {"ok": True}
     with pytest.raises(ToolError):
         reg.call("nope")
+
+
+def _short_replacer() -> Replacer:
+    mapping = {"x": "col_1", "id": "col_2", "cat": "cat_1", "long_name": "col_3"}
+    return Replacer(mapping, ["x", "id"])
+
+
+def test_short_column_names_are_replaced_inside_strings() -> None:
+    """TD-51: a one- or two-letter column no longer survives inside text."""
+    rep = _short_replacer()
+    assert rep.text("Composite(fields=[x, id, long_name])") == (
+        "Composite(fields=[col_1, col_2, col_3])"
+    )
+    assert rep.text("| x | id | 0.5 |") == "| col_1 | col_2 | 0.5 |"
+    assert rep.text("drop field=x.") == "drop field=col_1."
+    assert rep.apply({"a": ["x then id"], "x": 1}) == {
+        "a": ["col_1 then col_2"],
+        "col_1": 1,
+    }
+
+
+def test_short_names_are_not_replaced_inside_words_paths_or_parameters() -> None:
+    rep = _short_replacer()
+    for kept in (
+        "max_x",
+        "x1",
+        "0.5x",
+        "ids",
+        "k=3, x=4",
+        "/tmp/x.png",
+        "C:\\x\\y",
+        "model.x",
+        "col_1",
+    ):
+        assert rep.text(kept) == kept, kept
+
+
+def test_short_names_need_opting_in_and_a_letter() -> None:
+    mapping = {"x": "col_1", "1": "col_2"}
+    assert Replacer(mapping).text("fields=[x]") == "fields=[x]"
+    assert Replacer(mapping, ["x", "1"]).text("1 and x 1.5") == "1 and col_1 1.5"
+    assert Replacer(mapping, ["x", "1"]).text("1") == "col_2"
+
+
+def test_alias_map_replaces_short_columns_inside_strings() -> None:
+    amap = AliasMap()
+    amap.add_columns(["x", "id", "longer"])
+    assert amap.short_columns() == ["x", "id"]
+    out = amap.alias({"structure": "Composite(fields=[x, id, longer])"})
+    assert out == {"structure": "Composite(fields=[col_1, col_2, col_3])"}
+    assert amap.resolve(out) == {"structure": "Composite(fields=[x, id, longer])"}
+
+
+def test_filter_aliases_short_columns_in_text(tmp_path: Path) -> None:
+    store = SessionStore(tmp_path / ".dmx", privacy="aliased")
+    df = pd.DataFrame({"x": [1.0, 2.0, 3.0], "id": [1, 2, 3], "longer": [4, 5, 6]})
+    store.add_dataset(load_table(df), name="t")
+    flt = PrivacyFilter(store)
+    toks = flt.aliases.columns
+    text = flt.text("Mixture(k=3, Composite(fields=[x, id, longer]))")
+    assert text == (
+        f"Mixture(k=3, Composite(fields=[{toks['x']}, {toks['id']}, {toks['longer']}]))"
+    )
+    level = SessionStore(tmp_path / ".dmx2", privacy="summaries")
+    level.add_dataset(load_table(df), name="t")
+    assert PrivacyFilter(level).text("fields=[x, id]") == "fields=[x, id]"

@@ -388,8 +388,10 @@ There is no release automation. A release is done by hand, in this order:
 5. **Tag** the merge commit with `git tag -a vX.Y.Z <commit>`, then push the tag.
 6. **Create the GitHub release** with `gh release create vX.Y.Z`, using the
    highlights as the notes and attaching the wheel, the sdist, and
-   `doc_vX.Y.Z.pdf` if you ship one (build it with `sphinx-build -b latex`
-   where LaTeX is installed).
+   `doc_vX.Y.Z.pdf`. Build the PDF where LaTeX is installed with
+   `poetry run sphinx-build -b latexpdf docs docs/_build/latex`, then copy
+   `docs/_build/latex/*.pdf` to `doc_vX.Y.Z.pdf`. It is a release asset: don't
+   commit it, and it is not in the sdist or wheel.
 7. **Publish** with `poetry publish --dry-run`, then `poetry publish`. A PyPI
    version can't be replaced, so check the build first. Keep only the wheel and
    sdist in `dist/`.
