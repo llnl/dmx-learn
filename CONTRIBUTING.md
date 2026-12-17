@@ -382,18 +382,24 @@ There is no release automation. A release is done by hand, in this order:
 2. **Wait for every CI job to pass**, including Python 3.10 and 3.13 with and
    without spark. Don't skip a red job.
 3. **Merge, then pull `main`.** Make sure local `main` equals `origin/main`.
-4. **Smoke-test the build.** Run `poetry build`, install the wheel into a clean
-   venv (Python 3.10 or newer) with `[agent]`, and run `dmx --help`,
+4. **Build the docs PDF.** Where LaTeX is installed, run
+   `poetry run sphinx-build -b latexpdf docs docs/_build/latex`, then
+   `mkdir -p docs/_pdf && cp docs/_build/latex/*.pdf docs/_pdf/dmx-learn-X.Y.Z.pdf`.
+   Keep exactly one PDF in `docs/_pdf/` (it is gitignored, so it is never
+   committed). `[tool.poetry] include` in `pyproject.toml` puts it in the sdist
+   only. A build with no PDF there succeeds without one, so check the next step.
+5. **Smoke-test the build.** Run `poetry build`, confirm the sdist holds the PDF
+   (`tar tzf dist/dmx_learn-X.Y.Z.tar.gz | grep pdf`), install the wheel into a
+   clean venv (Python 3.10 or newer) with `[agent]`, and run `dmx --help`,
    `dmx-mcp --help`, and `import dmx.agent`.
-5. **Tag** the merge commit with `git tag -a vX.Y.Z <commit>`, then push the tag.
-6. **Create the GitHub release** with `gh release create vX.Y.Z`, using the
+6. **Tag** the merge commit with `git tag -a vX.Y.Z <commit>`, then push the tag.
+7. **Create the GitHub release** with `gh release create vX.Y.Z`, using the
    highlights as the notes and attaching the wheel, the sdist, and
-   `doc_vX.Y.Z.pdf` if you ship one (build it with `sphinx-build -b latex`
-   where LaTeX is installed).
-7. **Publish** with `poetry publish --dry-run`, then `poetry publish`. A PyPI
+   the docs PDF from `docs/_pdf/`.
+8. **Publish** with `poetry publish --dry-run`, then `poetry publish`. A PyPI
    version can't be replaced, so check the build first. Keep only the wheel and
    sdist in `dist/`.
-8. **Verify from PyPI** by installing `dmx-learn[agent]==X.Y.Z` into a clean
+9. **Verify from PyPI** by installing `dmx-learn[agent]==X.Y.Z` into a clean
    venv and running `dmx --help`.
 
 ## IDE Configuration

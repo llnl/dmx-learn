@@ -1,6 +1,6 @@
 [project]
 name = "dmx-learn"
-version = "1.2.0"
+version = "1.2.1"
 description = "Exact, transparent latent-variable graphical models for heterogeneous tabular data. Fit mixtures, HMMs, and tree models over typed fields with no one-hot encoding, get readable and reproducible models, and scale the same fit to MPI or Spark."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -51,6 +51,9 @@ all = [
 
 [tool.poetry]
 packages = [{ include = "dmx", from = "src" }]
+# The docs PDF built for a release ships in the sdist only (see CONTRIBUTING.md).
+# It is gitignored on purpose; an explicit include overrides the ignore.
+include = [{ path = "docs/_pdf/*.pdf", format = "sdist" }]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Programming Language :: Python",

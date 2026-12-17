@@ -2,7 +2,14 @@
 
 All notable changes to dmx-learn are recorded here.
 
-## Unreleased (1.3)
+## Unreleased
+
+Nothing yet.
+
+## 1.2.1 (2026-12-17)
+
+Structure search and model diagnostics. Planned as 1.3, released as 1.2.1: every
+change below is additive, so it is a patch-level upgrade from 1.2.0.
 
 ### Added
 
@@ -80,7 +87,7 @@ All notable changes to dmx-learn are recorded here.
   log-likelihood, and a StepMix latent class baseline. Their packages are in
   `_benchmarks/requirements-baselines.txt`, not in any dmx extra.
   `python -m tests.agent_bench.report` regenerates
-  `_benchmarks/synthetic_suite/baselines.md` and states the 1.3 claim with the
+  `_benchmarks/synthetic_suite/baselines.md` and states the search claim with the
   observed win rate (20 of 30 runs, 4 of 6 cases).
 - Synthetic ground-truth benchmark suite (#237) in `tests/agent_bench/`: seeded
   generators with planted K, field families, field dependence, group-specific
@@ -114,10 +121,20 @@ All notable changes to dmx-learn are recorded here.
 
 ### Documentation
 
-- `docs/whats_new.rst` now has a 1.3 section above the 1.2 one: the search, the
+- `docs/whats_new.rst` now has a 1.2.1 section above the 1.2 one: the search, the
   diagnostics, the report, the agent tools, the benchmark result (20 of 30 runs,
   4 of 6 cases), upgrade notes, and known limits. Epic 5 (#229) is closed; its
   record is `harness/exec-plans/completed/diagnostics-search.md`.
+
+### Changed
+
+- The sdist now includes the docs PDF built for the release (`docs/_pdf/*.pdf`,
+  not tracked in git). The wheel is unchanged. `doc_v1.1.1.pdf` is removed from
+  the repository root. Release steps are in `CONTRIBUTING.md`.
+- Locked a single `torch` per Python version in `poetry.lock`. The old lock
+  selected `torch` 2.7.1 and 2.11.0 together on Python 3.12 and 3.13, which
+  crashed the 3.13 CI jobs (TD-48). `dmx.torch_stats` now calls
+  `torch.linalg.cholesky`, because newer torch removed `torch.cholesky`.
 
 ### Fixed
 

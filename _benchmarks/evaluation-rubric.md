@@ -112,7 +112,7 @@ it as `0.5 * k_score + 0.5 * partition_score`, in `[0, 1]`:
 
 Decision D31 (#238). In `tests/agent_bench/report.py`, a *win* is a (case, seed) run
 where `structure_search` has the strictly highest held-out log-likelihood of every
-method; a case is won with more than half of its seeds; the 1.3 claim is supported
+method; a case is won with more than half of its seeds; the search claim is supported
 when more than half of the cases are won. The report prints the counts and the
 verdict, so a negative result reads as one. Held-out log-likelihood of the one-hot
 sklearn baselines is corrected by the change of variables and by dequantizing

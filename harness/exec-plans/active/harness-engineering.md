@@ -124,8 +124,9 @@ they are, with links from `AGENTS.md`, works too.
   same tests gate the core protocol (GP-01), with `BSTATS_ACCUMULATOR_GAPS`
   recording TD-22. Touching a family's docs, examples, or tests can flip the
   `docs`, `examples`, or `tests` cells, so regenerate after such edits.
-- **H-7.** Not everything listed as clutter was dead. `doc_v1.1.1.pdf` stays
-  (a published docs artifact that may be linked from outside; release
+- **H-7.** Not everything listed as clutter was dead. `doc_v1.1.1.pdf` stayed
+  until the 1.2.1 release prep, which removed it (D36): the docs PDF now ships
+  in the sdist instead, built per release and not tracked (release
   packaging is #259) and `test_runner.sh` stays (the README documents it).
   Removed: the two `.backup` files, `requirements.txt` (a pinned export that
   predates the `agent` and `viz` extras and nothing references) and
@@ -198,7 +199,7 @@ Carries over the roadmap, with a status table generated from GitHub:
 |---|---|---|---|---|
 | 3. Tabular and Schema | 1.2 | #211 | none (complete) | done |
 | 4. Agent MVP (`dmx-mcp`) | 1.2 | #218 | none (complete; follow-ups #330 #333 #334 #336 #337 #338) | done |
-| 5. Diagnostics and search | 1.3 | #229 | none (complete; follow-ups #359 #360 #362 #363 #365 #376) | done |
+| 5. Diagnostics and search | 1.2.1 (planned 1.3) | #229 | none (complete; follow-ups #359 #360 #362 #363 #365 #376) | done |
 | 6. Queries and explore | 1.4 | #239 | #240–#248 | #240 posterior parity, #243 `to_spec`, #246 anomalies |
 | 7. Distributed | 1.5 | #249 | #250–#254 | #250 engine abstraction |
 | 8. 2.0 release | 2.0 | #255 | #256 #257 #258 #259 | after 1.5 |

@@ -1,7 +1,7 @@
 What's new
 ==========
 
-This page covers the two latest minor releases, newest first. Everything is
+This page covers the two latest releases, newest first. Everything is
 additive: existing signatures and defaults are unchanged (the one packaging
 change is in :ref:`whats-new-upgrade`). The full list is in the
 `CHANGELOG <https://github.com/llnl/dmx-learn/blob/main/CHANGELOG.md>`_.
@@ -10,18 +10,18 @@ change is in :ref:`whats-new-upgrade`). The full list is in the
    :local:
    :depth: 1
 
-What's new in 1.3
------------------
+What's new in 1.2.1
+-------------------
 
-dmx-learn 1.3 adds model selection that looks at a fitted model and acts on
+dmx-learn 1.2.1 adds model selection that looks at a fitted model and acts on
 what is wrong with it. Diagnostics say which field has the wrong family, which
 pairs of fields the model treats as independent although they are not, and
 which mixture components are empty or duplicated. A deterministic beam search
 turns those flags into moves over classes that already exist in ``dmx.stats``
 and returns a report you can read. The agent runs all of it.
 
-Highlights in 1.3
-~~~~~~~~~~~~~~~~~
+Highlights in 1.2.1
+~~~~~~~~~~~~~~~~~~~
 
 Structure search
 ^^^^^^^^^^^^^^^^
@@ -90,10 +90,10 @@ work, not as a general ranking. The tables are in
 ``python -m tests.agent_bench.report`` regenerates them (the baseline packages
 are in ``_benchmarks/requirements-baselines.txt``, not in an extra).
 
-Upgrade notes for 1.3
-~~~~~~~~~~~~~~~~~~~~~
+Upgrade notes for 1.2.1
+~~~~~~~~~~~~~~~~~~~~~~~
 
-* No change is needed to upgrade from 1.2. ``dmx.search`` is new; nothing
+* No change is needed to upgrade from 1.2.0. ``dmx.search`` is new; nothing
   existing was changed.
 * A column name shorter than three characters (``x``, ``id``) is now also hidden
   inside longer strings at the ``aliased`` privacy level. A column named ``id``
@@ -101,8 +101,8 @@ Upgrade notes for 1.3
 * ``fit_config`` of a registered model gains ``stage``, and ``expected`` in an
   ``export_code`` result gains ``search_score`` for a searched model only.
 
-Known limits in 1.3
-~~~~~~~~~~~~~~~~~~~
+Known limits in 1.2.1
+~~~~~~~~~~~~~~~~~~~~~
 
 * The diagnostics support ``Composite`` and ``Mixture(Composite)``. A winner with
   blocks, keys, or a tree is scored and exported, but the agent cannot
@@ -113,7 +113,7 @@ Known limits in 1.3
   (more than 100,000 rows), because its warm start cannot be recreated (#376).
 * The search tools have not been run with a live model; only unit tests and
   stand-in clients cover them.
-* The 1.2 limits below still apply.
+* The 1.2.0 limits below still apply.
 
 What's new in 1.2
 -----------------

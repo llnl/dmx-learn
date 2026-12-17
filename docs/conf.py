@@ -15,8 +15,8 @@ sys.path.insert(0, os.path.abspath("../src"))
 project = "dmx-learn"
 copyright = "2025, Adam Walder"
 author = "Adam Walder"
-version = "1.2.0"
-release = "1.2.0"
+version = "1.2.1"
+release = "1.2.1"
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration

@@ -7,7 +7,7 @@ One command regenerates it::
 
 It runs ``get_dpm_mixture``, ``structure_search`` and the external baselines
 (:mod:`tests.agent_bench.baselines`) on the suite, writes ``baselines.md`` and
-``baselines.csv``, and states the headline claim of the 1.3 exit criterion with the
+``baselines.csv``, and states the headline claim of the Epic 5 exit criterion with the
 observed win rate, whatever it is.
 
 A *win* is a (case, seed) run where the subject (``structure_search``) has the
@@ -139,7 +139,7 @@ def summarize(rows: Sequence[Row], subject: str = SUBJECT) -> WinSummary:
 
 
 def headline(s: WinSummary) -> str:
-    """State the 1.3 claim with the observed win rate.
+    """State the search claim with the observed win rate.
 
     Args:
         s: Summary from :func:`summarize`.

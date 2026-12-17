@@ -76,7 +76,7 @@ the wrong family (the swap is tested in `tests/search/test_beam.py`). On `plante
 (`GaussianBlock`, #367, D32), K=1 on all five seeds; before that node it used 7
 components for the pair. On `anomalies` it keeps a third component for the
 outliers, as the DPM does. This is a first reading
-on these six in-house cases. It is not the 1.3 claim, which also needs the external
+on these six in-house cases. It is not the search claim, which also needs the external
 baselines (#238).
 
 ## External baselines (#238)

@@ -12,6 +12,7 @@ generate_notebook_data/
 
 # Documentation builds
 docs/_build
+docs/_pdf
 docs/_static
 
 # Coverage reports

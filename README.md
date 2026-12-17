@@ -22,6 +22,22 @@ probabilistic or neural modeling platform. It aims to be exact, transparent,
 and easy to reproduce. See [Scope and Non-Goals](docs/scope.rst) for what is
 in scope, what is deliberately left out, and the rule for adding new models.
 
+### What's new in 1.2.1
+
+- **Structure search:** `dmx.search.structure_search` looks for a better model
+  structure with a deterministic beam search over existing `dmx.stats` classes,
+  and `SearchReport` shows the leaderboard, lineage, and reason for the choice.
+- **Diagnostics:** per-field family fit, residual dependence between fields, and
+  mixture component health, each with a reported seed.
+- **Four new agent tools** (seventeen in all): `run_structure_search`,
+  `diagnose_model`, `propose_moves`, and `residual_dependence`, with playbooks.
+- **Benchmarks:** a synthetic ground-truth suite and one-hot sklearn and
+  StepMix baselines. The search has the best held-out log-likelihood in 20 of 30
+  runs and wins 4 of 6 cases.
+
+See [What's new in 1.2.1](docs/whats_new.rst). The release is additive: no
+change is needed to upgrade from 1.2.0.
+
 ### What's new in 1.2
 
 - **An expert agent for your table:** `dmx chat my_table.csv`, backed by the
@@ -33,7 +49,7 @@ in scope, what is deliberately left out, and the rule for adding new models.
 - **Fisher-geometry `humap`**, with MPI and Spark versions.
 - **Seeds reported everywhere**, and pyspark moved to the `spark` extra.
 
-See [What's new in 1.2](docs/whats_new.rst) and the [CHANGELOG](CHANGELOG.md).
+See [What's new](docs/whats_new.rst) and the [CHANGELOG](CHANGELOG.md).
 
 ### Workflow: from table to agent
 
@@ -327,7 +343,7 @@ Then run with Spark:
 ```bash
 /path/to/spark/bin/spark-submit \
   --master local[*] \
-  --py-files /path/to/dmx-learn/dist/dmx_learn-1.2.0-py3-none-any.whl \
+  --py-files /path/to/dmx-learn/dist/dmx_learn-1.2.1-py3-none-any.whl \
   ./examples/spark_examples/mixture_example.py
 ```
 

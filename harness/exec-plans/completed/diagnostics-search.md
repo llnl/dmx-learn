@@ -9,9 +9,9 @@ follow_ups: ["#359", "#360", "#362", "#363", "#365", "#376"]
 updated: 2026-12-16
 ---
 
-# Epic 5: Diagnostics and structure search (1.3), completed record
+# Epic 5: Diagnostics and structure search (1.2.1), completed record
 
-Epic #229, release 1.3. The plan and the decision log are in the roadmap
+Epic #229, released as 1.2.1 (planned as 1.3; see D36). The plan and the decision log are in the roadmap
 (`harness/exec-plans/active/expert-agent.md`, sections 6, 10, and 11, decisions
 D23 to D35). This file is what was delivered and what is left, so nobody has to
 reconstruct it from pull requests. Epic 5 integrated on the `develop-1.3` branch
@@ -29,7 +29,7 @@ agent runs it with `run_structure_search`, `diagnose_model`, `propose_moves`, an
 `residual_dependence` (17 `dmx-mcp` tools in all), steers it through arguments,
 and can export the winner with `export_code`.
 
-**The 1.3 exit criterion** (roadmap section 11) was "search beats
+**The exit criterion** (roadmap section 11, planned for 1.3) was "search beats
 `get_dpm_mixture` and both external baselines on most synthetic cases; lineage is
 readable". Result, from `_benchmarks/synthetic_suite/baselines.md` (5 seeds,
 `n_train` 1000, 6 cases): `structure_search` has the best held-out log-likelihood
@@ -60,7 +60,7 @@ result.
 | #367 | #374 | `GaussianBlock`, a multivariate Gaussian block node (D32) |
 | #371 | #375 | Short column names replaced inside strings at the `aliased` level, TD-51 (D33) |
 | #370 | #377 | `export_code` for models from `run_structure_search` (D34) |
-| close-out | this change | Roadmap and tracker updated, this record, the 1.3 what's-new page (D35) |
+| close-out | this change | Roadmap and tracker updated, this record, the 1.2.1 what's-new page (D35, D36) |
 
 ## Where to read
 
@@ -72,7 +72,7 @@ result.
 - Benchmarks: `_benchmarks/synthetic_suite/` (results and `baselines.md`), the
   rubric in `_benchmarks/evaluation-rubric.md`, and `tests/agent_bench/`. The
   baselines need `_benchmarks/requirements-baselines.txt`, which is not an extra.
-- Release notes: `CHANGELOG.md`, "Unreleased (1.3)".
+- Release notes: `CHANGELOG.md`, "1.2.1".
 
 ## What the work found
 
