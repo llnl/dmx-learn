@@ -51,9 +51,6 @@ all = [
 
 [tool.poetry]
 packages = [{ include = "dmx", from = "src" }]
-# The docs PDF built for a release ships in the sdist only (see CONTRIBUTING.md).
-# It is gitignored on purpose; an explicit include overrides the ignore.
-include = [{ path = "docs/_pdf/*.pdf", format = "sdist" }]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Programming Language :: Python",

@@ -125,8 +125,8 @@ they are, with links from `AGENTS.md`, works too.
   recording TD-22. Touching a family's docs, examples, or tests can flip the
   `docs`, `examples`, or `tests` cells, so regenerate after such edits.
 - **H-7.** Not everything listed as clutter was dead. `doc_v1.1.1.pdf` stayed
-  until the 1.2.1 release prep, which removed it (D36): the docs PDF now ships
-  in the sdist instead, built per release and not tracked (release
+  until the 1.2.1 release prep, which removed it (D36): the docs PDF is now
+  built per release and attached to the GitHub release, not tracked (release
   packaging is #259) and `test_runner.sh` stays (the README documents it).
   Removed: the two `.backup` files, `requirements.txt` (a pinned export that
   predates the `agent` and `viz` extras and nothing references) and

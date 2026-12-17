@@ -128,9 +128,9 @@ change below is additive, so it is a patch-level upgrade from 1.2.0.
 
 ### Changed
 
-- The sdist now includes the docs PDF built for the release (`docs/_pdf/*.pdf`,
-  not tracked in git). The wheel is unchanged. `doc_v1.1.1.pdf` is removed from
-  the repository root. Release steps are in `CONTRIBUTING.md`.
+- `doc_v1.1.1.pdf` is removed from the repository root. The docs PDF is built
+  per release and attached to the GitHub release as `doc_vX.Y.Z.pdf`, as for
+  1.2.0 (steps in `CONTRIBUTING.md`).
 - Locked a single `torch` per Python version in `poetry.lock`. The old lock
   selected `torch` 2.7.1 and 2.11.0 together on Python 3.12 and 3.13, which
   crashed the 3.13 CI jobs (TD-48). `dmx.torch_stats` now calls
