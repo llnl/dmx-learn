@@ -43,7 +43,7 @@ holds down. Evidence is dated 2026-11-30 unless noted.
 |---|---|---|---|---|---|---|
 | TD-10 | Skills | The skills have no scale-out guidance: Spark and MPI are excluded, and no tool exists for them (the Claude and Codex copies were solved by #226) | An agent asked to scale out can only say it is out of scope | #253 | M | skills |
 | TD-20 | Tracking | Legacy master plan #71 and its review issues #96, #97 are open while #228 covers the MVP evaluation | Two overlapping tracks. Unclear which is current | #71, #96, #97 | S | skills |
-| TD-15 | Tracking | 16 GitHub issue bodies still cite the old root plan filenames (`DMX_EXPERT_AGENT_ROADMAP.md`, `HUMAP_FISHER_ROADMAP.md`, and the `_ISSUES` files). Open: #211 #218 #229 #239 #249 #255 #313 #314 #315 #317 #318 #319 (closed: #200 #205 #276 #292) | Agents following those links hit missing files | untracked | S | skills |
+| TD-15 | Tracking | 16 GitHub issue bodies still cite the old root plan filenames (`DMX_EXPERT_AGENT_ROADMAP.md`, `HUMAP_FISHER_ROADMAP.md`, and the `_ISSUES` files). Open: #211 #218 #229 #313 #314 #315 #317 #318 #319 (closed: #200 #205 #276 #292; fixed in the 1.2.x replan: #239 #249 #255) | Agents following those links hit missing files | untracked | S | skills |
 
 ### Repository, CI, and process
 

@@ -2,7 +2,7 @@
 status: active
 kind: quality
 epic: untracked
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Quality score
@@ -52,10 +52,10 @@ unmeasured (TD-19). The refresher agent ([spec](agents/debt-quality-refresher.md
 | Layer | Overall | Tracking | Next step |
 |---|---|---|---|
 | 1. `dmx.tabular` | **B** | Epic #211 (done) | Tested against a 10-table corpus. No user docs page (TD-47) |
-| 2. `dmx.search` | **B** | Epic #229 (done) | Grammar, three diagnostics, beam search, and report, tested on planted cases and against external baselines (best in 20 of 30 runs). Diagnostics reach only `Composite` and `Mixture(Composite)` (#359, #362, #365). No live-model run of the tools (TD-52: #337) |
-| 3. `dmx.explore` | — | Epic #239 | #240, #243, #246 can start now |
+| 2. `dmx.search` | **B** | Epic #229 (done) | Grammar, three diagnostics, beam search, and report, tested on planted cases and against external baselines (best in 20 of 30 runs). Diagnostics reach only `Composite` and `Mixture(Composite)` (#359, #362, #365; Epic #386, 1.2.2). No live-model run of the tools (TD-52: #337) |
+| 3. `dmx.explore` | — | Epic #239 (1.2.3) | After Epic 5.1 (#386): #243 `to_spec`, #246 anomalies |
 | 4. `dmx.agent` | **B** | Epic #218 (done) | Thirteen tools tested, documented, and evaluated on Claude Haiku 5.5. No open-weight run (TD-42: #337), no keys in the tools (TD-36: #330), nested sequences unsupported (TD-43: #334). Limits in `docs/agent.rst` |
-| Distributed agent | — | Epic #249 | #250 `Engine` abstraction |
+| Distributed agent | — | Epic #249 (1.2.4) | #250 `Engine` abstraction |
 
 ## Knowledge and process
 

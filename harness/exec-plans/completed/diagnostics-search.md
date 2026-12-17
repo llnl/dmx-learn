@@ -6,7 +6,7 @@ plan: harness/exec-plans/active/expert-agent.md
 issues_file: harness/exec-plans/active/expert-agent-issues.md
 completed: 2026-12-16
 follow_ups: ["#359", "#360", "#362", "#363", "#365", "#376"]
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Epic 5: Diagnostics and structure search (1.2.1), completed record
@@ -108,5 +108,7 @@ Expanding `Blocks`, `Keyed`, and tree candidates in the search waits on #359,
 
 ## Next
 
-The next unblocked work is in the roadmap's Progress table (Epic 6 queries and
-explore, Epic 7 distributed).
+The 1.2.x replan (roadmap D37) put most of the follow-ups above into a new
+Epic 5.1, search hardening and evidence (#386, release 1.2.2), ahead of Epic 6
+(1.2.3) and Epic 7 (1.2.4). #376 moved into #251. The roadmap's Progress table
+has the next unblocked work.

@@ -117,7 +117,9 @@ edit a plan, the tracker, or a doc under `harness/`, also run the two
 ## Work tracking
 
 - Work is tracked in **GitHub issues**: `gh issue list --label agentic-dmx`.
-  Open epics: #239 (explore), #249 (distributed), #255 (2.0), #260 (research).
+  Open epics, in release order: #386 (search hardening, 1.2.2), #239 (explore,
+  1.2.3), #249 (distributed, 1.2.4), #255 (1.3.0 release), #260 (research).
+  GitHub milestones `v1.2.2` to `v1.3.0` hold each release's issues (D37).
   Done: #200, #205, #211 (tabular), #218 (agent MVP; record in
   `harness/exec-plans/completed/agent-mvp.md`), #229 (diagnostics and search;
   record in `harness/exec-plans/completed/diagnostics-search.md`).
