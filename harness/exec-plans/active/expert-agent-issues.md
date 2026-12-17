@@ -2,9 +2,9 @@
 status: active
 kind: issue-spec
 plan: harness/exec-plans/active/expert-agent.md
-epics: ["#200", "#205", "#211", "#218", "#229", "#239", "#249", "#255", "#260"]
+epics: ["#200", "#205", "#211", "#218", "#229", "#386", "#239", "#249", "#255", "#260"]
 numbering: headings use local source numbers; dependencies use GitHub #NNN; map in harness/generated/issue-map.md
-updated: 2026-11-30
+updated: 2026-12-17
 ---
 
 # dmx-learn Expert Agent: GitHub Epics and Issues
@@ -35,10 +35,18 @@ Common labels: `agentic-dmx,enhancement`. Add area labels per epic as shown.
 | 3. Tabular ingestion and Schema layer | 1.2 | 10–15 | `tests` |
 | 4. Agent MVP: dmx-mcp vertical slice | 1.2 | 16–25 | |
 | 5. Diagnostics and structure search | 1.2.1 (planned 1.3) | 26–34 | `tests` |
-| 6. Model queries and exploration | 1.4 | 35–43 | `tests` |
-| 7. Distributed scale-out for the agent | 1.5 | 44–48 | |
-| 8. dmx-learn 2.0 release | 2.0 | 49–52 | `docs` |
-| 9. Future research: deep latent structure | v2 | 53 | `bayesian` |
+| 5.1. Search hardening and evidence | 1.2.2 | 54–57, plus #359, #362, #365, #360, #363, #330, #334, #337 | `tests` |
+| 6. Model queries and exploration | 1.2.3 (planned 1.4) | 35–43, 58 | `tests` |
+| 7. Distributed scale-out for the agent | 1.2.4 (planned 1.5) | 44–48, 59 | |
+| 8. dmx-learn 1.3.0 release | 1.3.0 (planned 2.0) | 49–52 | `docs` |
+| 9. Future research: model classes driven by benchmark gaps | research | 53 | `bayesian` |
+
+The 1.2.x replan (2026-12-17, D37 in the roadmap) renumbered the releases,
+added Epic 5.1, and added source issues 54–59. Epic 5.1 and issues 54–59 were
+created on GitHub by hand (Epic 5.1 also links existing follow-up issues that
+have no block here), so do not rerun the script for them: its command blocks
+below only record the epic of each source range for
+`harness/gen_issue_map.py`.
 
 Dry-run any epic first by adding `--dry-run`.
 
@@ -63,19 +71,34 @@ python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file ha
 ```
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,tests" --start-issue 35 --end-issue 43 --parent-title "Epic 6: Model queries and exploration (v1.4)" --parent-summary "Add posterior parity, marginal and conditional queries, imputation, a JSON model spec and graph rendering, plus exploration functions (cluster profiles, anomalies with per-field blame, group comparisons, search depth in both directions) and the matching agent tools. See harness/exec-plans/active/expert-agent.md sections 4 and 7."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,tests" --start-issue 35 --end-issue 43 --parent-title "Epic 6: Model queries and exploration (v1.2.3)" --parent-summary "Add posterior parity, marginal and conditional queries, imputation, a JSON model spec and graph rendering, plus exploration functions (cluster profiles, anomalies with per-field blame, group comparisons, search depth in both directions) and the matching agent tools. See harness/exec-plans/active/expert-agent.md sections 4 and 7."
 ```
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement" --start-issue 44 --end-issue 48 --parent-title "Epic 7: Distributed scale-out for the agent (v1.5)" --parent-summary "Let the same model spec run locally, on MPI, or on Spark through an Engine abstraction, add a subsample-search-then-refit workflow and a scale_out_plan tool, and replace the skills' distributed out-of-scope boundary with a distributed playbook. See harness/exec-plans/active/expert-agent.md section 9."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement" --start-issue 44 --end-issue 48 --parent-title "Epic 7: Distributed scale-out for the agent (v1.2.4)" --parent-summary "Let the same model spec run locally, on MPI, or on Spark through an Engine abstraction, add a subsample-search-then-refit workflow and a scale_out_plan tool, and replace the skills' distributed out-of-scope boundary with a distributed playbook. See harness/exec-plans/active/expert-agent.md section 9."
 ```
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,docs" --start-issue 49 --end-issue 52 --parent-title "Epic 8: dmx-learn 2.0 release" --parent-summary "Consolidate the 1.x additive work into a 2.0 release: API cleanup and deprecation removal, agent-first user guide and tutorials, a tech report with published benchmark results, and release packaging. See harness/exec-plans/active/expert-agent.md section 11."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,docs" --start-issue 49 --end-issue 52 --parent-title "Epic 8: dmx-learn 1.3.0 release" --parent-summary "Consolidate the 1.2.x additive work into the 1.3.0 release: a deprecation list and warnings ahead of 2.0, agent-first user guide and tutorials, a tech report with published benchmark results, and release packaging. See harness/exec-plans/active/expert-agent.md section 11."
 ```
 
 ```bash
-python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,bayesian" --start-issue 53 --end-issue 53 --parent-title "Epic 9: Future research - deep latent structure (v2)" --parent-summary "Research track for model classes beyond the v1 composition vocabulary, starting with a latent tree of discrete latent variables over three or more field blocks. Driven by benchmark gaps found in Epic 5 (D4)."
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,bayesian" --start-issue 53 --end-issue 53 --parent-title "Epic 9: Future research - model classes driven by benchmark gaps" --parent-summary "Research track for model classes beyond the v1 composition vocabulary, started only where the benchmarks (#380, #381) show a gap the vocabulary cannot close (D4, D37). First candidate: a latent tree of discrete latent variables over three or more field blocks."
+```
+
+```bash
+# Created by hand on 2026-12-17 (D37); recorded for gen_issue_map.py. Do not rerun.
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --link-sub-issues --labels "agentic-dmx,enhancement,tests" --start-issue 54 --end-issue 57 --parent-title "Epic 5.1: Search hardening and evidence (v1.2.2)" --parent-summary "Make the diagnostics work on every grammar node, model nested sequences and keys through the tools, and get evidence on realistic data and live models."
+```
+
+```bash
+# Added to existing Epic 6 by hand on 2026-12-17 (D37). Do not rerun.
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --labels "agentic-dmx,enhancement,tests" --start-issue 58 --end-issue 58 --parent-title "Epic 6: Model queries and exploration (v1.2.3)" --parent-summary "See above."
+```
+
+```bash
+# Added to existing Epic 7 by hand on 2026-12-17 (D37). Do not rerun.
+python scripts/create_github_issue_plan.py --repo llnl/dmx-learn --issue-file harness/exec-plans/active/expert-agent-issues.md --labels "agentic-dmx,enhancement" --start-issue 59 --end-issue 59 --parent-title "Epic 7: Distributed scale-out for the agent (v1.2.4)" --parent-summary "See above."
 ```
 
 ---
@@ -963,13 +986,16 @@ Acceptance criteria:
 
 **Body:**
 
-Epic: 6. Queries and exploration. Suggested branch slug: `posterior-parity`.
+Epic: 6. Queries and exploration (v1.2.3). Suggested branch slug: `posterior-parity`.
 
-Scope:
+Scope (narrowed in the 1.2.x replan, D37):
 
-- consistent `seq_posterior` for mixture, hierarchical, joint, heterogeneous,
-  semi-supervised, DPM, and HMM (state marginals)
+- consistent `seq_posterior` for the models the structure grammar builds:
+  mixture, keyed mixture, hierarchical, joint (`Coupled`), and the pruned DPM
+  view
 - document return shapes
+- HMM state marginals, heterogeneous, and semi-supervised mixtures only if a
+  #248 tool needs them; otherwise open a follow-up
 
 Acceptance criteria:
 
@@ -979,18 +1005,20 @@ Acceptance criteria:
 
 ## Issue 36
 
-**Title:** Marginalize fields out of composite and mixture models
+**Title:** Marginalize fields out of fitted structures
 
 **Body:**
 
-Epic: 6. Queries and exploration. Suggested branch slug: `marginalize-fields`.
+Epic: 6. Queries and exploration (v1.2.3). Suggested branch slug: `marginalize-fields`.
 
 Depends on: #240.
 
 Scope:
 
-- `marginalize(dist, keep_fields)` for composite, mixture, optional, and
-  nested combinations
+- `marginalize(model, keep_fields)` for every node in the `dmx.search`
+  grammar (`Composite`, `Mixture`, `Blocks`, `Coupled`, `Keyed`,
+  `GaussianBlock`, tree) and for optional fields, so queries work on search
+  winners and not only on hand-built composites and mixtures (D37)
 - returns a valid distribution over the kept fields
 
 Acceptance criteria:
@@ -1005,14 +1033,15 @@ Acceptance criteria:
 
 **Body:**
 
-Epic: 6. Queries and exploration. Suggested branch slug: `conditional-impute`.
+Epic: 6. Queries and exploration (v1.2.3). Suggested branch slug: `conditional-impute`.
 
 Depends on: #241.
 
 Scope:
 
-- `conditional(dist, observed)` returning the posterior-reweighted mixture
-  over unobserved fields (see `_references/posterior-reweighting.md`)
+- `conditional(model, observed)` returning the posterior-reweighted mixture
+  over unobserved fields (see `_references/posterior-reweighting.md`), for the
+  same grammar nodes as #241
 - `impute(dist, records)` with mode, mean, or sample strategies
 
 Acceptance criteria:
@@ -1028,12 +1057,17 @@ Acceptance criteria:
 
 **Body:**
 
-Epic: 6. Queries and exploration. Suggested branch slug: `model-json-spec`.
+Epic: 6. Queries and exploration (v1.2.3). Suggested branch slug: `model-json-spec`.
+
+First in Epic 6 (D37): Epic 7's identical-spec check (#250, #254) and
+`export_report` (#248) depend on it.
 
 Scope:
 
 - versioned, human-readable JSON for every `dmx.stats` and `dmx.bstats`
   distribution (family, parameters, keys, children, seed)
+- consider building it as the `dmx.search` node JSON (D24) plus fitted
+  parameters, so one format covers structure and fit
 - keep pickle for speed; spec is for review, diffing, and exchange
 
 Acceptance criteria:
@@ -1048,18 +1082,21 @@ Acceptance criteria:
 
 **Body:**
 
-Epic: 6. Queries and exploration. Suggested branch slug: `model-to-graph`.
+Epic: 6. Queries and exploration (v1.2.3). Suggested branch slug: `model-to-graph`.
 
 Depends on: #243.
 
 Scope:
 
 - emit latent nodes, observed fields, and shared keys as Mermaid and Graphviz
+- generate from the `dmx.search` node (and the spec for keys), so any search
+  winner can be drawn (D37)
 - PNG rendering via `[viz]` for the agent
 
 Acceptance criteria:
 
-- snapshot tests for composite, mixture, hierarchical, joint, and HMM models
+- snapshot tests for `Composite`, `Mixture`, `Blocks`, `Coupled`,
+  `Hierarchical`, `Keyed`, `GaussianBlock`, and tree nodes
 
 ---
 
@@ -1110,7 +1147,7 @@ Acceptance criteria:
 
 **Body:**
 
-Epic: 6. Queries and exploration. Suggested branch slug: `explore-groups-search-depth`.
+Epic: 6. Queries and exploration (v1.2.3). Suggested branch slug: `explore-groups-search-depth`.
 
 Depends on: #242.
 
@@ -1120,6 +1157,9 @@ Scope:
   intervals (keyed mixtures)
 - search depth in both conditioning directions with a recommendation (see
   `_references/variable-sequence-length-search-depth.md`)
+- includes #336: condition each direction's rank on the query field alone
+  (posterior from that field, then the target's predictive density), which
+  resolves TD-45
 
 Acceptance criteria:
 
@@ -1134,14 +1174,15 @@ Acceptance criteria:
 
 **Body:**
 
-Epic: 6. Queries and exploration. Suggested branch slug: `agent-explore-tools`.
+Epic: 6. Queries and exploration (v1.2.3). Suggested branch slug: `agent-explore-tools`.
 
-Depends on: #242–#247.
+Depends on: #242–#247, #383.
 
 Scope:
 
 - tools: `conditional_query`, `impute`, `cluster_profiles`, `anomalies`,
-  `group_comparison`, `render_model_graph`, `export_report`
+  `group_comparison`, `cluster_stability` (#383), `render_model_graph`,
+  `export_report`
 - privacy filtering applied to every output
 - playbook updates for search depth direction choice
 
@@ -1154,17 +1195,20 @@ Acceptance criteria:
 
 ## Issue 44
 
-**Title:** Engine abstraction for local, MPI, Spark, and torch fitting
+**Title:** Engine abstraction for local, MPI, and Spark fitting
 
 **Body:**
 
-Epic: 7. Distributed scale-out. Suggested branch slug: `engine-abstraction`.
+Epic: 7. Distributed scale-out (v1.2.4). Suggested branch slug: `engine-abstraction`.
 
-Scope:
+Scope (narrowed in the 1.2.x replan, D37):
 
-- `Engine` interface accepted by fit and search functions
-- adapters over `optimize_mpi`, `best_of_mpi`, `get_dpm_mixture_mpi`,
-  `humap_mpi`, the Spark path, and `torch_stats` where supported
+- `Engine` interface accepted by fit and search functions, plugged in at
+  `dmx.search.fit_candidate` (D28) and the fit tools
+- MPI first (adapters over `optimize_mpi`, `best_of_mpi`,
+  `get_dpm_mixture_mpi`, `humap_mpi`), Spark second
+- `torch_stats` is out: it covers a subset of families and is not on the
+  distributed sufficient-statistics path; GPU fitting can be its own issue
 - model spec unchanged across engines
 
 Acceptance criteria:
@@ -1176,19 +1220,24 @@ Acceptance criteria:
 
 ## Issue 45
 
-**Title:** Subsample-search-then-refit workflow
+**Title:** Refit search winners on an engine and report ranking changes
 
 **Body:**
 
-Epic: 7. Distributed scale-out. Suggested branch slug: `subsample-refit`.
+Epic: 7. Distributed scale-out (v1.2.4). Suggested branch slug: `subsample-refit`.
 
 Depends on: #234, #250.
 
+1.2.1 already searches a seeded subsample above 100,000 rows and refits the
+best three candidates on all rows, warm-started (D28). This issue adds what is
+left.
+
 Scope:
 
-- stratified subsample for search, refit top candidates on full data with a
-  chosen engine
+- optional stratified subsample for the search
+- refit the top candidates on full data with a chosen engine
 - report how rankings change between subsample and full data
+- includes #376: make refit winners exportable with matching scores
 
 Acceptance criteria:
 
@@ -1202,13 +1251,15 @@ Acceptance criteria:
 
 **Body:**
 
-Epic: 7. Distributed scale-out. Suggested branch slug: `scale-out-plan`.
+Epic: 7. Distributed scale-out (v1.2.4). Suggested branch slug: `scale-out-plan`.
 
 Depends on: #250.
 
 Scope:
 
-- estimate memory and time per EM iteration from n, schema, and structure
+- estimate memory and time per EM iteration by measuring one iteration on a
+  shard and extrapolating, not from a static cost model, and report the
+  measurement in the plan (D37)
 - emit `srun`/`mpirun` or `spark-submit` scripts and a sharding recipe
 - expose as an agent tool
 
@@ -1247,14 +1298,14 @@ Acceptance criteria:
 
 **Body:**
 
-Epic: 7. Distributed scale-out. Suggested branch slug: `distributed-e2e`.
+Epic: 7. Distributed scale-out (v1.2.4). Suggested branch slug: `distributed-e2e`.
 
-Depends on: #250–#253.
+Depends on: #250–#253, #384.
 
 Scope:
 
-- one conversation that searches locally and refits on MPI with 4 or more
-  ranks
+- one conversation that searches locally (or with candidates across ranks,
+  #384) and refits on MPI with 4 or more ranks
 - verify identical model spec and comparable scores
 
 Acceptance criteria:
@@ -1265,37 +1316,44 @@ Acceptance criteria:
 
 ## Issue 49
 
-**Title:** API cleanup and deprecation removal for 2.0
+**Title:** Deprecation list and warnings ahead of 2.0
 
 **Body:**
 
-Epic: 8. 2.0 release. Suggested branch slug: `v2-api-cleanup`.
+Epic: 8. 1.3.0 release. Suggested branch slug: `deprecation-list`.
+
+1.3.0 is additive (D3, D37): nothing is removed or renamed in it.
 
 Scope:
 
-- review signatures frozen during 1.x (D3)
-- remove deprecated paths, rename inconsistent parameters, and finalize
-  `verbose` and seed defaults
-- migration guide
+- keep a deprecation list in the repository, started now and extended as
+  1.2.x lands: each entry names the path, its replacement, and the reason
+- add a `DeprecationWarning` for every listed path
+- draft the 2.0 migration notes from the list (removals, renamed parameters,
+  `verbose` and seed defaults); the removals themselves wait for 2.0
 
 Acceptance criteria:
 
-- migration guide covers every breaking change
+- every entry on the list has a warning and a test for it
+- no signature or default changes
 - full test suite passes
 
 ---
 
 ## Issue 50
 
-**Title:** Agent-first user guide and tutorials
+**Title:** User guide and tutorials, library first
 
 **Body:**
 
-Epic: 8. 2.0 release. Suggested branch slug: `v2-user-guide`.
+Epic: 8. 1.3.0 release. Suggested branch slug: `v2-user-guide`.
 
 Scope:
 
-- user guide for the table-to-agent workflow
+- user guide for the table-to-model workflow, library first (tabular, search,
+  explore, export), with the agent as a layer on top (D37)
+- a user page for `dmx.tabular`: `Schema`, `FieldSpec`, roles, and inference
+  (TD-47)
 - tutorial notebooks using `dmx.tabular`, search, and explore
 - update existing notebooks to the new APIs where helpful
 
@@ -1311,14 +1369,16 @@ Acceptance criteria:
 
 **Body:**
 
-Epic: 8. 2.0 release. Suggested branch slug: `v2-tech-report`.
+Epic: 8. 1.3.0 release. Suggested branch slug: `v2-tech-report`.
 
-Depends on: #238.
+Depends on: #238, #380, #381, #385.
 
 Scope:
 
 - write up agent-guided structure search, diagnostics, and benchmark
   results against `get_dpm_mixture`, one-hot GMMs, and StepMix
+- include the real-data results (#381) and what the agent adds over the
+  search alone (#385); report wins, ties, and timings
 - publish results tables with the regeneration command
 
 Acceptance criteria:
@@ -1329,22 +1389,25 @@ Acceptance criteria:
 
 ## Issue 52
 
-**Title:** Release dmx-learn 2.0
+**Title:** Release dmx-learn 1.3.0
 
 **Body:**
 
-Epic: 8. 2.0 release. Suggested branch slug: `release-2-0`.
+Epic: 8. 1.3.0 release. Suggested branch slug: `release-1-3-0`.
 
 Depends on: #256–#258.
 
 Scope:
 
-- version bump, changelog, docs PDF, PyPI release with `[agent]`, `[viz]`,
-  `[spark]`, and `[distributed]` extras
+- version bump, changelog, docs PDF attached to the GitHub release (D36),
+  PyPI release with `[agent]`, `[viz]`, `[spark]`, and `[distributed]` extras
+- ship the agent skills in the wheel, so `dmx chat` gets the
+  `dmx-agent-workflow` skill outside a checkout (TD-40)
 
 Acceptance criteria:
 
 - tagged release and published package install cleanly with each extra
+- `dmx chat` from a fresh install loads the skills
 
 ---
 
@@ -1356,7 +1419,10 @@ Acceptance criteria:
 
 Epic: 9. Future research. Suggested branch slug: `latent-tree-mixture`.
 
-Depends on: #238 (benchmark gaps).
+Depends on: #238 (benchmark gaps), #380 (the three-block case).
+
+Start only if #380's three-block case shows a gap that the v1 vocabulary
+cannot close (D4, D37). Otherwise close with the findings.
 
 Scope:
 
@@ -1370,3 +1436,160 @@ Acceptance criteria:
 - prototype recovers a planted three-block latent tree
 - benchmark shows where it beats the v1 composition vocabulary, or the issue
   closes with documented findings
+
+---
+
+## Issue 54
+
+**Title:** Expand the synthetic suite: set and sequence fields, a three-block case, and timings
+
+**Body:**
+
+Epic: 5.1. Search hardening and evidence (v1.2.2). Suggested branch slug: `bench-suite-expand`.
+
+## Why
+
+The 1.2.1 synthetic suite (`tests/agent_bench/`, `_benchmarks/synthetic_suite/baselines.md`) has six cases with continuous, count, and categorical fields only.
+
+- Modeling without one-hot encoding matters most for set, sequence, and text fields, and no case has one.
+- No case plants three or more latent blocks, so D4's question (where the two-block vocabulary stops being enough, #261) has no evidence either way.
+- On `group_weights` the baselines never see the group column, so part of the search's win is extra information, not a better model.
+- The `seconds` column is 0.000 in every row.
+- The verdict counts a tie as a non-win. On `dependent_fields` the search and StepMix tie exactly on held-out LL.
+
+## Scope
+
+- Cases with set fields and sequence fields whose content depends on the latent class.
+- A case with three field blocks, each with its own latent variable, coupled in a tree.
+- Give StepMix the group column on `group_weights` (as a covariate), so that case compares like with like.
+- Record wall-clock seconds per run.
+- Report wins, ties, and losses separately in the verdict.
+
+## Acceptance criteria
+
+- `python -m tests.agent_bench.report` regenerates `baselines.md` with the new cases, timings, and win/tie/loss counts.
+- The roadmap's search claim is restated from the new numbers, whatever they show.
+
+---
+
+## Issue 55
+
+**Title:** Benchmark structure search on public mixed-type datasets
+
+**Body:**
+
+Epic: 5.1. Search hardening and evidence (v1.2.2). Suggested branch slug: `bench-real-data`.
+
+## Why
+
+Every 1.2.1 benchmark case comes from a generator in the same model class the search explores. A tech report (#258) needs results on data the search was not designed around.
+
+## Scope
+
+- Pick three public tabular datasets with mixed field types, at least one with list- or set-valued fields. Record the source, license, and preprocessing. Use a download script where the license does not allow committing the data.
+- Run `structure_search`, `get_dpm_mixture`, and the D31 baselines. Report held-out log-likelihood, wall-clock time, and ARI where labels exist.
+- Where the search loses, open one issue per cause.
+
+## Acceptance criteria
+
+- A results table under `_benchmarks/` generated by one command, cited from the roadmap.
+- No dataset is committed against its license.
+
+---
+
+## Issue 56
+
+**Title:** Measure what the agent adds over structure search alone
+
+**Body:**
+
+Epic: 5.1. Search hardening and evidence (v1.2.2). Suggested branch slug: `bench-agent-value`.
+
+Depends on: #337, #380, #381.
+
+## Why
+
+The MVP evaluation (`_benchmarks/mvp_eval/`, D20) checks that an agent finishes a conversation, calls the required tools, keeps privacy, and exports code that reproduces the fit. It does not check whether the agent's steering gives a better model or a more faithful explanation than calling `structure_search` with its defaults. D2 makes the search correct without the LLM, so the product claim has to say what the LLM adds.
+
+## Scope
+
+- Scripted conversations on some of the #380 and #381 datasets, with user turns that carry domain knowledge (for example "region is a grouping variable" or "these two fields are measured together").
+- Compare three arms: `structure_search` with defaults, the agent on Claude, and the agent on the open-weight model from #337. Report held-out log-likelihood, structure score, and rubric dimensions 7 to 10.
+- Count conclusions drawn from results marked `comparable=false` (TD-46).
+
+## Acceptance criteria
+
+- Results in `_benchmarks/mvp_eval/results.md`, with a plain statement of what the agent adds. If the answer is "nothing measurable", the results say so.
+
+---
+
+## Issue 57
+
+**Title:** Propose Mixture(GaussianBlock) for a multimodal correlated block
+
+**Body:**
+
+Epic: 5.1. Search hardening and evidence (v1.2.2). Suggested branch slug: `search-mixture-gaussian-block`.
+
+Found in #367 (D32). `Mixture(GaussianBlock)` can be expressed in the grammar, but no move proposes it. A block of correlated Gaussian fields that is also multimodal ends up as either one Gaussian block or a mixture of independent fields.
+
+## Scope
+
+- A move that proposes `Mixture(GaussianBlock, K)` for an all-Gaussian block, for example after `split_blocks` when component health or residual dependence says one Gaussian block is not enough.
+- A synthetic case with planted correlated clusters (it can be one of the new cases in the suite expansion).
+
+## Acceptance criteria
+
+- The search recovers the planted block and K on the new case.
+- Results on the existing cases do not get worse.
+
+---
+
+## Issue 58
+
+**Title:** Cluster stability across seeds and bootstrap samples
+
+**Body:**
+
+Epic: 6. Queries and exploration (v1.2.3). Suggested branch slug: `explore-cluster-stability`.
+
+## Why
+
+Roadmap section 6.1 lists stability (adjusted Rand index across restarts and seeds, and bootstrap stability of K) as a score, and it was not delivered in 1.2.1. "Are these clusters real?" is the question users ask most, and ICL alone does not answer it.
+
+## Scope
+
+- A function in the explore layer (roadmap section 7) that refits a structure across seeds and bootstrap samples. It reports the pairwise ARI of hard assignments, the K chosen on each bootstrap sample, and per-component match rates (Hungarian matching).
+- It takes a seed and reports it (`dmx.utils.seeding`).
+- A `cluster_stability` agent tool, added to #248's tool list.
+
+## Acceptance criteria
+
+- On the synthetic `planted_k` case, stability is high.
+- On a case with no latent structure, the result says the clusters are unstable.
+
+---
+
+## Issue 59
+
+**Title:** Fit structure-search candidates in parallel across MPI ranks
+
+**Body:**
+
+Epic: 7. Distributed scale-out (v1.2.4). Suggested branch slug: `search-mpi-candidates`.
+
+Depends on: #250.
+
+## Why
+
+The candidate fits in one beam level are independent. Sending whole candidates to different ranks is simpler than data-parallel EM for each candidate. It is probably the larger speedup between the interactive target (D11) and data large enough to need sharding.
+
+## Scope
+
+- `structure_search` takes an engine and fits each level's candidates across MPI ranks.
+- Candidate seeds already derive from the node JSON (D28), so results must match the serial search for the same seed. `max_fits` and the selected path are unchanged. `time_budget` stays the one source of run-to-run difference.
+
+## Acceptance criteria
+
+- The same `SearchResult` (scores, lineage, winner) serially and on 4 ranks.
+- The speedup is measured and documented.

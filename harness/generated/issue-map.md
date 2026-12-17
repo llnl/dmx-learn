@@ -16,10 +16,13 @@ GitHub issue for each one. Issue state is not recorded here; use
 | Source 10–15 | #211 | Epic 3: Tabular ingestion and Schema layer (v1.2) |
 | Source 16–25 | #218 | Epic 4: Agent MVP - dmx-mcp vertical slice (v1.2) |
 | Source 26–34 | #229 | Epic 5: Diagnostics and structure search (v1.3) |
-| Source 35–43 | #239 | Epic 6: Model queries and exploration (v1.4) |
-| Source 44–48 | #249 | Epic 7: Distributed scale-out for the agent (v1.5) |
-| Source 49–52 | #255 | Epic 8: dmx-learn 2.0 release |
-| Source 53 | #260 | Epic 9: Future research - deep latent structure (v2) |
+| Source 35–43 | #239 | Epic 6: Model queries and exploration (v1.2.3) |
+| Source 44–48 | #249 | Epic 7: Distributed scale-out for the agent (v1.2.4) |
+| Source 49–52 | #255 | Epic 8: dmx-learn 1.3.0 release |
+| Source 53 | #260 | Epic 9: Future research - model classes driven by benchmark gaps |
+| Source 54–57 | #386 | Epic 5.1: Search hardening and evidence (v1.2.2) |
+| Source 58 | #239 | Epic 6: Model queries and exploration (v1.2.3) |
+| Source 59 | #249 | Epic 7: Distributed scale-out for the agent (v1.2.4) |
 
 | Source | GitHub | Epic | Title |
 |---|---|---|---|
@@ -58,7 +61,7 @@ GitHub issue for each one. Issue state is not recorded here; use
 | 33 | #237 | #229 | Synthetic ground-truth benchmark suite |
 | 34 | #238 | #229 | External baselines: one-hot sklearn GMM and StepMix |
 | 35 | #240 | #239 | Uniform `seq_posterior` across mixture-type models |
-| 36 | #241 | #239 | Marginalize fields out of composite and mixture models |
+| 36 | #241 | #239 | Marginalize fields out of fitted structures |
 | 37 | #242 | #239 | Conditional queries and imputation |
 | 38 | #243 | #239 | JSON model spec: `to_spec()` and `from_spec()` |
 | 39 | #244 | #239 | Render models as graphical models with `to_graph()` |
@@ -66,16 +69,22 @@ GitHub issue for each one. Issue state is not recorded here; use
 | 41 | #246 | #239 | Anomaly scoring with per-field blame |
 | 42 | #247 | #239 | Group comparisons and two-direction search depth |
 | 43 | #248 | #239 | Agent tools for queries and exploration |
-| 44 | #250 | #249 | Engine abstraction for local, MPI, Spark, and torch fitting |
-| 45 | #251 | #249 | Subsample-search-then-refit workflow |
+| 44 | #250 | #249 | Engine abstraction for local, MPI, and Spark fitting |
+| 45 | #251 | #249 | Refit search winners on an engine and report ranking changes |
 | 46 | #252 | #249 | `scale_out_plan` tool with job script generation |
 | 47 | #253 | #249 | Distributed skill and playbook |
 | 48 | #254 | #249 | End-to-end distributed agent test |
-| 49 | #256 | #255 | API cleanup and deprecation removal for 2.0 |
-| 50 | #257 | #255 | Agent-first user guide and tutorials |
+| 49 | #256 | #255 | Deprecation list and warnings ahead of 2.0 |
+| 50 | #257 | #255 | User guide and tutorials, library first |
 | 51 | #258 | #255 | Tech report and published benchmark results |
-| 52 | #259 | #255 | Release dmx-learn 2.0 |
+| 52 | #259 | #255 | Release dmx-learn 1.3.0 |
 | 53 | #261 | #260 | Research: `LatentTreeMixture` over three or more field blocks |
+| 54 | #380 | #386 | Expand the synthetic suite: set and sequence fields, a three-block case, and timings |
+| 55 | #381 | #386 | Benchmark structure search on public mixed-type datasets |
+| 56 | #385 | #386 | Measure what the agent adds over structure search alone |
+| 57 | #382 | #386 | Propose Mixture(GaussianBlock) for a multimodal correlated block |
+| 58 | #383 | #239 | Cluster stability across seeds and bootstrap samples |
+| 59 | #384 | #249 | Fit structure-search candidates in parallel across MPI ranks |
 
 ## `harness/exec-plans/completed/humap-fisher-issues.md`
 

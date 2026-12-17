@@ -208,6 +208,9 @@ Known limits in 1.2
 What's next
 -----------
 
-Later 1.x releases plan queries and exploration (1.4) and distributed scale-out
-from the agent (1.5). Version 2.0 is where breaking changes will land. The
-roadmap is in ``harness/exec-plans/active/expert-agent.md``.
+1.2.2 extends the diagnostics to every structure the search builds and adds
+benchmarks on set and sequence fields and on public data. 1.2.3 adds queries
+and exploration, and 1.2.4 adds distributed scale-out from the agent. 1.3.0
+gathers these with a user guide and a technical report, and lists what 2.0
+will remove. Breaking changes wait for 2.0. The roadmap is in
+``harness/exec-plans/active/expert-agent.md``.

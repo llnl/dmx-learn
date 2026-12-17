@@ -10,7 +10,7 @@ why, and what's left.
 
 | Plan | What it covers | Epics |
 |---|---|---|
-| [`expert-agent.md`](exec-plans/active/expert-agent.md) | Product roadmap: tabular → agent MVP → search → explore → distributed → 2.0. Decision log D1–D35. Epics #211, #218 and #229 are complete; open: #239 #249 #255 #260 | #239 #249 #255 #260 |
+| [`expert-agent.md`](exec-plans/active/expert-agent.md) | Product roadmap: tabular → agent MVP → search → search hardening → explore → distributed → 1.3.0 release (D37). Decision log D1–D37. Epics #211, #218 and #229 are complete; open: #386 #239 #249 #255 #260 | #386 #239 #249 #255 #260 |
 | [`expert-agent-issues.md`](exec-plans/active/expert-agent-issues.md) | Issue specs used to create the epics above (local "Issue N" numbers) | same |
 | [`harness-engineering.md`](exec-plans/active/harness-engineering.md) | This harness: plans, debt, quality, CI checks, knowledge rules (H1–H10) | untracked |
 

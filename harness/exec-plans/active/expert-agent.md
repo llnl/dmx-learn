@@ -1,10 +1,10 @@
 ---
 status: active
 kind: roadmap
-epics: ["#239", "#249", "#255", "#260"]
+epics: ["#386", "#239", "#249", "#255", "#260"]
 completed_epics: ["#200", "#205", "#211", "#218", "#229"]
 issues_file: harness/exec-plans/active/expert-agent-issues.md
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # dmx-learn Expert Agent Roadmap
@@ -321,16 +321,21 @@ Notebook integration: a `dmx.agent.Session` you can drive from Jupyter.
 
 ## 9. Distributed computing
 
-- Introduce an `Engine` interface (`local`, `mpi`, `spark`, `torch`) that
-  `fit_model` and `run_structure_search` accept. The model spec never
-  changes, only the engine. This builds on the existing `optimize_mpi`,
-  `best_of_mpi`, `get_dpm_mixture_mpi`, `humap_mpi`, and the Spark sampler.
-- `scale_out_plan` tool: given n, field types, and the model, estimate memory
-  and time per EM iteration and emit an `srun`/`mpirun` or `spark-submit`
-  script plus a data-sharding recipe.
-- Search on big data: run structure search on a stratified subsample locally,
-  then refit only the top candidates distributed. The agent explains this
-  tradeoff.
+- Introduce an `Engine` interface (`local`, `mpi`, `spark`; MPI first, and
+  no `torch` engine, D37) that `fit_model` and `run_structure_search` accept.
+  The model spec never changes, only the engine. This builds on the existing
+  `optimize_mpi`, `best_of_mpi`, `get_dpm_mixture_mpi`, `humap_mpi`, and the
+  Spark sampler. The search plugs it in at `dmx.search.fit_candidate` (D28).
+- Fit the candidates of one search level in parallel across ranks (#384).
+  They are independent and their seeds come from the node JSON (D28), so the
+  result matches the serial search.
+- `scale_out_plan` tool: measure one EM iteration on a shard, extrapolate
+  memory and time, and emit an `srun`/`mpirun` or `spark-submit` script plus
+  a data-sharding recipe.
+- Search on big data: 1.2.1 already searches a subsample above 100,000 rows
+  and refits the top candidates (D28). 1.2.4 adds a stratified subsample,
+  refits on an engine, and reports how the ranking changed (#251). The agent
+  explains this tradeoff.
 - New distributed skill, replacing the current "out of scope" boundary in
   the orchestrator skill.
 
@@ -361,6 +366,11 @@ Notebook integration: a `dmx.agent.Session` you can drive from Jupyter.
    beats `get_dpm_mixture` alone, one-hot GMMs, and StepMix on held-out
    log-likelihood and structure recovery in most cases, with a readable
    rationale.
+6. **Evidence added in 1.2.2 (Epic 5.1, D37):** set, sequence, and
+   three-block synthetic cases with timings and a win/tie/loss verdict
+   (#380); public mixed-type datasets (#381); and a comparison of the agent
+   with `structure_search` alone (#385). The tech report (#258) waits on
+   these.
 
 ---
 
@@ -373,13 +383,15 @@ transcripts drive the search and explore design.
 |---|---|---|
 | **1.2: MVP slice** (6–8 wk) | `num_params` (BIC/ICL); quiet `verbose=` logging; pyspark moved to `[spark]`; `Schema` + `load_table`; `dmx-mcp` wrapping existing `optimize`/`best_of`, `get_estimator`/`get_dpm_mixture`, `htsne`/`humap`, and `ranking_depth`; session registry; `export_code`; `summaries`/`aliased` privacy; PNG plots; skills ported to `AGENTS.md`/`.claude/skills`; README repositioning | End-to-end conversation on 3 repo datasets with Claude and one local model; exported code reproduces each fit with the same seed |
 | **1.2.1 (planned as 1.3): Diagnostics + search** (5–7 wk) | Per-field LL, residual MI matrix, component health; deterministic beam search over the D4 vocabulary; `SearchReport`; steering arguments; synthetic benchmark suite with sklearn GMM + StepMix baselines | Search beats `get_dpm_mixture` and both external baselines on most synthetic cases; lineage is readable |
-| **1.4: Queries + explore** (4–5 wk) | `marginalize`/`conditional`/`impute`; posterior parity; cluster profiles, anomalies with per-field blame, group comparison, search depth both ways; `to_spec`/`to_graph` | Each capability demoed through the agent on a repo dataset |
-| **1.5: Distributed** (3–4 wk) | `Engine` (local/mpi/spark); subsample-then-refit; `scale_out_plan`; distributed skill | The same conversation scales a fit to MPI (4+ ranks) with an identical spec |
-| **2.0: Release** | API cleanup, docs, tech report on agent-guided structure search | Tagged release; benchmark results published |
-| **v2 research** | `LatentTreeMixture` over 3+ field blocks | Driven by benchmark gaps found in Epic 5 (released as 1.2.1) |
+| **1.2.2: Search hardening + evidence** | Diagnostics on every grammar node (#359, #362, #365, #360, #363); `Mixture(GaussianBlock)` proposed (#382); keys (#330) and nested sequences (#334) through the tools; open-weight and live search-tool evaluation (#337); expanded synthetic suite, real-data benchmark, agent-value comparison (#380, #381, #385) | The search expands blocks, keys, and trees; results on real data and with an open-weight model are recorded, whatever they show |
+| **1.2.3 (planned as 1.4): Queries + explore** (4–5 wk) | `to_spec` first, then `to_graph` from structure nodes; anomalies with per-field blame; posterior parity for the grammar's models; cluster profiles and stability; `marginalize`/`conditional`/`impute` on every grammar node; group comparison, search depth both ways | Each capability demoed through the agent on a repo dataset |
+| **1.2.4 (planned as 1.5): Distributed** (3–4 wk) | `Engine` (local/mpi/spark, MPI first); candidates fitted in parallel across ranks; refit on an engine; measured `scale_out_plan`; distributed skill | The same conversation scales a fit to MPI (4+ ranks) with an identical spec |
+| **1.3.0 (planned as 2.0): Release** | Deprecation list and warnings; library-first user guide; tech report on structure search with synthetic, real-data, and agent-value results; skills in the wheel | Tagged release; benchmark results published |
+| **Research** | `LatentTreeMixture` over 3+ field blocks, and other candidates | Started only where #380 or #381 shows a gap the v1 vocabulary cannot close |
 
 All 1.x releases are additive: existing signatures stay frozen and defaults
-keep current behavior (D3). Breaking changes wait for 2.0.
+keep current behavior (D3). Breaking changes wait for 2.0, which has no date;
+1.3.0 only lists and warns about what 2.0 will remove (#256, D37).
 
 ### Progress
 
@@ -390,10 +402,11 @@ keep current behavior (D3). Breaking changes wait for 2.0.
 | 3. Tabular ingestion and Schema layer (1.2) | #211 | Complete | Done: `dmx.tabular.Schema` and `FieldSpec` with roles and versioned JSON round-trip (#212); `infer_schema` with `InferenceConfig` thresholds and per-field reasons (#213); candidate families per role with `build_estimator` for `dmx.stats` and `dmx.bstats` (#214); `load_table` and `Table.to_records(schema)` (#215); `Schema.to_estimator` for composite, mixture, and DPM structures, with a documented parity check against `get_estimator` (#216). a 10-table schema-inference corpus (7 synthetic, 3 derived from `data/`) with hand-written expected schemas in `tests/tabular/corpus` (#217). |
 | 4. Agent MVP: `dmx-mcp` vertical slice (1.2) | #218 | Complete (2026-12-01) | Done: the `dmx.agent` tool registry and `dmx-mcp` stdio server (#219); the session store with the dataset, schema, and model registry, lineage, and experiment log (#220); tiered privacy and the alias map (#221); data tools (#222); fit tools with seeded splits and registered scores (#223); `embed`, `cluster_summary`, and `search_depth` (#224); `export_code` (#225); skills with one source and generated Claude and Codex copies, `dmx-agent-workflow`, and four playbooks (#226); `dmx chat`, `dmx.agent.Session`, and a notebook of the whole chain (#227); the MVP evaluation kit, with all three conversations completed on Claude Haiku 5.5 and exports that reproduce exactly (#228); user docs (`docs/cli.rst`, `docs/agent.rst`, the README demo) and the `agent` extra fixed to include `umap-learn`. Record: `harness/exec-plans/completed/agent-mvp.md`. Open follow-ups: #330, #333 and #337 (open-weight model run), #334, #336, #338 |
 | 5. Diagnostics and structure search (1.2.1, planned as 1.3) | #229 | Complete (2026-12-16) | Done: the synthetic ground-truth suite (#237); `dmx.search` structure nodes and builder (#233); per-field diagnostics (#230), residual dependence (#231), and component health (#232); the beam search with steering (#234); `SearchReport` (#235); `run_structure_search`, `diagnose_model`, `propose_moves`, `residual_dependence` and three playbooks (#236); one-hot sklearn and StepMix baselines (#238); `GaussianBlock` (#367); aliased short names (#371); `export_code` for searched models (#370). 1.3 claim supported: best in 20 of 30 runs, 4 of 6 cases. Record: `harness/exec-plans/completed/diagnostics-search.md`. Open follow-ups: #359, #360, #362, #363, #365, #376 |
-| 6. Model queries and exploration (1.4) | #239 | Not started | Open: #240–#248. Next unblocked: #240 (posterior parity), #243 (`to_spec`), #246 (anomalies) |
-| 7. Distributed scale-out (1.5) | #249 | Not started | Open: #250–#254. Next unblocked: #250 (`Engine` abstraction) |
-| 8. dmx-learn 2.0 release | #255 | Not started | Open: #256–#259. Waits on 1.5 |
-| 9. Future research: deep latent structure (v2) | #260 | Not started | Open: #261. Benchmark gaps from #237 and #238 are recorded in the Epic 5 record |
+| 5.1. Search hardening and evidence (1.2.2) | #386 | Not started | Open: #359, #362, #365, #360, #363, #382, #330, #334, #337, #380, #381, #385. Next unblocked: #359 (per-field diagnostics on every node), #380 (suite expansion), #337 (open-weight run) |
+| 6. Model queries and exploration (1.2.3, planned as 1.4) | #239 | Not started | Open: #243, #244, #246, #240, #245, #383, #241, #242, #247 (with #336), #248. Next unblocked: #243 (`to_spec`), #246 (anomalies). Starts after Epic 5.1 |
+| 7. Distributed scale-out (1.2.4, planned as 1.5) | #249 | Not started | Open: #250, #384, #251 (with #376), #252, #253, #254. Next unblocked: #250 (`Engine` abstraction) |
+| 8. dmx-learn 1.3.0 release (planned as 2.0) | #255 | Not started | Open: #256–#259. Waits on 1.2.4; #258 also waits on #380, #381, #385 |
+| 9. Future research: model classes driven by benchmark gaps | #260 | Not started | Open: #261, gated on #380's three-block case. Benchmark gaps from #237 and #238 are recorded in the Epic 5 record |
 | Side epic: Fisher-geometry humap | #276 | Complete (2026-11-04) | `seq_fisher_score` across `dmx.stats`/`dmx.bstats` leaves, combinators, and latent families; `humap(representation="fisher")` with local, MPI, and Spark paths and `humap_transform`; benchmark and docs (#277–#292). Plan: `harness/exec-plans/completed/humap-fisher.md`. Follow-ups #312–#319 |
 | Legacy: agentic DMX skill system | #71 | Mostly complete | Skills, references, and benchmarks delivered (#72–#95). Open: #96, #97 (benchmark reviews); candidates to fold into #228 |
 
@@ -453,3 +466,4 @@ Critical path to the 1.2 MVP: #212 → #213/#214 → #215 → #216 → #222 → 
 | D34 | `export_code` for searched models (#370) | The script for a model from `run_structure_search` is the one candidate that won, not the search: it loads the data, applies the winning schema (`entry.schema_id`, which a family swap changes), builds the winning node from its JSON (`Node.from_dict`, so blocks, keys and trees export) and calls `dmx.search.fit_candidate` with the model's seed (`entry.seed`), the objective, `k_folds` and `max_its` from `fit_config["steering"]`, and `fold_seed=derive_seed(SEARCH_SEED, "folds")`. The issue named `build_estimator` and `node_records`; `fit_candidate` calls both, and spelling out its seed derivation (`derive_seed(seed, "all")`, the folds) in generated text would break silently if D28 changes, so the script uses the one fitting function. It prints `train_ll` (on the node's records, equal to the stored one), `heldout_ll` (`null`, no validation split) and `search_score` (the cross-validated score); `expected` in the tool result gains `search_score` for a searched model only (D3). The search is not rerun, so `time_budget`, the subsample and the report are not reproduced. `fit_config` gains `stage`. A winner of the `refit` stage (a search above 100,000 rows) warm-starts from its subsample fit, which the script cannot recreate, so `export_code` refuses it and names the report rather than write a script whose numbers differ (#376). |
 | D35 | How Epic 5 is closed (1.3 close-out) | Same rule as D22: the roadmap and its issue specs stay in `exec-plans/active/` because Epics 6 to 9 still use them; `#229` moves from `epics` to `completed_epics`, and the epic's record is `exec-plans/completed/diagnostics-search.md` (its working plan, rewritten as a record). The six open follow-ups (#359, #360, #362, #363, #365, #376) stay open and are not sub-issues of #229, because none blocks the exit criterion. The 1.3 claim is reported as observed (20 of 30 runs, 4 of 6 cases) with the two lost cases named. A live-model run of the search tools was not done; it is TD-52, owned by #337. User-facing release notes are `docs/whats_new.rst`, which keeps the 1.2 section and adds 1.3 above it. |
 | D36 | Epic 5 ships as 1.2.1 (1.2.1 release prep) | The release that carries Epic 5 is numbered 1.2.1, not 1.3, because every change is additive (D3) and nothing a 1.2.0 user relies on changes. Users see 1.2.1 in `pyproject.toml`, `docs/conf.py`, `CHANGELOG.md`, `docs/whats_new.rst`, and the README. The roadmap keeps the rows for 1.4 and 1.5 as planned; the number 1.3 is unused until a later release takes it. Names that said "1.3" (the "1.3 claim", `Unreleased (1.3)`) now say "search claim" or 1.2.1. The branch name `develop-1.3`, the GitHub issue titles (#229 still says v1.3), and the decision rows above keep the old name, because they are history. The release also stops tracking `doc_v1.1.1.pdf` at the repository root. The docs PDF for a release is built from the Sphinx sources and attached to the GitHub release as `doc_vX.Y.Z.pdf`, as for 1.2.0; it is not committed and not in the sdist or wheel (`CONTRIBUTING.md`, "Releasing"). |
+| D37 | 1.2.x replan (2026-12-17) | Releases follow D36's numbering: additive work ships as 1.2.x patch releases, so Epic 6 is 1.2.3 and Epic 7 is 1.2.4, and the consolidation release (Epic 8, #255) is 1.3.0. 1.3.0 is additive too: #256 became a deprecation list with warnings, and removals wait for a 2.0 with no date. GitHub milestones `v1.2.2`, `v1.2.3`, `v1.2.4`, and `v1.3.0` hold each release's issues. A new Epic 5.1 (#386, 1.2.2) comes first, because a review of Epic 5's results found three gaps under later claims. (1) The search is shallow: only `Composite` and `Mixture(Composite)` are diagnosed, so a candidate with blocks, keys, or a tree is a dead end. #359, #362, #365, #360, and #363 move from follow-ups into the epic, with #382 (`Mixture(GaussianBlock)`). (2) The evidence is thin. Six in-house cases, all drawn from the model class searched. No set or sequence field, where avoiding one-hot encoding matters most. The `group_weights` baselines never see the group column. Ties are counted as losses (`dependent_fields` is an exact tie with StepMix). No timings. No real data. These are #380 and #381. (3) The agent part is the least tested: the search tools never ran with a live model (TD-52), no open-weight model has run (D1, #337), and nothing measures what the agent adds over `structure_search` alone (#385). Keys (#330) and nested sequences (#334) join because they block the flagship datasets. Epic 6 is reordered around the structure grammar. `to_spec` comes first, because Epic 7's identical-spec check and `export_report` need it. `to_graph`, `marginalize`, and `conditional` work on `dmx.search` nodes, not only hand-built composites and mixtures (#241 renamed). Posterior parity is narrowed to the grammar's models. Cluster stability (#383), listed in section 6.1 but not delivered, is added. #336 folds into #247. Epic 7 is narrowed. MPI first and Spark second; `torch_stats` leaves the `Engine` (#250 renamed), because it covers a subset of families and is not on the distributed sufficient-statistics path. Parallel candidate fits across ranks are added (#384). #251 is rescoped (renamed), because D28 already ships subsample-then-refit, and it absorbs #376. `scale_out_plan` measures before it estimates. Epic 8: the user guide is library first, with the agent as a layer (#257 renamed). The tech report waits on #380, #381, and #385. #259 ships the skills in the wheel (TD-40). Epic 9 is a research track with no release, started only where #380 or #381 shows a gap (#261 gated on the three-block case). New issues #380 to #385 are source issues 54 to 59 in the issue specs. #333 duplicates #337 and stays open until #337 closes. Issue and epic titles were updated on GitHub to match the specs. #229 keeps "v1.3" as history (D36). |
