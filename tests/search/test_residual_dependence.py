@@ -8,6 +8,7 @@ from typing import Any, Dict, List
 import numpy as np
 import pandas as pd
 import pytest
+from numpy.random import RandomState
 
 from dmx.search import (
     Blocks,
@@ -15,10 +16,13 @@ from dmx.search import (
     Mixture,
     ResidualDependence,
     StructureError,
+    build_estimator,
+    node_records,
     residual_dependence,
 )
 from dmx.search.residual_dependence import _Config, _mutual_information, _Reducer
 from dmx.tabular import FieldSpec, Role, Schema, Table
+from dmx.utils.estimation import optimize
 from tests.agent_bench.generators import make_case
 
 SEED = 3
@@ -111,11 +115,6 @@ def test_seed_is_reported_and_reproducible(
 
 def test_given_model_is_used(planted: Table, planted_schema: Schema) -> None:
     """A fitted model passed in replaces the internal fit."""
-    from numpy.random import RandomState
-
-    from dmx.search import build_estimator, node_records
-    from dmx.utils.estimation import optimize
-
     node = Mixture(Composite(), 3)
     model = optimize(
         node_records(planted, planted_schema, node),
@@ -175,7 +174,7 @@ def _spec(role: Role) -> FieldSpec:
 
 
 def test_reducer_numeric_bins_and_ties() -> None:
-    """Few distinct values keep their values; many are cut at quantiles; ties collapse."""
+    """Few distinct values keep values; many are cut at quantiles; ties collapse."""
     few = _Reducer(_spec(Role.COUNT), [0, 1, 2, 2, 1, 0], CFG)
     assert few.codes([0, 1, 2]).tolist() == [0, 1, 2]
     rng = np.random.RandomState(0)

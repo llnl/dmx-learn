@@ -87,7 +87,7 @@ def test_exact_copy_is_duplicate(planted: Tuple[Table, Schema]) -> None:
     table, schema = planted
     node = Mixture(Composite(), 3)
     records = node_records(table, schema, node)
-    fitted = optimize(
+    fitted: Any = optimize(
         records,
         build_estimator(schema, node),
         max_its=50,

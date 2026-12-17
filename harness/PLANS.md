@@ -10,8 +10,7 @@ why, and what's left.
 
 | Plan | What it covers | Epics |
 |---|---|---|
-| [`expert-agent.md`](exec-plans/active/expert-agent.md) | Product roadmap: tabular → agent MVP → search → explore → distributed → 2.0. Decision log D1–D22. Epics #211 and #218 are complete; open: #229 #239 #249 #255 #260 | #229 #239 #249 #255 #260 |
-| [`diagnostics-search.md`](exec-plans/active/diagnostics-search.md) | Epic 5 working plan: work order, per-issue deliverables, package setup for `dmx.search`, definition of done, and close-out steps | #229 |
+| [`expert-agent.md`](exec-plans/active/expert-agent.md) | Product roadmap: tabular → agent MVP → search → explore → distributed → 2.0. Decision log D1–D35. Epics #211, #218 and #229 are complete; open: #239 #249 #255 #260 | #239 #249 #255 #260 |
 | [`expert-agent-issues.md`](exec-plans/active/expert-agent-issues.md) | Issue specs used to create the epics above (local "Issue N" numbers) | same |
 | [`harness-engineering.md`](exec-plans/active/harness-engineering.md) | This harness: plans, debt, quality, CI checks, knowledge rules (H1–H10) | untracked |
 
@@ -22,6 +21,7 @@ why, and what's left.
 | [`humap-fisher.md`](exec-plans/completed/humap-fisher.md) | Fisher-geometry `humap(representation="fisher")`, closed 2026-11-04. Follow-ups #312–#319 | #276 |
 | [`humap-fisher-issues.md`](exec-plans/completed/humap-fisher-issues.md) | Issue specs for #277–#292 | #276 |
 | [`agent-mvp.md`](exec-plans/completed/agent-mvp.md) | Agent MVP: `dmx-mcp`, `dmx chat`, `Session`, skills, and the Haiku 5.5 evaluation, closed 2026-12-01. Follow-ups #330 #333 #334 #336 #337 #338 | #218 |
+| [`diagnostics-search.md`](exec-plans/completed/diagnostics-search.md) | Diagnostics and structure search: `dmx.search`, the beam search, `SearchReport`, the four search tools, and the external baselines, closed 2026-12-16. 1.3 claim supported (20 of 30 runs, 4 of 6 cases). Follow-ups #359 #360 #362 #363 #365 #376 | #229 |
 | [`byo-csv-demo.md`](exec-plans/completed/byo-csv-demo.md) | Release demo: bring your own CSV to `dmx chat` (synthetic helpdesk dataset, run sheet, notebook, scripted eval), closed 2026-12-15 | untracked |
 
 Also in `harness/`: [`exec-plans/tech-debt-tracker.md`](exec-plans/tech-debt-tracker.md)

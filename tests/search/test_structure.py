@@ -127,7 +127,9 @@ def _fit(schema: Schema, table: Any, node: Node) -> Any:
     est = build_estimator(schema, node)
     data = node_records(table, schema, node)
     assert len(data) == N
-    model = optimize(data, est, max_its=5, rng=np.random.RandomState(SEED), out=None)
+    model = optimize(
+        data, est, max_its=5, rng=np.random.RandomState(SEED), verbose=False
+    )
     assert model is not None
     enc = model.dist_to_encoder().seq_encode(data)
     assert np.all(np.isfinite(model.seq_log_density(enc)))
@@ -162,7 +164,9 @@ def test_keyed_shares_components_and_weights_differ(schema: Schema, table: Any) 
     assert set(keys.values()) == {(None, "comps")}
     data = node_records(table, schema, node)
     assert data[0][0] in ("g0", "g1", "g2")
-    model = optimize(data, est, max_its=5, rng=np.random.RandomState(SEED), out=None)
+    model: Any = optimize(
+        data, est, max_its=5, rng=np.random.RandomState(SEED), verbose=False
+    )
     w = [model.dmap[g].w for g in ("g0", "g1", "g2")]
     assert not np.allclose(w[0], w[1])
 
@@ -179,7 +183,7 @@ def test_mixture_of_composite_matches_schema_estimator(
     data = node_records(table, small, node)
     assert data == table.to_records(small)
     fits = [
-        optimize(data, e, max_its=4, rng=np.random.RandomState(3), out=None)
+        optimize(data, e, max_its=4, rng=np.random.RandomState(3), verbose=False)
         for e in (mine, ref)
     ]
     assert str(fits[0]) == str(fits[1])
@@ -191,7 +195,7 @@ def test_same_seed_same_fit(schema: Schema, table: Any) -> None:
     est = build_estimator(schema, node)
     data = node_records(table, schema, node)
     runs = [
-        optimize(data, est, max_its=4, rng=np.random.RandomState(3), out=None)
+        optimize(data, est, max_its=4, rng=np.random.RandomState(3), verbose=False)
         for _ in range(2)
     ]
     assert str(runs[0]) == str(runs[1])
@@ -314,12 +318,12 @@ def test_gaussian_block_records_and_covariance(schema: Schema, table: Any) -> No
     assert all(isinstance(r, np.ndarray) and r.shape == (2,) for r in records)
     nested = node_records(table, schema, Blocks((node, Composite(("c",)))))
     assert nested[0][0].shape == (2,) and len(nested[0][1]) == 1
-    model = optimize(
+    model: Any = optimize(
         records,
         build_estimator(schema, node),
         max_its=1,
         rng=np.random.RandomState(SEED),
-        out=None,
+        verbose=False,
     )
     assert model is not None
     expect = np.cov(np.asarray(records).T, bias=True)
