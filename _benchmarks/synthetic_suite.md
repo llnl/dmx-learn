@@ -2,7 +2,7 @@
 
 Cases with planted structure, so a method's answer can be scored against the
 truth. Code is in `tests/agent_bench/`; the epic plan is
-`harness/exec-plans/active/diagnostics-search.md`.
+`harness/exec-plans/completed/diagnostics-search.md`.
 
 ## Cases
 

@@ -3,7 +3,7 @@ status: active
 kind: exec-plan
 epic: untracked
 issues: []
-updated: 2026-12-01
+updated: 2026-12-16
 ---
 
 # Harness engineering plan for `dmx-agent`
@@ -198,7 +198,7 @@ Carries over the roadmap, with a status table generated from GitHub:
 |---|---|---|---|---|
 | 3. Tabular and Schema | 1.2 | #211 | none (complete) | done |
 | 4. Agent MVP (`dmx-mcp`) | 1.2 | #218 | none (complete; follow-ups #330 #333 #334 #336 #337 #338) | done |
-| 5. Diagnostics and search | 1.3 | #229 | #230–#238 | #237 synthetic suite (no deps) |
+| 5. Diagnostics and search | 1.3 | #229 | none (complete; follow-ups #359 #360 #362 #363 #365 #376) | done |
 | 6. Queries and explore | 1.4 | #239 | #240–#248 | #240 posterior parity, #243 `to_spec`, #246 anomalies |
 | 7. Distributed | 1.5 | #249 | #250–#254 | #250 engine abstraction |
 | 8. 2.0 release | 2.0 | #255 | #256 #257 #258 #259 | after 1.5 |
@@ -244,7 +244,7 @@ filled in the capability matrix). Start with these rows:
 | `dmx.mpi4py` | 0 | Not bit-identical for MVN | #313 #250 |
 | `dmx.torch_stats` | 0 | Coverage unknown; should come from the capability matrix | — |
 | `dmx.tabular` | 1 | Exists (Epic #211 done); graded B | TD-47 |
-| `dmx.search` | 2 | Doesn't exist yet | #229 |
+| `dmx.search` | 2 | Exists (Epic #229 done); graded B | TD-50, TD-52 |
 | `dmx.explore` | 3 | Doesn't exist yet | #239 |
 | `dmx.agent` | 4 | Exists (Epic #218 done); graded B | TD-36, TD-42 |
 | Skills and references | — | One source, Claude and Codex copies generated | TD-37, TD-38 |

@@ -81,7 +81,7 @@ All notable changes to dmx-learn are recorded here.
   `_benchmarks/requirements-baselines.txt`, not in any dmx extra.
   `python -m tests.agent_bench.report` regenerates
   `_benchmarks/synthetic_suite/baselines.md` and states the 1.3 claim with the
-  observed win rate (19 of 30 runs, 4 of 6 cases).
+  observed win rate (20 of 30 runs, 4 of 6 cases).
 - Synthetic ground-truth benchmark suite (#237) in `tests/agent_bench/`: seeded
   generators with planted K, field families, field dependence, group-specific
   weights, anomalies, and an irrelevant field; held-out log-likelihood, adjusted
@@ -111,6 +111,13 @@ All notable changes to dmx-learn are recorded here.
   `NotImplementedError` (its density ignores `taus`, #353). `LDADistribution`
   scores use the variational posterior of its density, so they are not exactly
   centered.
+
+### Documentation
+
+- `docs/whats_new.rst` now has a 1.3 section above the 1.2 one: the search, the
+  diagnostics, the report, the agent tools, the benchmark result (20 of 30 runs,
+  4 of 6 cases), upgrade notes, and known limits. Epic 5 (#229) is closed; its
+  record is `harness/exec-plans/completed/diagnostics-search.md`.
 
 ### Fixed
 
